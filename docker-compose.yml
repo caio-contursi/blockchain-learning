@@ -1,0 +1,59 @@
+name: bloco-lab
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: blocolab-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-blocolab}
+      POSTGRES_USER: ${POSTGRES_USER:-blocolab}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-blocolab}
+      TZ: America/Sao_Paulo
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-blocolab} -d ${POSTGRES_DB:-blocolab}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:v1.27.8
+    ports:
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: blocolab-app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-blocolab}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-blocolab}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-blocolab}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:${APP_PORT:-8080}}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_AUTH: ${SMTP_AUTH:-false}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
+      SMTP_FROM: ${SMTP_FROM:-login@blocklab.test}
+      PRIVACY_CONTROLLER: ${PRIVACY_CONTROLLER:-BlockLab}
+      PRIVACY_EMAIL: ${PRIVACY_EMAIL:-blocklab@gmail.com}
+      SERVER_PORT: 8080
+      TZ: America/Sao_Paulo
+    ports:
+      - "${APP_PORT:-8080}:8080"
+
+volumes:
+  postgres_data:

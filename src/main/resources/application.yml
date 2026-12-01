@@ -1,0 +1,66 @@
+server:
+  port: ${SERVER_PORT:8080}
+  compression:
+    enabled: true
+    mime-types: text/html,text/css,application/javascript,text/javascript,application/json,image/svg+xml
+
+spring:
+  application:
+    name: bloco-lab
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/blocolab}
+    username: ${SPRING_DATASOURCE_USERNAME:blocolab}
+    password: ${SPRING_DATASOURCE_PASSWORD:blocolab}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        format_sql: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+  mail:
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:1025}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${SMTP_AUTH:false}
+      mail.smtp.starttls.enable: ${SMTP_STARTTLS:false}
+      mail.smtp.starttls.required: ${SMTP_STARTTLS:false}
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          no-cache: true
+
+management:
+  info:
+    env:
+      enabled: true
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+blocolab:
+  privacy:
+    controller: ${PRIVACY_CONTROLLER:BlockLab}
+    email: ${PRIVACY_EMAIL:blocklab@gmail.com}
+  auth:
+    public-url: ${PUBLIC_URL:http://localhost:8080}
+    mail-from: ${SMTP_FROM:login@blocklab.test}
+
+info:
+  app:
+    name: BlockLab

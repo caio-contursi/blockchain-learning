@@ -1,0 +1,203 @@
+{
+  "home": "Sua trilha de aprendizagem",
+  "skip": "Pular para o conteúdo principal",
+  "menu": "Abrir ou fechar menu",
+  "navigation": "Menu de aprendizagem",
+  "brand": "Início do BlockLab",
+  "language": "Idioma",
+  "theme": "Tema",
+  "light": "Claro",
+  "dark": "Escuro",
+  "security": "Nunca vamos pedir sua frase de recuperação (seed phrase) ou suas chaves privadas.",
+  "saved": "O progresso fica salvo neste navegador.",
+  "streakOne": "1 dia de estudo.",
+  "streak": "{days} dias seguidos.",
+  "labs": "Laboratórios",
+  "assessments": "Avaliações adaptativas",
+  "locked": "Requer login",
+  "lockedMessage": "Entre para acessar as avaliações adaptativas.",
+  "signIn": "Entrar",
+  "signInDescription": "Informe seu e-mail para receber um link de acesso.",
+  "emailAddress": "Endereço de e-mail",
+  "sendLink": "Enviar link por e-mail",
+  "sendingLink": "Enviando o link…",
+  "checkEmail": "Confira sua caixa de entrada. O link de acesso expira em 15 minutos.",
+  "invalidEmail": "Informe um endereço de e-mail válido.",
+  "sendLinkError": "Não foi possível enviar o link agora. Tente novamente em instantes.",
+  "maybeLater": "Talvez mais tarde",
+  "saveProgress": "Salve seu progresso",
+  "saveProgressDescription": "Entre com seu e-mail para continuar aprendendo em outro dispositivo.",
+  "confirmLinkDescription": "Continue para entrar no BlockLab com o link que você solicitou.",
+  "invalidLink": "Este link expirou ou já foi usado. Solicite outro para entrar.",
+  "confirmSignIn": "Confirmar acesso",
+  "requestLink": "Solicitar outro link",
+  "verifyLinkError": "Não foi possível conferir o link agora. Tente novamente em instantes.",
+  "close": "Fechar",
+  "logout": "Sair",
+  "savedToAccount": "Progresso salvo na sua conta.",
+  "syncPending": "Seu progresso aguarda sincronização.",
+  "privacy": "Aviso de privacidade",
+  "settings": "Configurações da conta",
+  "settingsSignIn": "Entre para gerenciar as configurações da sua conta.",
+  "notifications": "Notificações por e-mail",
+  "notificationOptIn": "Aceito receber atualizações opcionais de aprendizagem por e-mail.",
+  "settingsSaved": "Sua preferência foi salva.",
+  "settingsError": "Não foi possível carregar ou salvar sua preferência. Tente novamente.",
+  "deleteAccount": "Excluir minha conta",
+  "deleteAccountDescription": "Exclua sua conta e os dados de aprendizagem associados.",
+  "confirmDeletionTitle": "Excluir sua conta?",
+  "confirmDeletionBody": "Essa ação exclui permanentemente conta, aulas salvas, pontuações, sequência de estudo, histórico de avaliações e sessões ativas. Os dados do BlockLab neste navegador também serão apagados.",
+  "cancel": "Cancelar",
+  "deletionError": "Não foi possível excluir sua conta. Tente novamente.",
+  "accountDeleted": "Sua conta foi excluída.",
+  "storageNotice": "Este site usa apenas armazenamento essencial do navegador, sem cookies de rastreamento.",
+  "sampleData": "Use exemplos fictícios nos simuladores. Mantenha seus dados pessoais e financeiros em segurança.",
+  "privacyContactTitle": "Contato de privacidade",
+  "privacyContactPrefix": "Para solicitações de privacidade, envie um e-mail a {controller} em",
+  "privacyContactFallback": "Para solicitações de privacidade, procure a organização responsável por esta cópia do BlockLab.",
+  "gdprLabel": "RGPD",
+  "aiPrivacyTitle": "Resumos de avaliações opcionais",
+  "aiPrivacyBody": "Esta instalação usa o Google Gemini para escrever resumos de avaliações. O provedor recebe estatísticas como pontuação, nível, tempo médio de resposta e padrões de erro. A solicitação exclui seu e-mail, nome e identificadores da conta. O contato de privacidade pode informar onde os provedores tratam os dados e quais medidas de proteção se aplicam às transferências.",
+  "privacySections": [
+    [
+      "Aprendizado como visitante",
+      "Este navegador guarda suas respostas iniciais, o progresso das aulas, as pontuações, a sequência de estudo, o idioma e o tema. Assim, você pode retomar o aprendizado. Você pode apagar esses dados nas configurações do navegador."
+    ],
+    [
+      "Acesso e aprendizado com uma conta",
+      "Usamos seu e-mail para enviar um link de acesso e disponibilizar seu progresso em outros dispositivos. Guardamos suas respostas iniciais, o progresso das aulas, as pontuações, a sequência de estudo, o nome de exibição opcional e a preferência de notificações. As avaliações adaptativas também registram respostas, tempo de resposta e trocas de alternativa para ajustar a dificuldade e mostrar seus resultados."
+    ],
+    [
+      "Por que usamos esses dados",
+      "Os dados de conta e aprendizagem permitem prestar o serviço que você solicita. Limitamos os pedidos de link de acesso por e-mail e endereço de rede para prevenir abusos. As notificações opcionais exigem seu consentimento, que pode ser retirado em Configurações da conta. O provedor de e-mail configurado recebe seu endereço para entregar o link de acesso."
+    ],
+    [
+      "Armazenamento do navegador e contagens anônimas",
+      "O aplicativo usa armazenamento essencial do navegador para preferências, progresso e acesso. Contamos as conclusões do questionário inicial e da primeira aula, além das aberturas dos simuladores, para entender o uso. O banco guarda apenas totais por tipo de evento. As requisições de contagem são enviadas sem token da conta e sem cookies. Os totais não contêm endereço IP nem identificador pessoal."
+    ],
+    [
+      "Por quanto tempo guardamos os dados",
+      "Guardamos dados de conta e aprendizagem enquanto a conta existir. Links de acesso expiram após 15 minutos e sessões, após sete dias. Uma rotina remove credenciais vencidas. A exclusão da conta remove os registros vinculados do banco ativo. Caso a instalação use backups ou tenha obrigações legais de retenção, o contato de privacidade pode esclarecer os prazos e exceções."
+    ],
+    [
+      "Suas escolhas e direitos",
+      "Quando a LGPD ou o RGPD se aplica, você pode pedir confirmação do tratamento, acesso, correção, portabilidade, exclusão ou limitação do uso dos dados. Você pode retirar o consentimento e se opor ao tratamento nas hipóteses legais. Use Configurações da conta para excluir a conta ou alterar notificações. Você também pode apresentar uma reclamação à ANPD ou à autoridade de proteção de dados competente."
+    ]
+  ],
+  "levelShort": "Nível {level}",
+  "levelBeginner": "Nível 1 · Iniciante",
+  "globalMastery": "Domínio global",
+  "mastery": "Domínio",
+  "missions": "Testes de bancada",
+  "resetProgress": "Reiniciar progresso das avaliações",
+  "resetConfirmation": "Reiniciar as missões de bancada, o histórico de avaliações e as estimativas de domínio desta conta?",
+  "nextLab": "Próximo laboratório",
+  "continueTitle": "Quer continuar explorando?",
+  "continueText": "Teste o que aprendeu no próximo simulador.",
+  "guestLabAction": "Abrir os laboratórios",
+  "changeAnswers": "Alterar minhas respostas",
+  "startLesson": "Começar a aula 1",
+  "resumeLesson": "Continuar a aula 1",
+  "reviewLesson": "Rever a aula 1",
+  "back": "Voltar",
+  "skipStyle": "Pular esta pergunta",
+  "step": "Pergunta {step} de {total}",
+  "intro": "Algumas escolhas rápidas vão ajudar a encontrar um ponto de partida para você.",
+  "level": "Quanto você já sabe sobre cripto?",
+  "goal": "O que você quer fazer?",
+  "time": "Quanto tempo você pode dedicar por dia?",
+  "style": "Como você gosta de aprender? (opcional)",
+  "choices": {
+    "5": "5 minutos",
+    "15": "15 minutos",
+    "30": "30+ minutos",
+    "beginner": "Nunca ouvi falar",
+    "bitcoin": "Conheço o Bitcoin",
+    "buyer": "Já comprei cripto",
+    "developer": "Trabalho com desenvolvimento",
+    "news": "Entender as notícias",
+    "safety": "Investir com segurança",
+    "build": "Criar aplicativos",
+    "career": "Explorar uma carreira",
+    "curious": "Tenho curiosidade",
+    "video": "Vídeos",
+    "reading": "Leitura",
+    "interactive": "Atividades interativas",
+    "quizzes": "Questionários"
+  },
+  "daily": "Tempo de estudo por dia",
+  "preference": "Formato preferido",
+  "firstStep": "Comece com uma aula curta e teste um simulador. Sua trilha sugere o que explorar depois.",
+  "lesson": "Aula 1",
+  "lessonTitle": "Uma impressão digital para seus dados",
+  "lessonIntro": "Um hash transforma dados em uma impressão digital curta. Os mesmos dados sempre geram a mesma impressão digital.",
+  "lessonBody": "Ao trocar uma única letra de uma mensagem, o hash pode ficar completamente diferente. Isso ajuda a descobrir se algo mudou.",
+  "lessonPractice": "No simulador, digite uma palavra e depois troque uma letra. Compare os resultados. Você pode abrir os seis simuladores no menu Laboratórios.",
+  "question": "O que acontece quando você calcula o hash do mesmo texto duas vezes?",
+  "same": "O resultado é o mesmo.",
+  "different": "O resultado muda a cada tentativa.",
+  "tryAgain": "Tente de novo. Um hash sempre dá o mesmo resultado quando a entrada é idêntica.",
+  "correct": "Isso mesmo. Você concluiu a aula 1.",
+  "tryHash": "Testar o simulador de hash",
+  "paths": {
+    "basics": [
+      "Fundamentos de blockchain",
+      "Comece com hashes e veja como os blocos se encaixam.",
+      "Como criar uma impressão digital dos dados",
+      "Como os blocos se conectam"
+    ],
+    "safe": [
+      "Segurança em cripto",
+      "Aprenda a identificar mudanças e a conferir saldos.",
+      "Como um hash revela mudanças",
+      "Como conferir saldos"
+    ],
+    "news": [
+      "Entenda as notícias sobre cripto",
+      "Aprenda a interpretar notícias sobre blocos, registros compartilhados e redes.",
+      "Como identificar uma mudança",
+      "Como as redes chegam a um acordo"
+    ],
+    "builders": [
+      "Crie com blockchain",
+      "Explore as partes de um bloco, como eles se ligam e o que a rede precisa conferir.",
+      "Como os hashes funcionam",
+      "Como inspecionar um bloco"
+    ],
+    "career": [
+      "Explore carreiras em blockchain",
+      "Conheça os conceitos por trás de cripto e pratique como explicá-los.",
+      "Como hashes identificam dados",
+      "Como explicar um registro compartilhado"
+    ],
+    "network": [
+      "Explore redes blockchain",
+      "Veja como computadores mantêm e comparam cópias de um mesmo registro.",
+      "Como hashes revelam mudanças",
+      "Como computadores comparam registros"
+    ]
+  },
+  "darkTheme": "Tema escuro",
+  "languageError": "Não foi possível alterar o idioma.",
+  "labDescriptions": [
+    "Mude uma palavra e veja como a impressão digital dela muda.",
+    "Veja o que um bloco contém e tente encontrar um hash que siga uma regra.",
+    "Altere um bloco e veja como isso afeta os blocos seguintes.",
+    "Compare cópias do mesmo registro em três computadores.",
+    "Explore o que acontece quando alguém transfere tokens.",
+    "Veja como novas moedas são criadas e confira se as transferências ultrapassam o saldo disponível."
+  ],
+  "labNames": [
+    "Hash SHA-256",
+    "Bloco e mineração",
+    "Blockchain",
+    "Rede distribuída",
+    "Tokens",
+    "Coinbase e saldos"
+  ],
+  "evalNames": [
+    "Diagnóstico inicial",
+    "Progressão de nível",
+    "Estatísticas e IA"
+  ]
+}

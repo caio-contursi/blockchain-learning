@@ -1,0 +1,6 @@
+{
+  "beginner": { "news": "basics", "safety": "safe", "build": "basics", "career": "basics", "curious": "basics" },
+  "bitcoin": { "news": "news", "safety": "safe", "build": "builders", "career": "career", "curious": "basics" },
+  "buyer": { "news": "news", "safety": "safe", "build": "builders", "career": "career", "curious": "network" },
+  "developer": { "news": "news", "safety": "safe", "build": "builders", "career": "career", "curious": "network" }
+}

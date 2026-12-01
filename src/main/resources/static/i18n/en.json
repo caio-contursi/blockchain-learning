@@ -1,0 +1,203 @@
+{
+  "home": "Your learning path",
+  "skip": "Skip to main content",
+  "menu": "Open or close menu",
+  "navigation": "Learning navigation",
+  "brand": "BlockLab home",
+  "language": "Language",
+  "theme": "Theme",
+  "light": "Light",
+  "dark": "Dark",
+  "security": "We will never ask for your seed phrase or private keys.",
+  "saved": "Progress is saved on this browser.",
+  "streakOne": "1 day in a row.",
+  "streak": "{days} days in a row.",
+  "labs": "Labs",
+  "assessments": "Adaptive assessments",
+  "locked": "Sign-in required",
+  "lockedMessage": "Sign in to open the adaptive assessments.",
+  "signIn": "Sign in",
+  "signInDescription": "Enter your email and we’ll send you a link to sign in.",
+  "emailAddress": "Email address",
+  "sendLink": "Email me a link",
+  "sendingLink": "Sending the link…",
+  "checkEmail": "Check your inbox for a sign-in link. It expires in 15 minutes.",
+  "invalidEmail": "Enter a valid email address.",
+  "sendLinkError": "We couldn’t send a link right now. Try again in a moment.",
+  "maybeLater": "Maybe later",
+  "saveProgress": "Save your progress",
+  "saveProgressDescription": "Sign in with your email to keep learning on another device.",
+  "confirmLinkDescription": "Continue to sign in to BlockLab with the link you requested.",
+  "invalidLink": "This link has expired or has already been used. Request a new one to sign in.",
+  "confirmSignIn": "Confirm sign-in",
+  "requestLink": "Request a new link",
+  "verifyLinkError": "We couldn’t check the link right now. Try again in a moment.",
+  "close": "Close",
+  "logout": "Log out",
+  "savedToAccount": "Progress saved to your account.",
+  "syncPending": "Your progress is waiting to sync.",
+  "privacy": "Privacy notice",
+  "settings": "Account settings",
+  "settingsSignIn": "Sign in to manage your account settings.",
+  "notifications": "Email notifications",
+  "notificationOptIn": "I agree to receive optional learning updates by email.",
+  "settingsSaved": "Your preference was saved.",
+  "settingsError": "We couldn’t load or save your preference. Try again.",
+  "deleteAccount": "Delete my account",
+  "deleteAccountDescription": "Delete your account and the learning data linked to it.",
+  "confirmDeletionTitle": "Delete your account?",
+  "confirmDeletionBody": "This permanently removes your account, saved lessons, scores, streak, assessment history, and active sign-ins. This browser’s BlockLab data will also be cleared.",
+  "cancel": "Cancel",
+  "deletionError": "We couldn’t delete your account. Try again.",
+  "accountDeleted": "Your account was deleted.",
+  "storageNotice": "This site uses only essential browser storage, with no tracking cookies.",
+  "sampleData": "Use made-up examples in the simulators. Keep personal and financial information private.",
+  "privacyContactTitle": "Privacy contact",
+  "privacyContactPrefix": "For privacy requests, email {controller} at",
+  "privacyContactFallback": "For privacy requests, contact the organization that operates this copy of BlockLab.",
+  "gdprLabel": "GDPR",
+  "aiPrivacyTitle": "Optional assessment summaries",
+  "aiPrivacyBody": "This deployment uses Google Gemini to write assessment summaries. The provider receives assessment statistics such as scores, levels, average response time, and patterns of mistakes. The prompt excludes your email, name, and account identifiers. Ask the privacy contact about where providers process data and any transfer safeguards.",
+  "privacySections": [
+    [
+      "Learning as a visitor",
+      "This browser saves your onboarding answers, lesson status, quiz scores, study streak, language, and theme. That storage lets you return later. You can clear it in your browser settings."
+    ],
+    [
+      "Signing in and learning with an account",
+      "We use your email to send a sign-in link and keep your progress available on other devices. We store your onboarding answers, lesson progress, scores, streak, optional display name, and notification preference. Adaptive assessments also record answers, response time, and changes of answer to adjust difficulty and show your results."
+    ],
+    [
+      "Why we use this data",
+      "Account and learning data support the service you request. We limit sign-in requests by email and network address to protect against abuse. Optional learning notifications require your consent, which you can withdraw in Account settings. Your email is shared with the configured email provider to deliver sign-in links."
+    ],
+    [
+      "Browser storage and anonymous counts",
+      "The app uses essential browser storage for preferences, progress, and sign-in. We count completed onboarding quizzes, first lessons, and simulator opens to understand usage. The database stores just totals by event type. The event requests carry no account token or cookies, and the counts contain no IP address or user identifier."
+    ],
+    [
+      "How long we keep data",
+      "We keep account and learning data while you have an account. Sign-in links expire after 15 minutes and sessions after seven days. A periodic job removes expired credentials. Account deletion removes linked records from the live database. Where a deployment uses backups or has legal retention obligations, the privacy contact can explain the schedule and exceptions."
+    ],
+    [
+      "Your choices and rights",
+      "Where the LGPD or GDPR applies, you can ask to confirm how your data is used, access it, correct it, request a copy for transfer, or ask for deletion or limits on its use. You can withdraw consent and object where the law allows. Use Account settings to delete your account or change notifications. You can also complain to Brazil’s ANPD or the relevant data protection authority."
+    ]
+  ],
+  "levelShort": "Level {level}",
+  "levelBeginner": "Level 1 · Beginner",
+  "globalMastery": "Overall mastery",
+  "mastery": "Mastery",
+  "missions": "Lab tests",
+  "resetProgress": "Reset assessment progress",
+  "resetConfirmation": "Reset this account’s lab missions, assessment history, and mastery estimates?",
+  "nextLab": "Next lab",
+  "continueTitle": "Ready to keep exploring?",
+  "continueText": "Try what you learned in the next simulator.",
+  "guestLabAction": "Open the labs",
+  "changeAnswers": "Change my answers",
+  "startLesson": "Start lesson 1",
+  "resumeLesson": "Continue lesson 1",
+  "reviewLesson": "Review lesson 1",
+  "back": "Back",
+  "skipStyle": "Skip this question",
+  "step": "Question {step} of {total}",
+  "intro": "A few quick choices will help us find a starting point for you.",
+  "level": "How much do you already know about crypto?",
+  "goal": "What would you like to do?",
+  "time": "How much time can you spend each day?",
+  "style": "How do you like to learn? (optional)",
+  "choices": {
+    "5": "5 minutes",
+    "15": "15 minutes",
+    "30": "30+ minutes",
+    "beginner": "I’ve never heard of it",
+    "bitcoin": "I know about Bitcoin",
+    "buyer": "I’ve bought crypto",
+    "developer": "I’m a developer",
+    "news": "Understand the news",
+    "safety": "Invest safely",
+    "build": "Build apps",
+    "career": "Explore a career",
+    "curious": "I’m curious",
+    "video": "Video",
+    "reading": "Reading",
+    "interactive": "Interactive activities",
+    "quizzes": "Quizzes"
+  },
+  "daily": "Daily learning time",
+  "preference": "Preferred format",
+  "firstStep": "Start with a short lesson and try a simulator. Your path suggests where to go next.",
+  "lesson": "Lesson 1",
+  "lessonTitle": "A fingerprint for your data",
+  "lessonIntro": "A hash turns a piece of data into a short fingerprint. The same data gives you the same fingerprint every time.",
+  "lessonBody": "Change just one letter in a message and its hash can look completely different. That makes hashes useful for checking if something changed.",
+  "lessonPractice": "In the simulator, type a word, then change one letter. Compare the two results. You can try all six simulators from the Labs menu.",
+  "question": "What happens when you hash the same text twice?",
+  "same": "You get the same result.",
+  "different": "You get a different result each time.",
+  "tryAgain": "Try again. A hash always gives the same result for exactly the same input.",
+  "correct": "That’s right. Lesson 1 is complete.",
+  "tryHash": "Try the hash simulator",
+  "paths": {
+    "basics": [
+      "Blockchain basics",
+      "Start with hashes and see how blocks fit together.",
+      "How data gets a fingerprint",
+      "How blocks connect"
+    ],
+    "safe": [
+      "Crypto safety",
+      "Learn how to check what changed and how balances are kept.",
+      "How a hash shows changes",
+      "How to check balances"
+    ],
+    "news": [
+      "Make sense of crypto news",
+      "Learn how to read claims about blocks, shared records, and networks.",
+      "How to spot a change",
+      "How networks agree"
+    ],
+    "builders": [
+      "Build with blockchain",
+      "Explore the parts of a block, how blocks link, and what a network needs to verify.",
+      "How hashes work",
+      "How to inspect a block"
+    ],
+    "career": [
+      "Explore blockchain careers",
+      "Get comfortable with the building blocks behind crypto and practice explaining them.",
+      "How hashes identify data",
+      "How to explain a shared record"
+    ],
+    "network": [
+      "Explore blockchain networks",
+      "See how separate computers keep and compare copies of the same record.",
+      "How hashes identify changes",
+      "How computers compare records"
+    ]
+  },
+  "darkTheme": "Dark theme",
+  "languageError": "Could not change the language.",
+  "labDescriptions": [
+    "Change a word and see how its fingerprint changes.",
+    "See what a block contains and try finding a hash that meets a rule.",
+    "Change one block and see how it affects every block that follows.",
+    "Compare copies of the same record across three computers.",
+    "Explore what happens when people transfer tokens.",
+    "See how new coins are created and check whether transfers exceed the available balance."
+  ],
+  "labNames": [
+    "SHA-256 Hash",
+    "Blocks and Mining",
+    "Blockchain",
+    "Distributed Network",
+    "Tokens",
+    "Coinbase and Balances"
+  ],
+  "evalNames": [
+    "Initial Diagnostic",
+    "Level Progression",
+    "AI Statistics"
+  ]
+}
