@@ -20,13 +20,19 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.springframework.http.MediaType;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.RestClient;
 
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -37,11 +43,16 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
 
 @Service
 public class AdaptiveAiAssessmentService {
+    private static final String BILINGUAL_DIAGNOSIS = "blocklab.bilingual.v1:";
 
     private static final Map<Integer, String> LEVEL_TITLES = Map.of(
             1, "Nível 1 · Iniciante",
@@ -50,6 +61,8 @@ public class AdaptiveAiAssessmentService {
             4, "Nível 4 · Especialista",
             5, "Nível 5 · Mestre"
     );
+
+    private static final String ERROR_PATTERN_INTRO = "Padrão conceitual identificado nos distratores: ";
 
     private static final Map<String, String> ERROR_DESCRIPTIONS = Map.ofEntries(
             Map.entry("EMPTY_INPUT_NULL", "suposição de que entrada vazia não gera hash"),
@@ -73,6 +86,254 @@ public class AdaptiveAiAssessmentService {
             Map.entry("UNLIMITED_COINBASE_MYTH", "desconhecer que o teto da emissão Coinbase é auditado pelo consenso")
     );
 
+    private static final Map<String, QuestionCopy> ENGLISH_BANK = Map.ofEntries(
+            Map.entry("aq-hash-l1", englishQuestion(
+                    "What happens when the Data field in the SHA-256 lab is completely empty?",
+                    "It still returns a fixed 64-digit hexadecimal hash.",
+                    "The hash is blank because there are no bytes.",
+                    "It produces a new random value every second.",
+                    "The hash shrinks to eight characters.",
+                    "Even empty input has a deterministic 256-bit SHA-256 digest, starting e3b0c44298fc1c14.",
+                    "Clear the Data field in the SHA-256 lab and inspect the hash.")),
+            Map.entry("aq-hash-l2", englishQuestion(
+                    "When one letter changes from uppercase to lowercase, what shows the SHA-256 avalanche effect?",
+                    "Only the first hexadecimal digit changes.",
+                    "About half the bits change unpredictably, while the result stays 64 characters long.",
+                    "The hash is identical because the word means the same thing.",
+                    "The hash doubles in length.",
+                    "A small input change typically changes about half of the 256 output bits without changing the length.",
+                    "Compare two inputs that differ only in case in the hash lab.")),
+            Map.entry("aq-hash-l3", englishQuestion(
+                    "Why is SHA-256 called a one-way function in a blockchain?",
+                    "It only accepts positive integers.",
+                    "Given only the hash, it is computationally infeasible to recover the input without testing candidates.",
+                    "Two people cannot calculate the same hash on separate computers.",
+                    "It encrypts the text using a reversible password stored in the block.",
+                    "Hashing is not reversible encryption. There is no decryption key that reconstructs the input.",
+                    "Compare the digests of short and long inputs in the hash lab.")),
+            Map.entry("aq-hash-l4", englishQuestion(
+                    "How many bits does each hexadecimal SHA-256 character encode, and how many different digests are possible?",
+                    "8 bits, giving 2^512 digests.",
+                    "4 bits, giving 2^256 digests.",
+                    "2 bits, giving 2^128 digests.",
+                    "One decimal byte, giving 640 bits in total.",
+                    "A hexadecimal digit represents 16 values, or 4 bits. Sixty-four digits represent 256 bits.",
+                    "Compare the bit and hexadecimal counters in the hash lab.")),
+            Map.entry("aq-hash-l5", englishQuestion(
+                    "If two different files produced the same SHA-256 digest, what would this be called?",
+                    "An avalanche effect, which breaks determinism.",
+                    "A cryptographic collision, which challenges collision resistance.",
+                    "A network fork, which only affects network speed.",
+                    "A nonce underflow, which makes the hash shorter.",
+                    "A collision is a pair of different inputs with the same digest. For an ideal 256-bit hash the birthday bound is about 2^128 attempts.",
+                    "Review how block integrity depends on practical collision resistance.")),
+            Map.entry("aq-block-l1", englishQuestion(
+                    "What makes a block valid in the proof-of-work simulator?",
+                    "The Data field is empty.",
+                    "Its hash starts with the required number of zeros (four by default).",
+                    "Its nonce is zero.",
+                    "Its block number is greater than 100.",
+                    "The block number, nonce and data are hashed together. The resulting hash must satisfy the difficulty target.",
+                    "Edit a block and mine it again to recover a hash with the required prefix.")),
+            Map.entry("aq-block-l2", englishQuestion(
+                    "What does the nonce do when you mine an invalid block?",
+                    "It restores the old data.",
+                    "The miner varies it until the hash has the required zeros, leaving the data unchanged.",
+                    "It encrypts the block creator’s name.",
+                    "It automatically lowers network difficulty.",
+                    "The nonce lets the miner vary the input without changing the block’s contents or index.",
+                    "Compare the nonce and attempt counter after mining a block.")),
+            Map.entry("aq-block-l3", englishQuestion(
+                    "How does going from three to four required leading hexadecimal zeros change the expected mining work?",
+                    "It adds just one attempt.",
+                    "It multiplies the average by 16, from about 4,096 to 65,536 attempts.",
+                    "It doubles the average from about 4,096 to 8,192 attempts.",
+                    "It reduces the work because zeros compress the computation.",
+                    "Each hexadecimal digit has 16 possible values. One more required zero multiplies the expected work by 16.",
+                    "Compare mining attempts at several difficulty settings.")),
+            Map.entry("aq-block-l4", englishQuestion(
+                    "Why is proof of work expensive to compute but easy to verify?",
+                    "Miners use SHA-512, but verifiers use MD5.",
+                    "Miners try many nonces, but a node verifies the supplied nonce with a single hash.",
+                    "Only the creator knows the verification algorithm.",
+                    "Verifiers must replay every attempt from nonce zero.",
+                    "A verifier hashes the block once and checks the result against the target.",
+                    "Enter a known valid nonce and observe the immediate validation.")),
+            Map.entry("aq-block-l5", englishQuestion(
+                    "A valid block has data “Contract A” and nonce 48210. What happens if you change only its number from 1 to 2?",
+                    "It stays valid because the number is only a label.",
+                    "The hash changes and almost certainly loses the required prefix.",
+                    "The nonce automatically increases by one.",
+                    "Only the last four hash characters change.",
+                    "The block number is part of the input, so changing it affects the whole digest.",
+                    "Change only the block number and check its proof-of-work status.")),
+            Map.entry("aq-chain-l1", englishQuestion(
+                    "Which value connects block 3 to block 2 in a five-block chain?",
+                    "Block 3 stores block 2’s SHA-256 hash.",
+                    "Both blocks must have the same nonce.",
+                    "Block 2 stores block 3’s future hash.",
+                    "Only the block numbers connect them.",
+                    "Each block stores the hash of the previous block in its header.",
+                    "Compare block 2’s hash with block 3’s previous-hash field.")),
+            Map.entry("aq-chain-l2", englishQuestion(
+                    "In a valid five-block chain, you edit only block 2 without mining it. Which blocks become invalid?",
+                    "Only block 2.",
+                    "Blocks 1 and 2.",
+                    "Blocks 2 through 5.",
+                    "All five blocks, including block 1.",
+                    "Block 2’s new hash changes the reference in block 3. The effect propagates forward and leaves block 1 untouched.",
+                    "Edit block 2 and compare the status of all five cards.")),
+            Map.entry("aq-chain-l3", englishQuestion(
+                    "You edit block 2 and then mine only that block. Which blocks are valid now?",
+                    "All five blocks become valid automatically.",
+                    "Blocks 1 and 2 are valid. Blocks 3 through 5 still need to be mined again.",
+                    "Block 2 remains invalid because it cannot be mined alone.",
+                    "Only block 5 becomes valid.",
+                    "Re-mining block 2 finds a new valid hash. The later blocks still need proof of work tied to the new history.",
+                    "Try editing and re-mining just block 2 in the blockchain lab.")),
+            Map.entry("aq-chain-l4", englishQuestion(
+                    "A chain has N blocks and takes W hashes on average to mine each block. How much work does rewriting block k require to restore validity through block N?",
+                    "W hashes, regardless of k.",
+                    "(N − k + 1) × W hashes.",
+                    "k × W hashes.",
+                    "No hashes if the data length stays the same.",
+                    "Rewriting block k requires re-mining it and all blocks that follow it. Earlier blocks need no change.",
+                    "Compare re-mining from block 5 with re-mining from block 1.")),
+            Map.entry("aq-chain-l5", englishQuestion(
+                    "Why does the genesis block have 64 zeros in its previous-hash field, and what if a digit changes?",
+                    "It is decorative, so no hashes change.",
+                    "It anchors the chain. A digit change alters the first hash and invalidates the following chain.",
+                    "It exempts block 1 from proof of work.",
+                    "Only block 1 changes because block 2 ignores genesis.",
+                    "The genesis block’s previous-hash field is part of its hash input.",
+                    "Inspect the previous-hash field of the first block.")),
+            Map.entry("aq-dist-l1", englishQuestion(
+                    "How can two nodes quickly check whether their full chains match?",
+                    "Read the text in the first block only.",
+                    "Compare the final block hashes, which incorporate the chains’ earlier blocks.",
+                    "Compare the first letters of each peer’s name.",
+                    "Check whether the final nonces are even.",
+                    "The latest hash summarizes the chain because each new block includes the previous hash.",
+                    "Compare block 5’s hash across peers A, B, and C.")),
+            Map.entry("aq-dist-l2", englishQuestion(
+                    "In the simulator, someone edits block 3 on peer B without re-mining. What happens on peers A, B, and C?",
+                    "All peers become invalid.",
+                    "Only B’s blocks 3 through 5 become invalid. A and C still agree.",
+                    "Peer A automatically copies the change.",
+                    "Peer B disappears.",
+                    "Each peer holds an independent copy. Changing B does not modify A or C.",
+                    "Edit a block on peer B and inspect the 2-of-3 consensus panel.")),
+            Map.entry("aq-dist-l3", englishQuestion(
+                    "In the simulator, B edits block 3 and re-mines blocks 3 through 5. What does the network do?",
+                    "It accepts B because its hashes start with four zeros.",
+                    "B’s local proof of work passes, but its chain tip differs from A and C, so the majority rejects it.",
+                    "The final hashes of A and B match again automatically.",
+                    "Peer C invalidates its own chain.",
+                    "Valid local proof of work does not make a different history match the majority’s chain.",
+                    "Try the peer divergence exercise in the distributed network lab.")),
+            Map.entry("aq-dist-l4", englishQuestion(
+                    "When can a changed history win in the simulator’s three-node majority model?",
+                    "When one node changes its copy without mining.",
+                    "When a majority agrees on the same valid alternative history.",
+                    "Never, because one honest node always wins.",
+                    "When a cable is disconnected for one second.",
+                    "The simplified model assumes a majority agrees on the reference history.",
+                    "Inspect the consensus ratio at the top of the network lab.")),
+            Map.entry("aq-dist-l5", englishQuestion(
+                    "Two miners find different valid block 6 candidates at the same time. How do Nakamoto-style protocols settle a temporary fork?",
+                    "They freeze the blockchain permanently.",
+                    "They choose the valid branch with the most accumulated work as the branches extend.",
+                    "They choose the miner whose name comes first alphabetically.",
+                    "They reset the entire chain to block 1.",
+                    "Nodes favor the branch with greater cumulative work. In this equal-difficulty example the next block breaks the tie.",
+                    "Compare how peers synchronize in the distributed network lab.")),
+            Map.entry("aq-tokens-l1", englishQuestion(
+                    "What replaces free text in the blocks of the Tokens simulator?",
+                    "Images of users.",
+                    "A list of transfers containing amounts, senders, and recipients.",
+                    "Plain-text banking passwords.",
+                    "Only the final balance.",
+                    "Each structured transfer becomes part of the block’s hash input.",
+                    "Inspect the transaction rows inside a token block.")),
+            Map.entry("aq-tokens-l2", englishQuestion(
+                    "In the simulator, why is changing Darcy’s transfer to Bingley from R$25 to R$250 in peer A’s block 1 detected?",
+                    "The amount field refuses keyboard input.",
+                    "The amount affects the block hash. Proof of work fails and A’s history diverges from B and C.",
+                    "Amounts above R$100 are forbidden.",
+                    "The change is invisible if the names stay the same.",
+                    "The block hash covers the amount, sender, and recipient of each transfer.",
+                    "Change the first sample transaction amount and check validity and consensus.")),
+            Map.entry("aq-tokens-l3", englishQuestion(
+                    "What is missing when a ledger records only transfers and no issuance?",
+                    "It cannot hash decimal numbers.",
+                    "It cannot trace how the first sender acquired the coins they are spending.",
+                    "It cannot store more than one transfer per block.",
+                    "It stops using nonces.",
+                    "Without an issuance record, the first sender’s starting funds cannot be audited from that ledger alone.",
+                    "Compare the Tokens and Coinbase & Balances labs.")),
+            Map.entry("aq-tokens-l4", englishQuestion(
+                    "What happens to a block hash if only the order of transactions 1 and 2 changes?",
+                    "It stays the same because the total amount is unchanged.",
+                    "It changes because the sequence of transactions is part of the hashed input.",
+                    "Only the last digit changes.",
+                    "The nonce automatically resets to zero.",
+                    "Hash functions process an ordered byte sequence. Swapping two transaction records changes the input.",
+                    "Compare hash results after changing the order of sample data.")),
+            Map.entry("aq-tokens-l5", englishQuestion(
+                    "What prevents someone from spending Alice’s coins even if they can mine a valid block?",
+                    "A digital signature made with the private key that authorizes Alice’s spend.",
+                    "Encoding Alice’s name in Morse code.",
+                    "A nonce above one million.",
+                    "Blocking home IP addresses.",
+                    "Proof of work helps protect the history. Digital signatures authorize individual transactions.",
+                    "Review the difference between block integrity and transaction authorization.")),
+            Map.entry("aq-coinbase-l1", englishQuestion(
+                    "What is a coinbase transaction in the final simulator?",
+                    "A centralized exchange fee.",
+                    "A transaction that issues new coins as a mining reward, without a prior sender.",
+                    "A loan due in the next block.",
+                    "A note excluded from the hash.",
+                    "A coinbase transaction has no prior sender and introduces new units into circulation.",
+                    "Inspect the coinbase row in block 1.")),
+            Map.entry("aq-coinbase-l2", englishQuestion(
+                    "Anders receives R$100 in each of the first two blocks and spends R$10, R$20, R$15 and R$15. What is his balance after block 2?",
+                    "R$40.",
+                    "R$140.",
+                    "R$260.",
+                    "R$0 because coinbase rewards expire.",
+                    "The two rewards total R$200 and the transfers total R$60, leaving R$140.",
+                    "Compare the audited balances after block 2.")),
+            Map.entry("aq-coinbase-l3", englishQuestion(
+                    "Lucas has received only R$20. Is his attempted R$50 transfer valid if the block meets its proof-of-work target?",
+                    "Yes, proof of work permits any amount.",
+                    "No. The balance audit finds a R$30 shortfall.",
+                    "Yes, the protocol issues the missing R$30 automatically.",
+                    "It depends only on whether the nonce is odd.",
+                    "Nodes check transaction validity separately from proof of work. The sender still needs sufficient funds.",
+                    "Compare proof-of-work and balance alerts in the Coinbase & Balances lab.")),
+            Map.entry("aq-coinbase-l4", englishQuestion(
+                    "What happens if block 1’s reward goes to Malory instead of Anders, while Anders still spends R$60 in block 2?",
+                    "Only the name changes, so the hashes and balances stay valid.",
+                    "The hash chain becomes invalid and Anders lacks the funds for his later payment.",
+                    "Anders automatically receives twice as much.",
+                    "Only block 5 is invalidated.",
+                    "The first reward affects both the hash history and the balances available for future transfers.",
+                    "Compare both alerts after changing the first reward recipient.")),
+            Map.entry("aq-coinbase-l5", englishQuestion(
+                    "Why can a miner not award themselves R$1,000,000 in an otherwise validly mined block?",
+                    "SHA-256 fails for numbers above 1,000.",
+                    "Validators enforce the reward limit regardless of proof of work.",
+                    "The nonce erases large amounts.",
+                    "There is no rule limiting rewards.",
+                    "A validating node rejects a block that pays a reward above the rules for that block height.",
+                    "Compare peers after editing the reward in one simulator node."))
+    );
+
+    private static QuestionCopy englishQuestion(String prompt, String first, String second, String third,
+                                                String fourth, String explanation, String tip) {
+        return new QuestionCopy(prompt, List.of(first, second, third, fourth), explanation, tip);
+    }
+
     private final ConceptRepository conceptRepository;
     private final LabMissionRepository labMissionRepository;
     private final SessionLabMissionRepository sessionLabMissionRepository;
@@ -83,6 +344,7 @@ public class AdaptiveAiAssessmentService {
     private final LearnerSessionRepository sessionRepository;
     private final ReaBlockchainService reaBlockchainService;
     private final ObjectMapper objectMapper;
+    private final GeminiAnalysis geminiAnalysis;
 
     public AdaptiveAiAssessmentService(
             ConceptRepository conceptRepository,
@@ -94,7 +356,9 @@ public class AdaptiveAiAssessmentService {
             AssessmentItemTelemetryRepository telemetryRepository,
             LearnerSessionRepository sessionRepository,
             ReaBlockchainService reaBlockchainService,
-            ObjectMapper objectMapper
+            ObjectMapper objectMapper,
+            @Value("${GEMINI_API_KEY:}") String geminiApiKey,
+            @Value("${GEMINI_MODEL:}") String geminiModel
     ) {
         this.conceptRepository = conceptRepository;
         this.labMissionRepository = labMissionRepository;
@@ -106,6 +370,8 @@ public class AdaptiveAiAssessmentService {
         this.sessionRepository = sessionRepository;
         this.reaBlockchainService = reaBlockchainService;
         this.objectMapper = objectMapper;
+        this.geminiAnalysis = new GeminiAnalysis(geminiApiKey, geminiModel, objectMapper,
+                URI.create("https://generativelanguage.googleapis.com/v1beta/models/"), Duration.ofSeconds(10));
     }
 
     @Transactional
@@ -158,7 +424,7 @@ public class AdaptiveAiAssessmentService {
             masterySum += m.getMasteryProb();
 
             String errorDesc = m.getDominantErrorTag() != null
-                    ? ERROR_DESCRIPTIONS.getOrDefault(m.getDominantErrorTag(), m.getDominantErrorTag())
+                    ? ERROR_DESCRIPTIONS.get(m.getDominantErrorTag())
                     : null;
 
             conceptStats.add(new ConceptMasteryDto(
@@ -196,7 +462,9 @@ public class AdaptiveAiAssessmentService {
         List<AssessmentRunSummaryDto> runSummaries = runs.stream()
                 .filter(r -> "COMPLETED".equals(r.getStatus()))
                 .limit(8)
-                .map(r -> new AssessmentRunSummaryDto(
+                .map(r -> {
+                    AssessmentNarrative narrative = readAssessmentNarrative(r.getAiDiagnosis());
+                    return new AssessmentRunSummaryDto(
                         r.getId(),
                         r.getAssessmentType(),
                         r.getTargetLevel(),
@@ -206,10 +474,12 @@ public class AdaptiveAiAssessmentService {
                         r.getLevelBefore(),
                         r.getLevelAfter(),
                         r.getBehaviorProfile(),
-                        r.getAiDiagnosis(),
+                        narrative.ptBr(),
+                        narrative.en(),
                         r.getNextStepRecommendation(),
                         r.getCompletedAt()
-                ))
+                    );
+                })
                 .toList();
 
         List<TelemetryItemDto> telemetryDtos = recentTelemetryEntities.stream()
@@ -485,7 +755,7 @@ public class AdaptiveAiAssessmentService {
         run.setScorePercent(scorePercent);
 
         if (answeredCount >= run.getTotalQuestions()) {
-            finalizeAssessmentRun(run, runItems, sessionId);
+            finalizeAssessmentRun(run, runItems);
         }
         runRepository.save(run);
 
@@ -609,8 +879,7 @@ public class AdaptiveAiAssessmentService {
 
     private void finalizeAssessmentRun(
             AssessmentRunEntity run,
-            List<AssessmentItemTelemetryEntity> items,
-            UUID sessionId
+            List<AssessmentItemTelemetryEntity> items
     ) {
         run.setStatus("COMPLETED");
         run.setCompletedAt(Instant.now());
@@ -654,18 +923,18 @@ public class AdaptiveAiAssessmentService {
 
         List<String> detectedErrors = items.stream()
                 .map(AssessmentItemTelemetryEntity::getDetectedErrorTag)
-                .filter(java.util.Objects::nonNull)
+                .filter(Objects::nonNull)
+                .map(ERROR_DESCRIPTIONS::get)
+                .filter(Objects::nonNull)
                 .distinct()
-                .map(tag -> ERROR_DESCRIPTIONS.getOrDefault(tag, tag))
                 .toList();
 
         final int finalAfter = after;
-        String aiText = tryExternalAiSummary(run, score, before, finalAfter, avgTimeMs, avgSwitches, domBehavior, weakConcepts, detectedErrors)
+        String diagnosis = geminiAnalysis.summarize(new AnonymousAssessmentScores(score, before, finalAfter))
+                .map(this::writeAssessmentNarrative)
                 .orElseGet(() -> buildDeterministicRunDiagnosis(
-                        run, score, before, finalAfter, avgTimeMs, avgSwitches, domBehavior, weakConcepts, detectedErrors
-                ));
-
-        run.setAiDiagnosis(aiText);
+                        score, before, finalAfter, avgTimeMs, avgSwitches, domBehavior, weakConcepts, detectedErrors));
+        run.setAiDiagnosis(diagnosis);
         run.setNextStepRecommendation(buildNextStepRecommendation(after, before, weakConcepts, score));
     }
 
@@ -784,7 +1053,16 @@ public class AdaptiveAiAssessmentService {
                         List.of("", "AVALANCHE_LINEAR", "VARIABLE_LENGTH_MYTH", "NONDETERMINISTIC_MYTH"),
                         "SHA-256 é determinístico entre quaisquer nós para bytes idênticos (\"" + prefix8 + "...\"), mas adicionar 1 byte de espaço (0x20) muda radicalmente os 256 bits mantendo 64 hexadecimais.",
                         "Teste entradas com e sem espaço final no menu Hash SHA-256."
-                );
+                ).withEnglish(englishQuestion(
+                        "The SHA-256 hash of \"" + sample + "\" begins with " + prefix8
+                                + ". What happens if another node hashes the same input and then adds a trailing space?",
+                        "The same input gives " + prefix8 + "…, and the trailing space gives a different 64-digit hash.",
+                        "The trailing space is ignored, so both hashes are the same.",
+                        "Adding a space makes the hash 65 digits long.",
+                        "Identical inputs give a different prefix on each node.",
+                        "SHA-256 is deterministic for identical bytes. Adding a single space changes the hash without changing its length.",
+                        "Compare inputs with and without a trailing space in the hash lab."
+                ));
             }
             case "block" -> {
                 int zeros = Math.min(4, Math.max(2, level >= 4 ? 4 : 3));
@@ -808,7 +1086,16 @@ public class AdaptiveAiAssessmentService {
                         List.of("", "LINEAR_DIFFICULTY_ERROR", "BINARY_VS_HEX_FACTOR_ERROR", "ZERO_NONCE_MYTH"),
                         "Cada zero hexadecimal fixa 4 bits (16 valores possíveis). Para " + zeros + " zeros, o espaço médio de busca é 16^" + zeros + " = " + expectedAvg + " tentativas.",
                         "Ajuste o seletor de dificuldade no menu Bloco & Mineração e compare as tentativas medidas."
-                );
+                ).withEnglish(englishQuestion(
+                        "A block requires " + zeros + " leading hexadecimal zeros (\"" + zeroStr
+                                + "\"). What are the odds per nonce attempt and the expected number of attempts?",
+                        "1 in " + expectedAvg + ", with about " + expectedAvg + " attempts on average.",
+                        "1 in " + (zeros * 10) + ", with at most " + (zeros * 10) + " attempts.",
+                        "1 in " + (1L << zeros) + ", because each hexadecimal character is one bit.",
+                        "Exactly one attempt if the starting nonce is the block number.",
+                        "Each required hexadecimal zero adds a factor of 16. The expected work is 16^" + zeros + " = " + expectedAvg + ".",
+                        "Change the difficulty in the mining lab and compare attempts."
+                ));
             }
             case "chain" -> {
                 int totalBlocks = 5;
@@ -832,7 +1119,16 @@ public class AdaptiveAiAssessmentService {
                         List.of("", "CASCADE_AUTO_HEAL_MYTH", "BACKWARD_CASCADE_ERROR", "ISOLATED_TAMPER_ERROR"),
                         "Alterar o Bloco #" + tamperedBlock + " modifica seu hash e rompe em cascata os campos Prévio até o Bloco #" + totalBlocks + ", exigindo re-minerar todos os " + affectedCount + " blocos afetados.",
                         "Simule a edição do Bloco #" + tamperedBlock + " no menu Blockchain (Cadeia)."
-                );
+                ).withEnglish(englishQuestion(
+                        "In a chain of " + totalBlocks + " valid blocks, the data in block " + tamperedBlock
+                                + " changes. How many blocks lose valid proof of work and must be mined again?",
+                        affectedCount + " blocks, from " + tamperedBlock + " through " + totalBlocks + ".",
+                        "Only block " + tamperedBlock + ".",
+                        tamperedBlock + " blocks, from block 1 through " + tamperedBlock + ".",
+                        "None, as long as the nonce in block " + tamperedBlock + " stays the same.",
+                        "Changing one block affects its own hash and every following block's previous-hash reference.",
+                        "Try changing block " + tamperedBlock + " in the blockchain lab."
+                ));
             }
             case "distributed" -> {
                 String honestTip = reaBlockchainService.sha256("honest-" + rng.nextInt(1000)).substring(0, 10);
@@ -855,7 +1151,16 @@ public class AdaptiveAiAssessmentService {
                         List.of("", "CONSENSUS_LOCAL_POW_SUFFICIENT_ERROR", "GLOBAL_CORRUPTION_MYTH", "SINGLE_NODE_MAJORITY_ERROR"),
                         "Mesmo que o Peer B tenha refeito sua Prova de Trabalho local, seu hash acumulado (\"" + forgedTip + "...\") diverge do consenso 2/3 (\"" + honestTip + "...\").",
                         "Teste re-minerar o Peer B adulterado no menu Rede Distribuída."
-                );
+                ).withEnglish(englishQuestion(
+                        "All three nodes report locally valid proof of work. Block 5 hashes are A: " + honestTip
+                                + "…, B: " + forgedTip + "…, C: " + honestTip + "…. Which nodes agree?",
+                        "A and C form the majority. B's different history needs to synchronize with them.",
+                        "All three match because B's blocks also meet the difficulty target.",
+                        "All three chains become invalid because one node diverged.",
+                        "B wins automatically because it mined its blocks more recently.",
+                        "Local proof of work does not make B's different final hash agree with the other two nodes.",
+                        "Compare the divergent peer with the consensus panel in the network lab."
+                ));
             }
             case "tokens" -> {
                 int v1 = rng.nextInt(15, 45);
@@ -878,7 +1183,16 @@ public class AdaptiveAiAssessmentService {
                         List.of("", "AMOUNT_EXCLUDED_FROM_HASH_ERROR", "ISOLATED_TAMPER_ERROR", "BLIND_REPLICATION_ERROR"),
                         "O valor monetário compõe a serialização JSON do Bloco #2; mudá-lo invalida a PoW local em cascata e rompe a igualdade de hash com os nós honestos.",
                         "Altere um valor em R$ no menu Tokens para comprovar os dois alertas."
-                );
+                ).withEnglish(englishQuestion(
+                        "In block 2 on peer A, Emily's transfer to Jackson changes from R$" + v1 + " to R$" + v2
+                                + ". Which checks detect the change?",
+                        "Proof of work fails for A's blocks 2–5 and A's chain tip diverges from B and C.",
+                        "No check detects it because the names stayed the same.",
+                        "Only block 2 loses validity and the later hashes are untouched.",
+                        "Peers B and C automatically update their amount to R$" + v2 + ".",
+                        "The amount is part of the block hash. Changing it affects the following blocks and consensus.",
+                        "Edit a sample transfer amount in the Tokens lab and compare the checks."
+                ));
             }
             default -> {
                 int reward = 100;
@@ -904,61 +1218,130 @@ public class AdaptiveAiAssessmentService {
                         List.of("", "POW_OVERRIDES_SOLVENCY_ERROR", "AUTO_MINT_DEFICIT_MYTH", "COINBASE_EDIT_HARMLESS_MYTH"),
                         "Após receber R$ " + reward + " e enviar R$ " + (sent1 + sent2) + ", restam R$ " + remaining + ",00. Tentar gastar R$ " + invalidAttempt + ",00 gera saldo negativo (-R$ " + (invalidAttempt - remaining) + ",00), violando a regra de solvência.",
                         "Use o Inspetor de Saldos Auditados no menu Coinbase & Saldos."
-                );
+                ).withEnglish(englishQuestion(
+                        "Sophia receives R$" + reward + " in block 1, then sends R$" + sent1 + " and R$" + sent2
+                                + " in block 2. What happens when she tries to send R$" + invalidAttempt + " in block 3?",
+                        "The transfer fails because she has only R$" + remaining + " left.",
+                        "The transfer is valid if block 3 meets the proof-of-work target.",
+                        "The transfer is valid because the balance automatically resets to R$100.",
+                        "Only the recipient loses coins, so the block still passes the balance check.",
+                        "The attempt exceeds Sophia's remaining balance by R$" + (invalidAttempt - remaining) + ".",
+                        "Use the balance audit in the Coinbase & Balances lab."
+                ));
             }
         };
     }
 
     // ==================== Narrativa Analítica de IA (+ Conector Gemini Opcional) ====================
 
-    private Optional<String> tryExternalAiSummary(
-            AssessmentRunEntity run,
-            int score,
-            int before,
-            int after,
-            long avgTimeMs,
-            double avgSwitches,
-            String domBehavior,
-            List<String> weakConcepts,
-            List<String> detectedErrors
-    ) {
-        String apiKey = System.getenv("GEMINI_API_KEY");
-        if (apiKey == null || apiKey.isBlank()) {
+    record AnonymousAssessmentScores(int scorePercent, int levelBefore, int levelAfter) {}
+    record AssessmentNarrative(String ptBr, String en) {}
+
+    private String writeAssessmentNarrative(AssessmentNarrative narrative) {
+        try {
+            return BILINGUAL_DIAGNOSIS + objectMapper.writeValueAsString(narrative);
+        } catch (JsonProcessingException exception) {
+            return narrative.ptBr();
+        }
+    }
+
+    private AssessmentNarrative readAssessmentNarrative(String stored) {
+        if (stored != null && stored.startsWith(BILINGUAL_DIAGNOSIS)) {
+            try {
+                return objectMapper.readValue(stored.substring(BILINGUAL_DIAGNOSIS.length()), AssessmentNarrative.class);
+            } catch (JsonProcessingException ignored) {
+                // A record without localized text can still use the assessment statistics.
+            }
+        }
+        if (stored != null) {
+            int errorPatternStart = stored.indexOf(ERROR_PATTERN_INTRO);
+            if (errorPatternStart >= 0 && stored.endsWith(".")) {
+                String items = stored.substring(errorPatternStart + ERROR_PATTERN_INTRO.length(), stored.length() - 1);
+                String descriptions = Arrays.stream(items.split("; "))
+                        .filter(item -> !item.matches("[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+"))
+                        .collect(Collectors.joining("; "));
+                String summary = stored.substring(0, errorPatternStart);
+                stored = descriptions.isEmpty() ? summary.stripTrailing() : summary + ERROR_PATTERN_INTRO + descriptions + ".";
+            }
+        }
+        return new AssessmentNarrative(stored, null);
+    }
+
+    static final class GeminiAnalysis {
+        private static final String DEFAULT_MODEL = "gemini-2.5-flash";
+        private static final String INSTRUCTIONS = """
+                Escreva até três frases por idioma para uma plataforma de aprendizagem de blockchain.
+                Explique a pontuação e a evolução de nível calculada pelo sistema e sugira um próximo passo geral.
+                Use somente as estatísticas fornecidas. Não infira dados pessoais.
+                Responda com um objeto JSON com dois campos de texto simples: ptBr (português brasileiro) e en (inglês).
+                """;
+
+        private final String apiKey;
+        private final ObjectMapper json;
+        private final Duration timeout;
+        private final URI endpoint;
+        private final HttpClient httpClient;
+
+        GeminiAnalysis(String apiKey, String model, ObjectMapper json, URI modelBase, Duration timeout) {
+            this.apiKey = apiKey.strip();
+            this.json = json;
+            this.timeout = timeout;
+            String selectedModel = model.isBlank() ? DEFAULT_MODEL : model.strip();
+            this.endpoint = selectedModel.matches("[a-zA-Z0-9][a-zA-Z0-9._-]*")
+                    ? modelBase.resolve("./" + selectedModel + ":generateContent") : null;
+            this.httpClient = this.apiKey.isEmpty() || endpoint == null
+                    ? null : HttpClient.newBuilder().connectTimeout(timeout).build();
+        }
+
+        Optional<AssessmentNarrative> summarize(AnonymousAssessmentScores scores) {
+            if (httpClient == null) return Optional.empty();
+            CompletableFuture<HttpResponse<String>> pending = null;
+            try {
+                Map<String, Object> body = Map.of(
+                        "systemInstruction", Map.of("parts", List.of(Map.of("text", INSTRUCTIONS))),
+                        "contents", List.of(Map.of("parts", List.of(Map.of("text", json.writeValueAsString(scores))))),
+                        "generationConfig", Map.of("responseMimeType", "application/json")
+                );
+                HttpRequest request = HttpRequest.newBuilder(endpoint)
+                        .timeout(timeout)
+                        .header("x-goog-api-key", apiKey)
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)))
+                        .build();
+                pending = httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString());
+                HttpResponse<String> response = pending.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
+                if (response.statusCode() != 200) return Optional.empty();
+
+                JsonNode root = json.readTree(response.body());
+                if (root == null) return Optional.empty();
+                JsonNode candidate = root.path("candidates").path(0);
+                String finishReason = candidate.path("finishReason").asText("STOP");
+                if (!"STOP".equals(finishReason)) return Optional.empty();
+                List<String> parts = new ArrayList<>();
+                for (JsonNode part : candidate.path("content").path("parts")) {
+                    JsonNode text = part.path("text");
+                    if (text.isTextual() && !part.path("thought").asBoolean()) parts.add(text.asText().strip());
+                }
+                JsonNode summary = json.readTree(String.join(" ", parts));
+                if (summary != null && summary.path("ptBr").isTextual() && summary.path("en").isTextual()) {
+                    String ptBr = summary.path("ptBr").asText().strip();
+                    String en = summary.path("en").asText().strip();
+                    if (!ptBr.isEmpty() && !en.isEmpty() && ptBr.length() <= 1_500 && en.length() <= 1_500) {
+                        return Optional.of(new AssessmentNarrative(ptBr, en));
+                    }
+                }
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            } catch (IOException | ExecutionException | TimeoutException | IllegalArgumentException ignored) {
+                // Fall back without logging provider responses or configuration secrets.
+            } finally {
+                if (pending != null && !pending.isDone()) pending.cancel(true);
+            }
             return Optional.empty();
         }
-        try {
-            String prompt = String.format(Locale.ROOT,
-                    "Você é o tutor de IA do laboratório educacional BlockLab (blockchain). " +
-                    "Escreva um parecer diagnóstico curto em português (3 a 4 frases diretas, sem markdown pesado) analisando os dados estatísticos do estudante nesta avaliação: " +
-                    "Tipo=%s, Pontuação=%d%%, Nível antes=%d, Nível depois=%d, Tempo médio por questão=%.1fs, Média de trocas de alternativa=%.2f, Perfil comportamental=%s, Conceitos com erro=%s, Padrões de erro=%s.",
-                    run.getAssessmentType(), score, before, after, avgTimeMs / 1000.0, avgSwitches, domBehavior, weakConcepts, detectedErrors
-            );
-
-            Map<String, Object> body = Map.of(
-                    "contents", List.of(Map.of("parts", List.of(Map.of("text", prompt))))
-            );
-
-            String rawResponse = RestClient.create()
-                    .post()
-                    .uri("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + apiKey)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(body)
-                    .retrieve()
-                    .body(String.class);
-
-            JsonNode root = objectMapper.readTree(rawResponse);
-            String text = root.path("candidates").path(0).path("content").path("parts").path(0).path("text").asText(null);
-            if (text != null && !text.isBlank()) {
-                return Optional.of(text.trim());
-            }
-        } catch (Exception ignored) {
-            // Fallback determinístico imediato caso sem rede ou cota externa
-        }
-        return Optional.empty();
     }
 
     private String buildDeterministicRunDiagnosis(
-            AssessmentRunEntity run,
             int score,
             int before,
             int after,
@@ -990,7 +1373,7 @@ public class AdaptiveAiAssessmentService {
         }
 
         if (!detectedErrors.isEmpty()) {
-            sb.append("Padrão conceitual identificado nos distratores: ")
+            sb.append(ERROR_PATTERN_INTRO)
               .append(String.join("; ", detectedErrors.stream().limit(2).toList()))
               .append(".");
         } else if (weakConcepts.isEmpty()) {
@@ -1163,6 +1546,7 @@ public class AdaptiveAiAssessmentService {
 
     private AssessmentRunDto toRunDto(AssessmentRunEntity run) {
         List<GeneratedQuestionItem> fullQuestions = readQuestionsJson(run.getQuestionsJson());
+        AssessmentNarrative narrative = readAssessmentNarrative(run.getAiDiagnosis());
         Map<String, AssessmentItemTelemetryEntity> answeredByQuestion = telemetryRepository
                 .findByRunIdOrderByIdAsc(run.getId())
                 .stream()
@@ -1183,7 +1567,8 @@ public class AdaptiveAiAssessmentService {
                             ans != null ? ans.isCorrect() : null,
                             ans != null ? q.explanation() : null,
                             ans != null ? q.remediationTip() : null,
-                            ans != null ? ans.getBehaviorFlag() : null
+                            ans != null ? ans.getBehaviorFlag() : null,
+                            localizedQuestion(q, ans != null)
                     );
                 })
                 .toList();
@@ -1201,10 +1586,17 @@ public class AdaptiveAiAssessmentService {
                 run.getLevelBefore(),
                 run.getLevelAfter(),
                 run.getBehaviorProfile(),
-                run.getAiDiagnosis(),
+                narrative.ptBr(),
+                narrative.en(),
                 run.getNextStepRecommendation(),
                 clientQuestions
         );
+    }
+
+    private QuestionCopy localizedQuestion(GeneratedQuestionItem question, boolean answered) {
+        QuestionCopy translated = question.english() == null ? ENGLISH_BANK.get(question.id()) : question.english();
+        if (translated == null || answered) return translated;
+        return new QuestionCopy(translated.prompt(), translated.options(), null, null);
     }
 
     private String writeQuestionsJson(List<GeneratedQuestionItem> items) {
@@ -1240,9 +1632,24 @@ public class AdaptiveAiAssessmentService {
             int correctIndex,
             List<String> errorTags,
             String explanation,
-            String remediationTip
+            String remediationTip,
+            QuestionCopy english
     ) {
+        private GeneratedQuestionItem(
+                String id, String conceptId, int difficultyLevel, double discriminationA, double difficultyB,
+                String prompt, List<String> options, int correctIndex, List<String> errorTags, String explanation, String remediationTip
+        ) {
+            this(id, conceptId, difficultyLevel, discriminationA, difficultyB, prompt, options, correctIndex, errorTags,
+                    explanation, remediationTip, null);
+        }
+
+        private GeneratedQuestionItem withEnglish(QuestionCopy translated) {
+            return new GeneratedQuestionItem(id, conceptId, difficultyLevel, discriminationA, difficultyB, prompt,
+                    options, correctIndex, errorTags, explanation, remediationTip, translated);
+        }
     }
+
+    public record QuestionCopy(String prompt, List<String> options, String explanation, String remediationTip) {}
 
     public record LabMissionDto(
             String id,
@@ -1286,7 +1693,8 @@ public class AdaptiveAiAssessmentService {
             Boolean correct,
             String explanation,
             String remediationTip,
-            String behaviorFlag
+            String behaviorFlag,
+            QuestionCopy english
     ) {
     }
 
@@ -1304,6 +1712,7 @@ public class AdaptiveAiAssessmentService {
             int levelAfter,
             String behaviorProfile,
             String aiDiagnosis,
+            String aiDiagnosisEn,
             String nextStepRecommendation,
             List<AssessmentQuestionClientDto> questions
     ) {
@@ -1320,6 +1729,7 @@ public class AdaptiveAiAssessmentService {
             int levelAfter,
             String behaviorProfile,
             String aiDiagnosis,
+            String aiDiagnosisEn,
             String nextStepRecommendation,
             Instant completedAt
     ) {

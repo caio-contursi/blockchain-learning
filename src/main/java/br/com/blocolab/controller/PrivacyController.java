@@ -21,10 +21,10 @@ public class PrivacyController {
     private final PrivacyContact contact;
 
     public PrivacyController(JdbcTemplate jdbc, @Value("${blocolab.privacy.controller}") String controller,
-                             @Value("${blocolab.privacy.email}") String email) {
+                             @Value("${blocolab.privacy.email}") String email,
+                             @Value("${GEMINI_API_KEY:}") String aiKey) {
         this.jdbc = jdbc;
-        String aiKey = System.getenv("GEMINI_API_KEY");
-        this.contact = new PrivacyContact(controller.strip(), email.strip(), aiKey != null && !aiKey.isBlank());
+        this.contact = new PrivacyContact(controller.strip(), email.strip(), !aiKey.isBlank());
     }
 
     @GetMapping("/api/privacy/contact")

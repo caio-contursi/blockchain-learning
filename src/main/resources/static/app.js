@@ -1,4 +1,5 @@
 import { icon } from './icons.js';
+import { resolveRoute, resolveSection } from './routes.js';
 import {
   apiFetch,
   clearAuthSession,
@@ -10,8 +11,16 @@ import {
   verifyStoredSession,
 } from './auth.js';
 import { clearSavePromptDismissal, openSignIn, renderLinkConfirmation, showSavePrompt } from './auth-ui.js';
-import { clearDeviceProgress, initializeAccountProgress, retryAccountProgress, stopAccountProgress } from './progress.js';
+import {
+  clearDeviceProgress,
+  initializeAccountProgress,
+  readProgress,
+  recordLabActivity,
+  retryAccountProgress,
+  stopAccountProgress,
+} from './progress.js';
 import { countLearningEvent } from './analytics.js';
+import { renderDiagnosticLanding, renderKnowledgeDiagnostic, resetDiagnosticAttempt } from './diagnostic.js';
 import { renderPrivacy, renderSettings } from './privacy.js';
 import {
   changeLanguage,
@@ -32,8 +41,7 @@ import {
   renderTokensReaLab,
 } from './lab-network-ledger.js';
 import {
-  renderAdaptiveProgressionView,
-  renderAiStatisticsView,
+  renderAdaptiveAssessmentView,
   renderDiagnosticView,
 } from './assessments-ai.js';
 
@@ -110,36 +118,14 @@ const LAB_MENUS = [
   },
 ];
 
-const EVAL_MENUS = [
-  {
-    id: 'diagnostico',
-    title: 'Diagnóstico Inicial',
-    icon: 'clipboard',
-    eyebrow: 'Avaliações & IA · Perfilamento',
-    description: 'Mapeia seu ponto de partida nos 6 módulos REA analisando acerto, tempo de resposta e grau de segurança.',
-  },
-  {
-    id: 'avaliacoes',
-    title: 'Progressão de Nível',
-    icon: 'brain',
-    eyebrow: 'Avaliações & IA · Níveis 1 a 5',
-    description: 'Avaliações geradas dinamicamente pelo motor estatístico (IRT 2PL + BKT) que sobem de nível conforme sua evolução.',
-  },
-  {
-    id: 'estatisticas',
-    title: 'Estatísticas & IA',
-    icon: 'chart',
-    eyebrow: 'Avaliações & IA · Telemetria',
-    description: 'Painel analítico com curva de proficiência por conceito, calibração metacognitiva, padrões de erro e parecer da IA.',
-  },
+const SECTION_MENUS = [
+  { id: 'inicio', label: 'menuHome', icon: 'home' },
+  { id: 'diagnostico', label: 'menuDiagnostic', icon: 'clipboard' },
+  { id: 'laboratorio', label: 'menuLaboratory', icon: 'layers' },
+  { id: 'avaliacoes', label: 'assessments', icon: 'brain' },
 ];
 
-const LEGACY_ALIASES = {
-  hash: 'lab-hash',
-  block: 'lab-block',
-  chain: 'lab-chain',
-  avaliacao: 'avaliacoes',
-};
+const LAB_ROUTES = LAB_MENUS.map((lab) => lab.id);
 
 let dashboard = null;
 let ready = false;
@@ -163,6 +149,7 @@ async function onVerified({ token, user }) {
   accountDeleted = false;
   clearSavePromptDismissal();
   resetOnboardingDraft();
+  resetDiagnosticAttempt();
   setAuthSession(token, user);
   await initializeAccountProgress(user.id);
   if (!isAuthenticated()) return;
@@ -177,6 +164,7 @@ function finishAccountDeletion() {
   clearLearningPreferences();
   clearSavePromptDismissal();
   resetOnboardingDraft();
+  resetDiagnosticAttempt();
   dashboard = null;
   accountDeleted = true;
   history.replaceState(null, '', '#inicio');
@@ -187,16 +175,12 @@ onUnauthorized(() => {
   dashboard = null;
   stopAccountProgress();
   resetOnboardingDraft();
+  resetDiagnosticAttempt();
   if (ready) render();
 });
 
 function currentRouteId() {
-  const raw = location.hash.slice(1) || 'inicio';
-  const mapped = LEGACY_ALIASES[raw] ?? raw;
-  if (['inicio', 'aula-1', 'entrar', 'privacidade', 'configuracoes'].includes(mapped)) return mapped;
-  if (LAB_MENUS.some((m) => m.id === mapped)) return mapped;
-  if (EVAL_MENUS.some((m) => m.id === mapped)) return mapped;
-  return 'inicio';
+  return resolveRoute(location.hash, LAB_ROUTES);
 }
 
 function setMenu(open) {
@@ -214,7 +198,9 @@ async function refreshDashboard() {
   try {
     const res = await apiFetch(`/api/assessments/sessions/${user.learnerSessionId}/dashboard`);
     if (res.ok) {
-      dashboard = await res.json();
+      const updated = await res.json();
+      if (getCurrentUser()?.id !== user.id) return null;
+      dashboard = updated;
       updateChrome();
       return dashboard;
     }
@@ -263,6 +249,7 @@ function renderTopbarAuth() {
     stopAccountProgress();
     clearSavePromptDismissal();
     resetOnboardingDraft();
+    resetDiagnosticAttempt();
     dashboard = null;
     history.replaceState(null, '', '#inicio');
     await render(true);
@@ -277,9 +264,7 @@ function updateSaveStatus() {
 function updateChrome() {
   const loggedIn = isAuthenticated();
   const active = currentRouteId();
-  const missionsByConcept = dashboard?.labMissionsByConcept ?? {};
-  const globalLevel = dashboard?.globalLevel ?? 1;
-  const diagDone = Boolean(dashboard?.diagnosticCompleted);
+  const activeSection = resolveSection(active, LAB_ROUTES);
   const doneMissions = dashboard?.completedMissionsCount ?? 0;
   const totalMissions = dashboard?.totalMissionsCount ?? 18;
 
@@ -294,71 +279,29 @@ function updateChrome() {
   navigation.setAttribute('aria-label', message('navigation'));
   sidebar.setAttribute('aria-label', message('navigation'));
 
-  const homeTitle = message('home');
+  const homeTitle = message('menuHome');
   const labNames = message('labNames');
   const evalNames = message('evalNames');
 
-  const homeItem = `
-    <a class="nav-item${active === 'inicio' ? ' active' : ''}" href="#inicio" ${active === 'inicio' ? 'aria-current="page"' : ''}>
-      ${icon('home')}<span>${homeTitle}</span>
-    </a>
-    <a class="nav-item${active === 'aula-1' ? ' active' : ''}" href="#aula-1" ${active === 'aula-1' ? 'aria-current="page"' : ''}>
-      ${icon('play')}<span>${message('lesson')}</span>
-    </a>
-  `;
-
-  const labItems = LAB_MENUS.map((m, index) => {
-    const list = missionsByConcept[m.conceptId] ?? [];
-    const done = list.filter((x) => x.completed).length;
-    const total = list.length || 3;
-    const complete = done === total;
+  navigation.innerHTML = SECTION_MENUS.map(({ id, label, icon: glyph }) => {
+    const selected = activeSection === id;
+    const current = selected ? `aria-current="${active === id ? 'page' : 'location'}"` : '';
     return `
-      <a class="nav-item${active === m.id ? ' active' : ''}" href="#${m.id}" ${active === m.id ? 'aria-current="page"' : ''}>
-        ${icon(m.icon)}<span>${labNames[index]}</span>
-        ${loggedIn ? `<span class="nav-badge-mini ${complete ? 'is-complete' : ''}">${done}/${total}</span>` : ''}
+      <a class="nav-item${selected ? ' active' : ''}" href="#${id}" ${current}>
+        ${icon(glyph)}<span>${message(label)}</span>
       </a>
     `;
   }).join('');
-
-  const evalItems = EVAL_MENUS.map((m, index) => {
-    if (!loggedIn) {
-      return `
-        <a class="nav-item${active === m.id ? ' active' : ''}" href="#${m.id}" ${active === m.id ? 'aria-current="page"' : ''}>
-          ${icon(m.icon)}<span>${evalNames[index]}</span>
-          <span class="nav-badge-mini"><span class="sr-only">${message('locked')}</span>${icon('lock')}</span>
-        </a>
-      `;
-    }
-    let badge = '';
-    if (m.id === 'diagnostico' && diagDone) {
-      badge = '<span class="nav-badge-mini is-complete">OK</span>';
-    } else if (m.id === 'avaliacoes') {
-      badge = `<span class="nav-badge-mini">${message('levelShort', { level: globalLevel })}</span>`;
-    }
-    return `
-      <a class="nav-item${active === m.id ? ' active' : ''}" href="#${m.id}" ${active === m.id ? 'aria-current="page"' : ''}>
-        ${icon(m.icon)}<span>${evalNames[index]}</span>
-        ${badge}
-      </a>
-    `;
-  }).join('');
-
-  navigation.innerHTML = `
-    ${homeItem}
-    <div class="nav-label">${message('labs')}</div>
-    ${labItems}
-    <div class="nav-label">${message('assessments')}</div>
-    ${evalItems}
-  `;
 
   if (!loggedIn) {
     sidebarBottom.replaceChildren();
   } else {
     const masteryPct = dashboard?.overallMasteryPercent ?? 25;
+    const level = dashboard?.globalLevel ?? 1;
+    const levelName = message(`adaptiveUI.levelNames.${level}`)?.[0] ?? message('levelBeginner');
     sidebarBottom.innerHTML = `
       <div class="progress-widget">
-        <div class="progress-title">${icon('brain')} ${dashboard?.globalLevelTitle
-          ? `<span lang="pt-BR">${dashboard.globalLevelTitle}</span>` : message('levelBeginner')}</div>
+        <div class="progress-title">${icon('brain')} ${message('adaptiveUI.level', { level })} · ${levelName}</div>
         <progress max="100" value="${masteryPct}" aria-label="${message('globalMastery')}"></progress>
         <div class="progress-count">${message('mastery')} <strong>${masteryPct}%</strong> · ${message('missions')} <strong>${doneMissions}/${totalMissions}</strong></div>
       </div>
@@ -366,15 +309,26 @@ function updateChrome() {
     `;
   }
 
-  const routeTitles = { 'aula-1': 'lesson', entrar: 'signIn', privacidade: 'privacy', configuracoes: 'settings' };
+  const routeTitles = {
+    'aula-1': 'lesson',
+    'diagnostico-inicial': 'knowledgeDiagnostic',
+    entrar: 'signIn',
+    privacidade: 'privacy',
+    configuracoes: 'settings',
+  };
+  const section = SECTION_MENUS.find((menu) => menu.id === activeSection);
   const currentTitle = labNames[LAB_MENUS.findIndex((x) => x.id === active)]
-    ?? evalNames[EVAL_MENUS.findIndex((x) => x.id === active)]
-    ?? message(routeTitles[active] ?? 'home');
+    ?? (active === 'diagnostico-adaptativo' ? evalNames[0] : undefined)
+    ?? message(routeTitles[active] ?? section.label);
+  const parentLink = section && section.id !== active
+    ? `${icon('separator')}<a href="#${section.id}">${message(section.label)}</a>`
+    : '';
   breadcrumbs.innerHTML = active === 'inicio'
     ? `<span>${currentTitle}</span>`
-    : `<a href="#inicio">${homeTitle}</a>${icon('separator')}<span>${currentTitle}</span>`;
+    : `<a href="#inicio">${homeTitle}</a>${parentLink}${icon('separator')}<span>${currentTitle}</span>`;
 
   document.title = `${currentTitle} · BlockLab`;
+  updateLaboratoryProgress();
 }
 
 function pageHeader(eyebrow, title, description, glyph) {
@@ -382,12 +336,108 @@ function pageHeader(eyebrow, title, description, glyph) {
     <div class="page-intro">
       <span class="page-emblem">${icon(glyph)}</span>
       <div>
-        <p class="eyebrow">${eyebrow}</p>
+        ${eyebrow ? `<p class="eyebrow">${eyebrow}</p>` : ''}
         <h1>${title}</h1>
         <p class="page-description">${description}</p>
       </div>
     </div>
   `;
+}
+
+function sectionLink(id, label, glyph, progress = '') {
+  return `<li><a class="section-link" href="#${id}">${icon(glyph)}<span>${label}</span>${progress}</a></li>`;
+}
+
+function laboratoryActivityStatus(id, concept, lessons) {
+  const missions = dashboard?.labMissionsByConcept?.[concept] ?? [];
+  const status = lessons[id] ?? 'notStarted';
+  const completed = missions.filter((mission) => mission.completed).length;
+  if (missions.length && completed === missions.length) return 'complete';
+  if (completed > 0 && status === 'notStarted') return 'started';
+  return status;
+}
+
+function updateLaboratoryProgress() {
+  const { lessons } = readProgress();
+  for (const badge of main.querySelectorAll('[data-lab-progress]')) {
+    const { labProgress: id, concept } = badge.dataset;
+    const status = laboratoryActivityStatus(id, concept, lessons);
+    badge.dataset.status = status;
+    badge.textContent = message(`activityStatus.${status}`);
+  }
+  const button = main.querySelector('#complete-lab');
+  if (button) {
+    const done = laboratoryActivityStatus(button.dataset.lab, button.dataset.concept, lessons) === 'complete';
+    button.setAttribute('aria-disabled', String(done));
+    button.textContent = message(done ? 'activityStatus.complete' : 'completeLab');
+  }
+}
+
+function laboratoryLink(route, id, label, glyph, concept = '') {
+  const progress = `<span class="section-progress" data-lab-progress="${id}" data-concept="${concept}"></span>`;
+  return sectionLink(route, label, glyph, progress);
+}
+
+function renderLaboratoryLanding() {
+  const labNames = message('labNames');
+  const labs = LAB_MENUS.map(({ id, icon: glyph, conceptId }, index) =>
+    laboratoryLink(id, id, labNames[index], glyph, conceptId)).join('');
+  main.innerHTML = `
+    <section class="learning-panel" aria-labelledby="section-title">
+      <h1 id="section-title">${message('menuLaboratory')}</h1>
+      <p>${message('laboratoryIntro')}</p>
+      <ul class="section-links">${laboratoryLink('aula-1', 'lesson-1', message('lesson'), 'play')}${labs}</ul>
+    </section>
+  `;
+  updateLaboratoryProgress();
+}
+
+async function renderAssessmentRoute(diagnostic, loggedIn) {
+  const title = diagnostic ? message('evalNames')[0] : message('assessments');
+  if (!loggedIn) {
+    main.innerHTML = `
+      <section class="learning-panel" aria-labelledby="section-title">
+        <h1 id="section-title">${title}</h1>
+        <p>${message(diagnostic ? 'lockedDiagnostic' : 'lockedMessage')}</p>
+        <div class="learning-actions">
+          <button class="button button-primary" type="button" id="assessment-login">${message('signIn')}</button>
+          <a class="button button-secondary" href="#laboratorio">${message('menuLaboratory')}</a>
+        </div>
+      </section>
+    `;
+    main.querySelector('#assessment-login').addEventListener('click', openSignIn);
+    return;
+  }
+
+  const sessionId = getCurrentUser().learnerSessionId;
+  main.innerHTML = `
+    ${pageHeader(diagnostic ? message('menuDiagnostic') : '', title,
+      diagnostic ? message('evalDescriptions')[0] : message('assessmentIntro'), diagnostic ? 'clipboard' : 'brain')}
+    <div id="eval-mount" class="assessment-screen"></div>
+  `;
+  const mount = main.querySelector('#eval-mount');
+  async function load() {
+    const status = document.createElement('p');
+    status.setAttribute('role', 'status');
+    status.textContent = message('assessmentLoading');
+    mount.replaceChildren(status);
+    const updated = await refreshDashboard();
+    if (!mount.isConnected) return;
+    if (!updated) {
+      status.textContent = message('assessmentUnavailable');
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'button button-secondary';
+      retry.textContent = message('retry');
+      retry.addEventListener('click', load);
+      mount.append(retry);
+      return;
+    }
+    const options = { sessionId, dashboard: updated, onRefreshDashboard: refreshDashboard };
+    if (diagnostic) await renderDiagnosticView(mount, options);
+    else renderAdaptiveAssessmentView(mount, options);
+  }
+  await load();
 }
 
 async function render(focusMain = false) {
@@ -409,16 +459,25 @@ async function render(focusMain = false) {
     void renderPrivacy(main);
   } else if (requestedRoute === 'configuracoes') {
     void renderSettings(main, finishAccountDeletion);
+  } else if (requestedRoute === 'diagnostico') {
+    renderDiagnosticLanding(main, loggedIn);
+  } else if (requestedRoute === 'diagnostico-inicial') {
+    renderKnowledgeDiagnostic(main);
+  } else if (requestedRoute === 'laboratorio') {
+    renderLaboratoryLanding();
+  } else if (requestedRoute === 'avaliacoes' || requestedRoute === 'diagnostico-adaptativo') {
+    await renderAssessmentRoute(requestedRoute === 'diagnostico-adaptativo', loggedIn);
   } else {
     const index = LAB_MENUS.findIndex((m) => m.id === requestedRoute);
     if (index !== -1) {
       if (routeChanged) countLearningEvent('lab_opened');
       const labMenu = LAB_MENUS[index];
+      recordLabActivity(labMenu.id, 'started');
       const names = message('labNames');
       const nextIdx = (index + 1) % LAB_MENUS.length;
       const nextLab = LAB_MENUS[nextIdx];
       main.innerHTML = `
-        ${pageHeader(message('labs'), names[index], message('labDescriptions')[index], labMenu.icon)}
+        ${pageHeader(message('menuLaboratory'), names[index], message('labDescriptions')[index], labMenu.icon)}
         <p class="lab-safety-hint">${message('sampleData')}</p>
         <div id="lab-mount" lang="pt-BR"></div>
         <section class="activity-next">
@@ -427,49 +486,24 @@ async function render(focusMain = false) {
             <p>${message('continueText')}</p>
           </div>
           <div class="form-actions">
+            <button class="button button-secondary" type="button" id="complete-lab"
+              data-lab="${labMenu.id}" data-concept="${labMenu.conceptId}"></button>
             ${loggedIn ? `<a class="button button-secondary" href="#avaliacoes">${icon('brain')} ${message('assessments')}</a>` : ''}
             <a class="button button-primary" href="#${nextLab.id}">${message('nextLab')} · ${names[nextIdx]}</a>
           </div>
         </section>
       `;
+      updateLaboratoryProgress();
+      const completeLab = main.querySelector('#complete-lab');
+      completeLab.addEventListener('click', () => {
+        if (completeLab.getAttribute('aria-disabled') === 'true') return;
+        recordLabActivity(labMenu.id, 'complete');
+        updateLaboratoryProgress();
+      });
       await labMenu.renderFn(main.querySelector('#lab-mount'), {
         dashboard,
         onCompleteMission: completeMissionCallback,
       });
-    } else if (!loggedIn) {
-      const index = EVAL_MENUS.findIndex((m) => m.id === requestedRoute);
-      main.innerHTML = `
-        ${pageHeader(message('assessments'), message('evalNames')[index], message('lockedMessage'), 'lock')}
-        <div class="learning-actions">
-          <button class="button button-primary" type="button" id="assessment-login">${message('signIn')}</button>
-          <a class="button button-secondary" href="#lab-hash">${message('guestLabAction')}</a>
-        </div>
-      `;
-      main.querySelector('#assessment-login').addEventListener('click', openSignIn);
-    } else {
-      const sessionId = getCurrentUser().learnerSessionId;
-      const evalMenu = EVAL_MENUS.find((m) => m.id === requestedRoute);
-      main.innerHTML = `
-        ${pageHeader(evalMenu.eyebrow, evalMenu.title, evalMenu.description, evalMenu.icon)}
-        <div id="eval-mount"></div>
-      `;
-      const mount = main.querySelector('#eval-mount');
-      if (requestedRoute === 'diagnostico') {
-        await renderDiagnosticView(mount, {
-          sessionId,
-          dashboard,
-          onRefreshDashboard: refreshDashboard,
-        });
-      } else if (requestedRoute === 'avaliacoes') {
-        renderAdaptiveProgressionView(mount, {
-          sessionId,
-          dashboard,
-          onRefreshDashboard: refreshDashboard,
-        });
-      } else if (requestedRoute === 'estatisticas') {
-        await refreshDashboard();
-        renderAiStatisticsView(mount, { dashboard });
-      }
     }
   }
 
@@ -500,7 +534,17 @@ sidebarBottom.addEventListener('click', async (event) => {
 });
 
 navigation.addEventListener('click', (event) => {
-  if (event.target.closest('a')) setMenu(false);
+  const link = event.target.closest('a');
+  if (!link) return;
+  setMenu(false);
+  if (link.hash === location.hash) main.focus();
+});
+
+sidebar.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && menuToggle.getAttribute('aria-expanded') === 'true') {
+    setMenu(false);
+    menuToggle.focus();
+  }
 });
 
 preferences.addEventListener('click', (event) => {
@@ -539,7 +583,10 @@ window.addEventListener('hashchange', () => {
 window.addEventListener('online', () => { void retryAccountProgress(); });
 window.addEventListener('progress-sync', (event) => {
   syncStatus = event.detail;
-  if (ready) updateSaveStatus();
+  if (ready) {
+    updateSaveStatus();
+    updateLaboratoryProgress();
+  }
 });
 
 (async function init() {

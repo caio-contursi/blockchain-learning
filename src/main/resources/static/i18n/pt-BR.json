@@ -1,4 +1,207 @@
 {
+  "adaptiveUI": {
+    "stepper": "Níveis de avaliação",
+    "progress": "Questões respondidas",
+    "levelColumn": "Nível",
+    "level": "Nível {level}",
+    "diagnosticComplete": "Diagnóstico adaptativo concluído",
+    "runComplete": "Avaliação de nível {level} concluída",
+    "runScore": "{score}% de acerto · Perfil",
+    "promoted": "Avançou do nível {before} para o {after}",
+    "analysis": "Análise da avaliação (IRT + BKT)",
+    "introAnalysis": "Faça o diagnóstico adaptativo ou uma avaliação para ver sua análise aqui.",
+    "analysisSummary": "Seu nível atual é {level}, com {mastery}% de domínio geral e {calibration}% de calibração da confiança.",
+    "analysisRun": "Você acertou {score}% e passou do nível {before} para o nível {after}.",
+    "analysisSameLevel": "Você acertou {score}% e permanece no nível {after}.",
+    "nextPractice": "Revise as questões que errou e pratique os temas em que tem menos domínio.",
+    "openLevel": "Abrir avaliações do nível {level}",
+    "newRun": "Iniciar nova avaliação no nível {level}",
+    "openStats": "Ver estatísticas da avaliação",
+    "question": "Questão {current} de {total} · Nível {level}",
+    "topic": "Tema",
+    "confidence": "Confiança na resposta",
+    "submit": "Confirmar resposta",
+    "correct": "Resposta correta",
+    "incorrect": "Resposta incorreta",
+    "tip": "Dica de laboratório",
+    "answerTelemetry": "Perfil da resposta",
+    "masteryShort": "Domínio do tema",
+    "openLab": "Abrir laboratório de {topic}",
+    "completeSummary": "Ver resultado da avaliação",
+    "nextQuestion": "Próxima questão",
+    "processing": "Verificando sua resposta…",
+    "answerError": "Não foi possível salvar a resposta. Tente novamente.",
+    "retakeDiagnostic": "Refazer diagnóstico adaptativo",
+    "diagnosticTitle": "Avalie seu nível inicial",
+    "diagnosticIntro": "Responda a seis perguntas, uma por tema dos simuladores. A avaliação usa tempo de resposta, trocas de alternativa e confiança para estimar seu nível inicial.",
+    "startDiagnostic": "Iniciar diagnóstico adaptativo",
+    "start": "Iniciar avaliação do nível {level}",
+    "startTitle": "Avaliação do nível {level}",
+    "startIntro": "As perguntas se adaptam ao seu desempenho. Resultados consistentes de pelo menos 67%, com poucas respostas impulsivas, podem liberar o próximo nível.",
+    "globalMastery": "Domínio geral (BKT)",
+    "focus": "Tema da avaliação",
+    "automatic": "Automático, com base nos temas a praticar",
+    "focusOption": "{topic} ({mastery}% de domínio · Nível {level})",
+    "globalLevel": "Nível atual",
+    "masteryTheta": "Domínio BKT / IRT θ",
+    "timeHesitation": "Tempo médio / hesitação",
+    "calibration": "Calibração da confiança",
+    "proficiency": "Proficiência por tema dos simuladores",
+    "proficiencyIntro": "Veja seu domínio, nível desbloqueado e erros mais frequentes em cada tema.",
+    "correctCount": "Acertos",
+    "activities": "Atividades de laboratório",
+    "profile": "Perfil",
+    "reviewTopic": "Prática recomendada",
+    "history": "Histórico de avaliações",
+    "diagnosticRun": "Diagnóstico adaptativo",
+    "telemetry": "Detalhes por questão",
+    "time": "Tempo",
+    "switches": "Trocas de alternativa",
+    "result": "Resultado",
+    "thetaChange": "Variação de θ",
+    "noTelemetry": "Responda a uma pergunta para ver o resultado, o tempo de resposta e a confiança.",
+    "currentStage": "Nível atual",
+    "unlockedStage": "Desbloqueado",
+    "lockedStage": "Bloqueado",
+    "levelNames": {
+      "1": [
+        "Iniciante",
+        "Fundamentos"
+      ],
+      "2": [
+        "Explorador",
+        "Aplicação direta"
+      ],
+      "3": [
+        "Praticante",
+        "Causa e efeito"
+      ],
+      "4": [
+        "Especialista",
+        "Análise de vários nós"
+      ],
+      "5": [
+        "Mestre",
+        "Cenários dinâmicos de prova de trabalho"
+      ]
+    },
+    "behaviors": {
+      "MAESTRIA_FLUIDA": "Maestria fluida",
+      "ACERTO_ANALITICO": "Resposta analítica",
+      "ACERTO_INCERTO": "Acerto com dúvida",
+      "CHUTE_IMPULSIVO": "Resposta impulsiva",
+      "CONCEPCAO_EQUIVOCADA": "Concepção equivocada confiante",
+      "SOBRECARGA_COGNITIVA": "Sobrecarga ou indecisão",
+      "LACUNA_CONCEITUAL": "Em consolidação",
+      "EM_DIAGNOSTICO": "Em diagnóstico",
+      "unknown": "Sem classificação"
+    },
+    "confidenceLevels": {
+      "LOW": "Com dúvida",
+      "MEDIUM": "Razoavelmente seguro",
+      "HIGH": "Com certeza"
+    }
+  },
+  "diagnosticPreferences": "Preferências de aprendizagem",
+  "diagnosticPreferencesEmpty": "Responda ao questionário inicial para indicar suas preferências. Você já pode testar seus conhecimentos.",
+  "viewLearningPath": "Ver sua trilha de aprendizagem",
+  "setLearningPreferences": "Responder ao questionário inicial",
+  "diagnosticFields": {
+    "level": "Experiência",
+    "goal": "Objetivo",
+    "time": "Tempo por dia",
+    "style": "Formato de aprendizagem"
+  },
+  "knowledgeDiagnostic": "Teste de conhecimentos",
+  "diagnosticQuestionCount": "Responda a {total} perguntas sobre os seis temas dos simuladores.",
+  "diagnosticBestScore": "Melhor resultado: {correct} de {total}",
+  "startDiagnostic": "Iniciar teste",
+  "resumeDiagnostic": "Continuar teste",
+  "retryDiagnostic": "Refazer teste",
+  "detailedDiagnostic": "Abrir diagnóstico adaptativo",
+  "diagnosticStep": "Pergunta {step} de {total}",
+  "diagnosticQuestions": {
+    "hashEmpty": [
+      "No simulador de SHA-256, o que acontece quando você deixa o campo Dados vazio?",
+      "Ele ainda gera um hash de 64 caracteres hexadecimais.",
+      "O hash fica em branco.",
+      "Ele gera um hash aleatório diferente a cada vez.",
+      "O hash fica com oito caracteres."
+    ],
+    "proofOfWork": [
+      "No simulador de prova de trabalho, o que torna um bloco válido?",
+      "O campo Dados está vazio.",
+      "O hash começa com a quantidade exigida de zeros.",
+      "O nonce é zero.",
+      "O número do bloco é maior que 100."
+    ],
+    "previousHash": [
+      "Em uma cadeia de cinco blocos, como o bloco 3 se liga ao bloco 2?",
+      "O bloco 3 armazena o hash SHA-256 do bloco 2.",
+      "Os dois blocos precisam usar o mesmo nonce.",
+      "O bloco 2 armazena o hash do bloco 3.",
+      "A posição dos blocos é o único vínculo."
+    ],
+    "peerMatch": [
+      "Como dois nós verificam rapidamente se suas cadeias são iguais?",
+      "Comparam o texto dos primeiros blocos.",
+      "Comparam os hashes dos blocos mais recentes.",
+      "Verificam se os nomes começam com a mesma letra.",
+      "Verificam se os nonces dos últimos blocos são pares."
+    ],
+    "tokenRecords": [
+      "O que substitui o texto livre de um bloco no simulador de Tokens?",
+      "Imagens de usuários.",
+      "Uma lista de transferências com valor, remetente e destinatário.",
+      "Senhas bancárias.",
+      "Apenas o saldo final, sem histórico de transferências."
+    ],
+    "coinbase": [
+      "O que a transação coinbase faz no simulador?",
+      "Cobra uma taxa de uma corretora centralizada.",
+      "Emite novas moedas como recompensa para o minerador, sem remetente anterior.",
+      "Cria um empréstimo a ser devolvido no próximo bloco.",
+      "Guarda uma nota que o cálculo do hash ignora."
+    ],
+    "avalanche": [
+      "O que normalmente acontece com o SHA-256 quando você troca uma letra maiúscula por minúscula na entrada?",
+      "Só o primeiro dígito hexadecimal muda.",
+      "Cerca de metade dos bits muda e o tamanho continua igual.",
+      "O hash permanece igual.",
+      "O resultado fica duas vezes mais longo."
+    ],
+    "miningNonce": [
+      "O que acontece com o nonce quando você minera um bloco no simulador?",
+      "O nonce restaura os dados originais.",
+      "O simulador tenta novos nonces até o hash começar com os zeros exigidos.",
+      "O nonce criptografa o nome do criador do bloco.",
+      "O nonce reduz a dificuldade da rede."
+    ]
+  },
+  "menuHome": "Início",
+  "menuDiagnostic": "Diagnóstico",
+  "menuLaboratory": "Laboratório",
+  "diagnosticIntro": "Descubra seu ponto de partida nos seis temas dos simuladores.",
+  "laboratoryIntro": "Comece pela aula 1 ou abra qualquer um dos seis simuladores de blockchain.",
+  "assessmentIntro": "Faça avaliações do nível 1 ao 5 e acompanhe sua evolução.",
+  "assessmentLevels": "Níveis 1–5",
+  "assessmentStatistics": "Estatísticas e análise",
+  "assessmentLoading": "Carregando o progresso das suas avaliações…",
+  "assessmentUnavailable": "Não foi possível carregar o progresso das suas avaliações.",
+  "assessmentStartError": "Não foi possível iniciar a avaliação. Tente novamente.",
+  "retry": "Tentar novamente",
+  "activityStatus": {
+    "notStarted": "Não iniciado",
+    "started": "Em andamento",
+    "complete": "Concluído"
+  },
+  "completeLab": "Marcar laboratório como concluído",
+  "lockedDiagnostic": "Entre para fazer o diagnóstico inicial.",
+  "evalDescriptions": [
+    "Descubra seu ponto de partida em seis temas com base nas respostas, no tempo de resposta e na confiança.",
+    "Faça avaliações que acompanham seu nível conforme você avança.",
+    "Confira sua proficiência por tema, a confiança nas respostas e os erros mais comuns."
+  ],
   "home": "Sua trilha de aprendizagem",
   "skip": "Pular para o conteúdo principal",
   "menu": "Abrir ou fechar menu",
@@ -57,11 +260,11 @@
   "privacyContactFallback": "Para solicitações de privacidade, procure a organização responsável por esta cópia do BlockLab.",
   "gdprLabel": "RGPD",
   "aiPrivacyTitle": "Resumos de avaliações opcionais",
-  "aiPrivacyBody": "Esta instalação usa o Google Gemini para escrever resumos de avaliações. O provedor recebe estatísticas como pontuação, nível, tempo médio de resposta e padrões de erro. A solicitação exclui seu e-mail, nome e identificadores da conta. O contato de privacidade pode informar onde os provedores tratam os dados e quais medidas de proteção se aplicam às transferências.",
+  "aiPrivacyBody": "Esta instalação usa o Google Gemini para escrever resumos de avaliações a partir da pontuação geral e dos níveis antes e depois da avaliação. A solicitação exclui nomes, e-mails, identificadores e respostas individuais. O contato de privacidade pode informar onde os provedores tratam os dados e quais medidas de proteção se aplicam às transferências.",
   "privacySections": [
     [
       "Aprendizado como visitante",
-      "Este navegador guarda suas respostas iniciais, o progresso das aulas, as pontuações, a sequência de estudo, o idioma e o tema. Assim, você pode retomar o aprendizado. Você pode apagar esses dados nas configurações do navegador."
+      "Este navegador guarda suas respostas iniciais, o progresso das aulas e dos laboratórios, as pontuações, a sequência de estudo, o idioma e o tema. No teste curto de conhecimentos, o BlockLab guarda só o seu melhor resultado. Você pode apagar esses dados nas configurações do navegador."
     ],
     [
       "Acesso e aprendizado com uma conta",
@@ -132,7 +335,7 @@
   "lessonTitle": "Uma impressão digital para seus dados",
   "lessonIntro": "Um hash transforma dados em uma impressão digital curta. Os mesmos dados sempre geram a mesma impressão digital.",
   "lessonBody": "Ao trocar uma única letra de uma mensagem, o hash pode ficar completamente diferente. Isso ajuda a descobrir se algo mudou.",
-  "lessonPractice": "No simulador, digite uma palavra e depois troque uma letra. Compare os resultados. Você pode abrir os seis simuladores no menu Laboratórios.",
+  "lessonPractice": "No simulador, digite uma palavra e depois troque uma letra. Compare os resultados. Você pode abrir os seis simuladores no menu Laboratório.",
   "question": "O que acontece quando você calcula o hash do mesmo texto duas vezes?",
   "same": "O resultado é o mesmo.",
   "different": "O resultado muda a cada tentativa.",

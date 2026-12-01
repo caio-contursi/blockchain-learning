@@ -24,7 +24,11 @@ import java.util.regex.Pattern;
 @Service
 public class UserProgressService {
     private static final int MAX_STREAK_DAYS = 36_600;
+    private static final String DIAGNOSTIC_SCORE_ID = "diagnostic-v1";
+    private static final int DIAGNOSTIC_QUESTION_COUNT = 8;
     private static final Pattern LESSON_ID = Pattern.compile("lesson-[1-9][0-9]{0,4}");
+    private static final Set<String> LAB_IDS = Set.of("lab-hash", "lab-block", "lab-chain",
+            "lab-distributed", "lab-tokens", "lab-coinbase");
     private static final Set<String> LEVELS = Set.of("beginner", "bitcoin", "buyer", "developer");
     private static final Set<String> GOALS = Set.of("news", "safety", "build", "career", "curious");
     private static final Set<String> TIMES = Set.of("5", "15", "30");
@@ -146,7 +150,8 @@ public class UserProgressService {
         if (lessons == null) return;
         if (lessons.size() > 100) throw invalid();
         lessons.forEach((id, status) -> {
-            if (!LESSON_ID.matcher(id).matches() || status == null || !STATUS_RANK.containsKey(status)) throw invalid();
+            if ((!LAB_IDS.contains(id) && !LESSON_ID.matcher(id).matches()) || status == null
+                    || !STATUS_RANK.containsKey(status)) throw invalid();
         });
     }
 
@@ -154,8 +159,10 @@ public class UserProgressService {
         if (scores == null) return;
         if (scores.size() > 100) throw invalid();
         scores.forEach((id, score) -> {
-            if (!LESSON_ID.matcher(id).matches() || score == null || score.correct() < 0
+            boolean diagnostic = DIAGNOSTIC_SCORE_ID.equals(id);
+            if ((!diagnostic && !LESSON_ID.matcher(id).matches()) || score == null || score.correct() < 0
                     || score.total() < 1 || score.total() > 1_000 || score.correct() > score.total()) throw invalid();
+            if (diagnostic && score.total() != DIAGNOSTIC_QUESTION_COUNT) throw invalid();
         });
     }
 

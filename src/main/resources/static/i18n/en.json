@@ -1,5 +1,208 @@
 {
+  "adaptiveUI": {
+    "stepper": "Assessment levels",
+    "progress": "Questions answered",
+    "levelColumn": "Level",
+    "level": "Level {level}",
+    "diagnosticComplete": "Adaptive diagnostic complete",
+    "runComplete": "Level {level} assessment complete",
+    "runScore": "{score}% correct · Profile",
+    "promoted": "Advanced from level {before} to {after}",
+    "analysis": "Assessment analysis (IRT + BKT)",
+    "introAnalysis": "Take an adaptive diagnostic or assessment to see your analysis here.",
+    "analysisSummary": "Your current level is {level}, with {mastery}% overall mastery and {calibration}% confidence calibration.",
+    "analysisRun": "You scored {score}% and moved from level {before} to level {after}.",
+    "analysisSameLevel": "You scored {score}% and remain at level {after}.",
+    "nextPractice": "Review missed questions and practice the topics where your mastery is lowest.",
+    "openLevel": "Open level {level} assessments",
+    "newRun": "Start a new assessment at level {level}",
+    "openStats": "View assessment statistics",
+    "question": "Question {current} of {total} · Level {level}",
+    "topic": "Topic",
+    "confidence": "Answer confidence",
+    "submit": "Confirm answer",
+    "correct": "Correct answer",
+    "incorrect": "Incorrect answer",
+    "tip": "Lab tip",
+    "answerTelemetry": "Answer profile",
+    "masteryShort": "Topic mastery",
+    "openLab": "Open {topic} lab",
+    "completeSummary": "View assessment result",
+    "nextQuestion": "Next question",
+    "processing": "Checking your answer…",
+    "answerError": "Your answer could not be saved. Try again.",
+    "retakeDiagnostic": "Retake adaptive diagnostic",
+    "diagnosticTitle": "Assess your starting level",
+    "diagnosticIntro": "Answer six questions, one per simulator topic. The assessment uses response time, answer changes and confidence to estimate your starting level.",
+    "startDiagnostic": "Start adaptive diagnostic",
+    "start": "Start level {level} assessment",
+    "startTitle": "Level {level} assessment",
+    "startIntro": "Questions adapt to your performance. Consistent scores of at least 67% with few impulsive answers can unlock the next level.",
+    "globalMastery": "Overall mastery (BKT)",
+    "focus": "Assessment topic",
+    "automatic": "Automatic, based on topics to practice",
+    "focusOption": "{topic} ({mastery}% mastery · Level {level})",
+    "globalLevel": "Current level",
+    "masteryTheta": "BKT mastery / IRT θ",
+    "timeHesitation": "Average time / hesitation",
+    "calibration": "Confidence calibration",
+    "proficiency": "Proficiency by simulator topic",
+    "proficiencyIntro": "See your mastery, unlocked level and common mistakes in each topic.",
+    "correctCount": "Correct answers",
+    "activities": "Lab activities",
+    "profile": "Profile",
+    "reviewTopic": "Practice recommended",
+    "history": "Assessment history",
+    "diagnosticRun": "Adaptive diagnostic",
+    "telemetry": "Question details",
+    "time": "Time",
+    "switches": "Answer changes",
+    "result": "Result",
+    "thetaChange": "Change in θ",
+    "noTelemetry": "Answer a question to see its result, timing and confidence here.",
+    "currentStage": "Current level",
+    "unlockedStage": "Unlocked",
+    "lockedStage": "Locked",
+    "levelNames": {
+      "1": [
+        "Beginner",
+        "Foundations"
+      ],
+      "2": [
+        "Explorer",
+        "Direct application"
+      ],
+      "3": [
+        "Practitioner",
+        "Cause and effect"
+      ],
+      "4": [
+        "Specialist",
+        "Multi-node analysis"
+      ],
+      "5": [
+        "Expert",
+        "Dynamic proof-of-work scenarios"
+      ]
+    },
+    "behaviors": {
+      "MAESTRIA_FLUIDA": "Fluent mastery",
+      "ACERTO_ANALITICO": "Analytical answer",
+      "ACERTO_INCERTO": "Correct but uncertain",
+      "CHUTE_IMPULSIVO": "Impulsive answer",
+      "CONCEPCAO_EQUIVOCADA": "Confident misconception",
+      "SOBRECARGA_COGNITIVA": "Overload or indecision",
+      "LACUNA_CONCEITUAL": "Still building understanding",
+      "EM_DIAGNOSTICO": "Still being assessed",
+      "unknown": "Unclassified"
+    },
+    "confidenceLevels": {
+      "LOW": "Unsure",
+      "MEDIUM": "Somewhat sure",
+      "HIGH": "Sure"
+    }
+  },
+  "diagnosticPreferences": "Learning preferences",
+  "diagnosticPreferencesEmpty": "Take the onboarding quiz to add your learning preferences. You can take the knowledge check now.",
+  "viewLearningPath": "View your learning path",
+  "setLearningPreferences": "Take the onboarding quiz",
+  "diagnosticFields": {
+    "level": "Experience",
+    "goal": "Goal",
+    "time": "Time per day",
+    "style": "Learning format"
+  },
+  "knowledgeDiagnostic": "Knowledge check",
+  "diagnosticQuestionCount": "Answer {total} questions about the six simulator topics.",
+  "diagnosticBestScore": "Best score: {correct} out of {total}",
+  "startDiagnostic": "Start knowledge check",
+  "resumeDiagnostic": "Resume knowledge check",
+  "retryDiagnostic": "Try the knowledge check again",
+  "detailedDiagnostic": "Open adaptive diagnostic",
+  "diagnosticStep": "Question {step} of {total}",
+  "diagnosticQuestions": {
+    "hashEmpty": [
+      "In the SHA-256 simulator, what happens when you leave the Data field empty?",
+      "It still produces a 64-character hexadecimal hash.",
+      "The hash is blank.",
+      "It produces a different random hash each time.",
+      "The hash shrinks to eight characters."
+    ],
+    "proofOfWork": [
+      "In the proof-of-work simulator, what makes a block valid?",
+      "The Data field is empty.",
+      "Its hash starts with the required number of zeros.",
+      "Its nonce is zero.",
+      "Its block number is greater than 100."
+    ],
+    "previousHash": [
+      "In a chain of five blocks, how is block 3 linked to block 2?",
+      "Block 3 stores block 2’s SHA-256 hash.",
+      "The two blocks must share the same nonce.",
+      "Block 2 stores block 3’s hash.",
+      "Their position numbers are the only link."
+    ],
+    "peerMatch": [
+      "How can two peers quickly check whether their chains match?",
+      "Compare the text in the first blocks.",
+      "Compare the hashes of their most recent blocks.",
+      "Check whether their names start with the same letter.",
+      "Check whether both final nonces are even."
+    ],
+    "tokenRecords": [
+      "What takes the place of free text in a block in the Tokens simulator?",
+      "User images.",
+      "A list of transfers with an amount, sender and recipient.",
+      "Banking passwords.",
+      "Only the final balance, without transfer history."
+    ],
+    "coinbase": [
+      "What does the coinbase transaction do in the simulator?",
+      "It charges a fee for a centralized exchange.",
+      "It issues new coins as a reward for the miner, with no previous sender.",
+      "It issues a loan due in the next block.",
+      "It stores a note that is ignored when the hash is calculated."
+    ],
+    "avalanche": [
+      "What usually happens when you change a letter from uppercase to lowercase in a SHA-256 input?",
+      "Only the first hexadecimal digit changes.",
+      "About half the bits change, and the length stays the same.",
+      "The hash stays the same.",
+      "The output is twice as long."
+    ],
+    "miningNonce": [
+      "What happens to the nonce when you mine a block in the simulator?",
+      "The nonce restores the original data.",
+      "The simulator tries new nonce values until the hash starts with the required zeros.",
+      "The nonce encrypts the name of the block creator.",
+      "The nonce lowers the network difficulty."
+    ]
+  },
   "home": "Your learning path",
+  "menuHome": "Home",
+  "menuDiagnostic": "Diagnostic",
+  "menuLaboratory": "Laboratory",
+  "diagnosticIntro": "Find your starting point across the six simulator topics.",
+  "laboratoryIntro": "Start with lesson 1 or open any of the six blockchain simulators.",
+  "assessmentIntro": "Take assessments from level 1 to 5 and see how your skills are developing.",
+  "assessmentLevels": "Levels 1–5",
+  "assessmentStatistics": "Statistics and analysis",
+  "assessmentLoading": "Loading your assessment progress…",
+  "assessmentUnavailable": "Your assessment progress could not load.",
+  "assessmentStartError": "The assessment could not start. Try again.",
+  "retry": "Try again",
+  "activityStatus": {
+    "notStarted": "Not started",
+    "started": "In progress",
+    "complete": "Done"
+  },
+  "completeLab": "Mark lab as done",
+  "lockedDiagnostic": "Sign in to take the initial diagnostic.",
+  "evalDescriptions": [
+    "Find your starting point across six topics based on your answers, response times and confidence.",
+    "Take assessments that adjust to your skill level as you progress.",
+    "Review your proficiency by topic, answer confidence, and common errors."
+  ],
   "skip": "Skip to main content",
   "menu": "Open or close menu",
   "navigation": "Learning navigation",
@@ -57,11 +260,11 @@
   "privacyContactFallback": "For privacy requests, contact the organization that operates this copy of BlockLab.",
   "gdprLabel": "GDPR",
   "aiPrivacyTitle": "Optional assessment summaries",
-  "aiPrivacyBody": "This deployment uses Google Gemini to write assessment summaries. The provider receives assessment statistics such as scores, levels, average response time, and patterns of mistakes. The prompt excludes your email, name, and account identifiers. Ask the privacy contact about where providers process data and any transfer safeguards.",
+  "aiPrivacyBody": "This deployment uses Google Gemini to write assessment summaries from the overall score and the levels before and after the assessment. The request excludes names, email addresses, identifiers, and individual answers. Ask the privacy contact about where providers process data and any transfer safeguards.",
   "privacySections": [
     [
       "Learning as a visitor",
-      "This browser saves your onboarding answers, lesson status, quiz scores, study streak, language, and theme. That storage lets you return later. You can clear it in your browser settings."
+      "This browser saves your onboarding answers, lesson and lab progress, quiz scores, study streak, language, and theme. For the short knowledge check, BlockLab saves just your best score. You can clear this data in your browser settings."
     ],
     [
       "Signing in and learning with an account",
@@ -132,7 +335,7 @@
   "lessonTitle": "A fingerprint for your data",
   "lessonIntro": "A hash turns a piece of data into a short fingerprint. The same data gives you the same fingerprint every time.",
   "lessonBody": "Change just one letter in a message and its hash can look completely different. That makes hashes useful for checking if something changed.",
-  "lessonPractice": "In the simulator, type a word, then change one letter. Compare the two results. You can try all six simulators from the Labs menu.",
+  "lessonPractice": "In the simulator, type a word, then change one letter. Compare the two results. You can try all six simulators from the Laboratory menu.",
   "question": "What happens when you hash the same text twice?",
   "same": "You get the same result.",
   "different": "You get a different result each time.",

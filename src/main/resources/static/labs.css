@@ -507,24 +507,56 @@ textarea.lab-field {
 }
 
 /* Avaliações com IA & Estatísticas */
+.assessment-screen {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.assessment-screen > section {
+  min-width: 0;
+}
+
+.assessment-section-title {
+  margin-bottom: .65rem;
+  font-size: 1.32rem;
+}
+
+#adaptive-statistics .lab-layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.assessment-telemetry {
+  max-width: 100%;
+  margin-top: .8rem;
+  overflow-x: auto;
+}
+
 .level-stepper {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0.6rem;
   margin-bottom: 1.15rem;
+  padding: 0;
+  list-style: none;
+}
+
+.level-description {
+  color: var(--muted);
+  font-size: .76rem;
 }
 
 .level-pill {
   padding: 0.7rem 0.8rem;
   border-radius: 0.7rem;
   border: 1px solid var(--line, #e8e5ef);
-  background: #fff;
+  background: var(--surface);
   font-size: 0.82rem;
 }
 
 .level-pill.is-unlocked {
-  border-color: #cbbaf7;
-  background: #faf7ff;
+  border-color: var(--control-border);
+  background: var(--tinted-surface);
 }
 
 .level-pill.is-current {
@@ -583,7 +615,7 @@ textarea.lab-field {
   padding: 0.95rem 1rem;
   border-radius: 0.8rem;
   border: 1px solid var(--line, #e8e5ef);
-  background: #fff;
+  background: var(--surface);
 }
 
 .stats-kpi span {
@@ -610,7 +642,7 @@ textarea.lab-field {
   padding: 1rem;
   border-radius: 0.8rem;
   border: 1px solid var(--line, #e8e5ef);
-  background: #fff;
+  background: var(--surface);
 }
 
 .mastery-bar-track {

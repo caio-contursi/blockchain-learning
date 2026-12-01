@@ -63,7 +63,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
+@SpringBootTest(properties = "GEMINI_API_KEY=")
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class BlocoLabIntegrationTest {
@@ -106,6 +106,9 @@ class BlocoLabIntegrationTest {
 
         mockMvc.perform(get("/api/assessments/sessions/" + UUID.randomUUID() + "/dashboard"))
                 .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/assessments/sessions/" + UUID.randomUUID() + "/start")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"assessmentType\":\"LEVEL_PROGRESSION\"}"))
+                .andExpect(status().isUnauthorized());
 
         mockMvc.perform(get("/api/progress")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/account")).andExpect(status().isUnauthorized());
@@ -136,6 +139,15 @@ class BlocoLabIntegrationTest {
         mockMvc.perform(get("/api/assessments/sessions/" + UUID.randomUUID() + "/dashboard")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + byEmail.token()))
                 .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/assessments/sessions/" + UUID.randomUUID() + "/start")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(byEmail))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"assessmentType\":\"LEVEL_PROGRESSION\"}"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/assessments/sessions/" + byEmail.user().learnerSessionId() + "/start")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(byEmail))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"assessmentType\":\"LEVEL_PROGRESSION\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.questions.length()").value(6));
     }
 
     @Test
@@ -180,6 +192,39 @@ class BlocoLabIntegrationTest {
         String persisted = mockMvc.perform(get("/api/progress").header(HttpHeaders.AUTHORIZATION, bearer(secondLogin)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(json.readValue(persisted, Progress.class)).isEqualTo(merged);
+    }
+
+    @Test
+    void shouldMergeGuestDiagnosticAndLaboratoryProgressWithoutRegressions() throws Exception {
+        String email = "diagnostic-and-labs@blocklab.test";
+        AuthResponse first = verifyMagicToken(requestMagicToken(email));
+        Onboarding preferences = new Onboarding("beginner", "curious", "5", null);
+        Progress firstDevice = new Progress(preferences,
+                Map.of("lesson-1", "complete", "lab-hash", "complete", "lab-tokens", "started"),
+                Map.of("diagnostic-v1", new Score(6, 8)), null);
+        mergeProgress(first, firstDevice);
+
+        AuthResponse second = verifyMagicToken(requestMagicToken(email));
+        Progress secondDevice = new Progress(null, Map.of("lab-hash", "started", "lab-coinbase", "started"),
+                Map.of("diagnostic-v1", new Score(2, 8)), null);
+        Progress merged = mergeProgress(second, secondDevice);
+        assertThat(merged.onboarding()).isEqualTo(preferences);
+        assertThat(merged.quizScores()).isEqualTo(Map.of("diagnostic-v1", new Score(6, 8)));
+        assertThat(merged.lessons()).isEqualTo(Map.of(
+                "lesson-1", "complete", "lab-hash", "complete", "lab-tokens", "started", "lab-coinbase", "started"));
+        mockMvc.perform(get("/api/progress").header(HttpHeaders.AUTHORIZATION, bearer(first)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.quizScores['diagnostic-v1'].correct").value(6))
+                .andExpect(jsonPath("$.lessons['lab-coinbase']").value("started"));
+
+        for (String invalid : List.of(
+                "{\"quizScores\":{\"diagnostic-v1\":{\"correct\":2,\"total\":7}}}",
+                "{\"lessons\":{\"lab-block-hash\":\"complete\"}}"
+        )) {
+            mockMvc.perform(post("/api/progress/merge").header(HttpHeaders.AUTHORIZATION, bearer(first))
+                            .contentType(MediaType.APPLICATION_JSON).content(invalid))
+                    .andExpect(status().isBadRequest());
+        }
     }
 
     @Test
@@ -337,6 +382,12 @@ class BlocoLabIntegrationTest {
                 sessionId, new StartAssessmentRequest("DIAGNOSTIC", null, null)
         );
         assertThat(diagRun.questions()).hasSize(6);
+        assertThat(diagRun.questions()).allSatisfy(question -> {
+            assertThat(question.english().prompt()).isNotBlank().isNotEqualTo(question.prompt());
+            assertThat(question.english().options()).hasSize(4);
+            assertThat(question.english().explanation()).isNull();
+            assertThat(question.correctIndex()).isNull();
+        });
 
         SubmitItemResponse lastResp = null;
         for (int i = 0; i < diagRun.questions().size(); i++) {
@@ -355,13 +406,25 @@ class BlocoLabIntegrationTest {
         assertThat(lastResp).isNotNull();
         assertThat(lastResp.run().status()).isEqualTo("COMPLETED");
         assertThat(lastResp.run().levelAfter()).isEqualTo(2);
-        assertThat(lastResp.run().aiDiagnosis()).isNotBlank();
+        assertThat(lastResp.run().aiDiagnosis()).startsWith("Análise Estatística");
+        assertThat(lastResp.run().aiDiagnosisEn()).isNull();
+        assertThat(lastResp.run().questions()).allSatisfy(question -> {
+            assertThat(question.english().explanation()).isNotBlank();
+            assertThat(question.english().remediationTip()).isNotBlank();
+        });
 
         AssessmentRunDto level2Run = adaptiveService.startOrResumeAssessment(
                 sessionId, new StartAssessmentRequest("LEVEL_PROGRESSION", 2, null)
         );
         assertThat(level2Run.targetLevel()).isEqualTo(2);
         assertThat(level2Run.questions()).hasSize(6);
+        assertThat(level2Run.questions()).filteredOn(question -> question.id().startsWith("dyn-"))
+                .hasSizeGreaterThanOrEqualTo(2)
+                .allSatisfy(question -> {
+                    assertThat(question.english().prompt()).isNotBlank();
+                    assertThat(question.english().options()).hasSize(4);
+                    assertThat(question.english().explanation()).isNull();
+                });
     }
 
     @Test

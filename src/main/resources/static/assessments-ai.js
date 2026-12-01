@@ -1,44 +1,42 @@
 import { icon } from './icons.js';
 import { apiFetch } from './auth.js';
+import { message } from './onboarding.js';
 
-const LEVEL_NAMES = [
-  { level: 1, name: 'Iniciante', desc: 'Fundamentos e leitura' },
-  { level: 2, name: 'Explorador', desc: 'Aplicação direta' },
-  { level: 3, name: 'Praticante', desc: 'Cascatas e causa-efeito' },
-  { level: 4, name: 'Especialista', desc: 'Diagnóstico multi-nó' },
-  { level: 5, name: 'Mestre', desc: 'Cenários dinâmicos PoW' },
-];
+const CONCEPTS = ['hash', 'block', 'chain', 'distributed', 'tokens', 'coinbase'];
+const assessment = (key, values) => message(`adaptiveUI.${key}`, values);
+const conceptLabel = (id) => message('labNames')[CONCEPTS.indexOf(id)] ?? id;
+const behavior = (flag) => assessment('behaviors')?.[flag] ?? assessment('behaviors.unknown');
+const levelLabel = (level) => assessment('level', { level });
+const english = () => document.documentElement.lang === 'en';
 
-const CONCEPT_LABELS = {
-  hash: 'Hash SHA-256',
-  block: 'Bloco & Mineração',
-  chain: 'Blockchain (Cadeia)',
-  distributed: 'Rede Distribuída',
-  tokens: 'Tokens',
-  coinbase: 'Coinbase & Saldos',
-};
+function runAnalysis(run) {
+  if (!english()) return run.aiDiagnosis ?? '';
+  if (run.aiDiagnosisEn) return run.aiDiagnosisEn;
+  const labels = { score: run.scorePercent, before: run.levelBefore, after: run.levelAfter };
+  return assessment(run.levelBefore === run.levelAfter ? 'analysisSameLevel' : 'analysisRun', labels);
+}
 
-const BEHAVIOR_LABELS = {
-  MAESTRIA_FLUIDA: 'Maestria fluida',
-  ACERTO_ANALITICO: 'Raciocínio analítico',
-  ACERTO_INCERTO: 'Acerto com hesitação',
-  CHUTE_IMPULSIVO: 'Resposta impulsiva',
-  CONCEPCAO_EQUIVOCADA: 'Concepção equivocada confiante',
-  SOBRECARGA_COGNITIVA: 'Sobrecarga / indecisão',
-  LACUNA_CONCEITUAL: 'Em consolidação',
-  EM_DIAGNOSTICO: 'Em diagnóstico',
-};
+function escapeText(value) {
+  const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;' };
+  return (value ?? '').replace(/[&<>]/g, (character) => entities[character]);
+}
 
 function renderLevelStepper(currentLevel) {
   return `
-    <div class="level-stepper" aria-label="Níveis de progressão">
-      ${LEVEL_NAMES.map((item) => `
-        <div class="level-pill ${item.level === currentLevel ? 'is-current' : item.level < currentLevel ? 'is-unlocked' : ''}">
-          <strong>Nv. ${item.level} · ${item.name}</strong>
-          <span style="color:var(--muted);font-size:.76rem">${item.desc}</span>
-        </div>
-      `).join('')}
-    </div>
+    <ol class="level-stepper" role="list" aria-label="${assessment('stepper')}">
+      ${Object.entries(assessment('levelNames')).map(([position, [name, description]]) => {
+        const level = Number(position);
+        const state = level === currentLevel ? 'currentStage' : level < currentLevel ? 'unlockedStage' : 'lockedStage';
+        return `
+          <li class="level-pill ${level === currentLevel ? 'is-current' : level < currentLevel ? 'is-unlocked' : ''}"
+            ${level === currentLevel ? 'aria-current="step"' : ''}>
+            <strong>${levelLabel(level)} · ${name}</strong>
+            <span class="level-description">${description}</span>
+            <span class="sr-only">${assessment(state)}</span>
+          </li>
+        `;
+      }).join('')}
+    </ol>
   `;
 }
 
@@ -50,44 +48,46 @@ function renderCompletedRunCard(run, { onStartNext, isDiagnosticView }) {
         <div style="display:flex;align-items:center;gap:14px">
           <span class="score-number">${run.correctCount}/${run.totalQuestions}</span>
           <div>
-            <h2>${run.assessmentType === 'DIAGNOSTIC' ? 'Diagnóstico Comportamental Concluído' : `Avaliação de ${run.targetLevelTitle} Concluída`}</h2>
-            <p>${run.scorePercent}% de aproveitamento · Perfil: <strong>${BEHAVIOR_LABELS[run.behaviorProfile] ?? run.behaviorProfile ?? 'Analisado'}</strong></p>
+            <h2>${assessment(run.assessmentType === 'DIAGNOSTIC' ? 'diagnosticComplete' : 'runComplete', { level: run.targetLevel })}</h2>
+            <p>${assessment('runScore', { score: run.scorePercent })} <strong>${behavior(run.behaviorProfile)}</strong></p>
           </div>
         </div>
         <span class="rea-badge ${promoted ? 'is-valid' : ''}" style="font-size:.86rem;padding:.4rem .85rem">
-          ${promoted ? `Subiu: Nível ${run.levelBefore} → Nível ${run.levelAfter}!` : `Nível atual: ${run.levelAfter}`}
+          ${promoted ? assessment('promoted', { before: run.levelBefore, after: run.levelAfter }) : levelLabel(run.levelAfter)}
         </span>
       </div>
 
       <div class="recommendation" style="margin-top:1.1rem">
         <span class="note-icon">${icon('brain')}</span>
         <div>
-          <h3>Parecer da IA &amp; Motor Estatístico (IRT + BKT)</h3>
-          <p>${run.aiDiagnosis ?? ''}</p>
-          ${run.nextStepRecommendation ? `<p style="font-weight:650;margin-top:.45rem">${run.nextStepRecommendation}</p>` : ''}
+          <h3>${assessment('analysis')}</h3>
+          <p>${escapeText(runAnalysis(run))}</p>
+          ${run.nextStepRecommendation ? `<p style="font-weight:650;margin-top:.45rem">${escapeText(english() ? assessment('nextPractice') : run.nextStepRecommendation)}</p>` : ''}
         </div>
       </div>
 
       <div class="form-actions" style="margin-top:1.2rem">
         ${isDiagnosticView
-          ? `<a class="button button-primary" href="#avaliacoes">${icon('play')} Ir para Avaliações de Progressão (Nível ${run.levelAfter})</a>`
-          : `<button class="button button-primary" type="button" id="btn-generate-next-eval">${icon('bolt')} Gerar Nova Avaliação Adaptativa (Nível ${run.levelAfter})</button>`}
-        <a class="button button-secondary" href="#estatisticas">${icon('chart')} Ver Estatísticas &amp; Telemetria</a>
+          ? `<a class="button button-primary" href="#avaliacoes">${icon('play')} ${assessment('openLevel', { level: run.levelAfter })}</a>`
+          : `<button class="button button-primary" type="button" id="btn-generate-next-eval">${icon('bolt')} ${assessment('newRun', { level: run.levelAfter })}</button>`}
+        <a class="button button-secondary" href="#estatisticas" data-assessment-statistics>${icon('chart')} ${assessment('openStats')}</a>
       </div>
     </section>
   `;
 }
 
-function renderActiveAssessmentQuiz(container, run, { sessionId, onRunUpdated, isDiagnosticView }) {
+function renderActiveAssessmentQuiz(container, run, { sessionId, onRunUpdated, isDiagnosticView, focusQuestion = false }) {
   let currentIdx = run.questions.findIndex((q) => !q.answered);
   if (currentIdx < 0) currentIdx = run.questions.length - 1;
 
   let lastFeedback = null;
   let timerInterval = null;
 
-  function mountQuestion() {
+  function mountQuestion(focus = false) {
     clearInterval(timerInterval);
     const q = run.questions[currentIdx];
+    const copy = english() && q.english ? q.english : q;
+    const contentLanguage = english() && !q.english ? ' lang="pt-BR"' : '';
     const isAnswered = Boolean(q.answered);
     const startPerf = performance.now();
     let optionSwitches = 0;
@@ -96,33 +96,34 @@ function renderActiveAssessmentQuiz(container, run, { sessionId, onRunUpdated, i
     container.innerHTML = `
       <section class="panel reading-width" style="max-width:860px">
         <div class="question-meta">
-          <span>Questão ${currentIdx + 1} de ${run.totalQuestions} · Nível ${q.difficultyLevel}</span>
-          <span>Módulo: <strong>${CONCEPT_LABELS[q.conceptId] ?? q.conceptId}</strong> · <span id="live-q-timer">0s</span></span>
+          <span>${assessment('question', { current: currentIdx + 1, total: run.totalQuestions, level: q.difficultyLevel })}</span>
+          <span>${assessment('topic')} <strong>${conceptLabel(q.conceptId)}</strong> · <span id="live-q-timer">0s</span></span>
         </div>
-        <progress class="quiz-progress" max="${run.totalQuestions}" value="${run.answeredCount}"></progress>
+        <progress class="quiz-progress" aria-label="${assessment('progress')}" max="${run.totalQuestions}" value="${run.answeredCount}"></progress>
 
         <form id="adaptive-quiz-form">
-          <fieldset class="question">
-            <legend class="question-legend" tabindex="-1">${q.prompt}</legend>
-            ${q.options.map((opt, idx) => `
+          <fieldset class="question"${contentLanguage}>
+            <legend class="question-legend" tabindex="-1">${escapeText(copy.prompt)}</legend>
+            ${copy.options.map((opt, idx) => `
               <label class="option${isAnswered && q.correctIndex === idx ? ' option-correct' : ''}${isAnswered && q.selectedOption === idx && q.correctIndex !== idx ? ' option-incorrect' : ''}">
                 <input type="radio" name="answer" value="${idx}" ${q.selectedOption === idx ? 'checked' : ''} ${isAnswered ? 'disabled' : 'required'}>
-                <span>${opt}</span>
+                <span>${escapeText(opt)}</span>
                 ${isAnswered && q.correctIndex === idx ? icon('check') : ''}
               </label>
             `).join('')}
           </fieldset>
 
           ${!isAnswered ? `
-            <div class="confidence-bar" role="group" aria-label="Grau de confiança na resposta">
-              <span style="font-size:.83rem;font-weight:650;color:var(--muted)">Grau de segurança na resposta:</span>
-              <label class="confidence-chip"><input type="radio" name="confidence" value="LOW">Com dúvida</label>
-              <label class="confidence-chip"><input type="radio" name="confidence" value="MEDIUM" checked>Razoável</label>
-              <label class="confidence-chip"><input type="radio" name="confidence" value="HIGH">Com certeza</label>
+            <div class="confidence-bar" role="group" aria-label="${assessment('confidence')}">
+              <span style="font-size:.83rem;font-weight:650;color:var(--muted)">${assessment('confidence')}</span>
+              ${Object.entries(assessment('confidenceLevels')).map(([id, label]) => `
+                <label class="confidence-chip"><input type="radio" name="confidence" value="${id}" ${id === 'MEDIUM' ? 'checked' : ''}>${label}</label>
+              `).join('')}
             </div>
             <div class="form-actions">
-              <button class="button button-primary" type="submit">Confirmar resposta</button>
+              <button class="button button-primary" type="submit">${assessment('submit')}</button>
             </div>
+            <p id="assessment-answer-error" role="alert"></p>
           ` : ''}
         </form>
 
@@ -130,30 +131,31 @@ function renderActiveAssessmentQuiz(container, run, { sessionId, onRunUpdated, i
           <div class="feedback ${q.correct ? 'feedback-good' : 'feedback-retry'}">
             <span>${icon(q.correct ? 'check' : 'info')}</span>
             <div>
-              <h3>${q.correct ? 'Resposta correta!' : 'Oportunidade de calibração conceitual'}</h3>
-              <p>${q.explanation ?? ''}</p>
-              ${!q.correct && q.remediationTip ? `<p style="margin-top:.35rem"><strong>Dica de bancada:</strong> ${q.remediationTip}</p>` : ''}
+              <h3 id="assessment-feedback" tabindex="-1">${assessment(q.correct ? 'correct' : 'incorrect')}</h3>
+              <p${contentLanguage}>${escapeText(copy.explanation)}</p>
+              ${!q.correct && copy.remediationTip ? `<p style="margin-top:.35rem"><strong>${assessment('tip')}</strong> <span${contentLanguage}>${escapeText(copy.remediationTip)}</span></p>` : ''}
               ${lastFeedback ? `
                 <p style="margin-top:.55rem;font-size:.82rem;opacity:.92">
-                  <strong>Telemetria IA registrada:</strong> ${BEHAVIOR_LABELS[lastFeedback.behaviorFlag] ?? lastFeedback.behaviorFlag}
-                  · Proficiência IRT θ: <code>${lastFeedback.thetaBefore} → ${lastFeedback.thetaAfter}</code>
-                  · Domínio BKT no módulo: <strong>${lastFeedback.masteryPercentAfter}%</strong>
+                  <strong>${assessment('answerTelemetry')}</strong> ${behavior(lastFeedback.behaviorFlag)}
+                  · IRT θ <code>${lastFeedback.thetaBefore} → ${lastFeedback.thetaAfter}</code>
+                  · ${assessment('masteryShort')} <strong>${lastFeedback.masteryPercentAfter}%</strong>
                 </p>
               ` : ''}
               <div style="margin-top:.55rem">
-                <a class="quiet-link" href="#lab-${q.conceptId}">Abrir Laboratório de ${CONCEPT_LABELS[q.conceptId] ?? q.conceptId} →</a>
+                <a class="assessment-lab-link" href="#lab-${q.conceptId}">${assessment('openLab', { topic: conceptLabel(q.conceptId) })} →</a>
               </div>
             </div>
           </div>
 
           <div class="form-actions">
             ${run.status === 'COMPLETED'
-              ? `<button class="button button-primary" type="button" id="btn-finish-summary">${icon('brain')} Ver Diagnóstico da IA &amp; Progressão de Nível</button>`
-              : `<button class="button button-primary" type="button" id="btn-next-q">Próxima questão →</button>`}
+              ? `<button class="button button-primary" type="button" id="btn-finish-summary">${icon('brain')} ${assessment('completeSummary')}</button>`
+              : `<button class="button button-primary" type="button" id="btn-next-q">${assessment('nextQuestion')} →</button>`}
           </div>
         ` : ''}
       </section>
     `;
+    if (focus) container.querySelector(isAnswered ? '#assessment-feedback' : '.question-legend').focus();
 
     if (!isAnswered) {
       const timerEl = container.querySelector('#live-q-timer');
@@ -175,7 +177,6 @@ function renderActiveAssessmentQuiz(container, run, { sessionId, onRunUpdated, i
 
       container.querySelector('#adaptive-quiz-form').addEventListener('submit', async (e) => {
         e.preventDefault();
-        clearInterval(timerInterval);
         const formData = new FormData(e.currentTarget);
         const selectedOption = Number(formData.get('answer'));
         const confidenceLevel = String(formData.get('confidence') || 'MEDIUM');
@@ -183,26 +184,26 @@ function renderActiveAssessmentQuiz(container, run, { sessionId, onRunUpdated, i
 
         const submitBtn = e.currentTarget.querySelector('button[type="submit"]');
         submitBtn.disabled = true;
-        submitBtn.textContent = 'Processando modelo IRT/BKT…';
+        submitBtn.textContent = assessment('processing');
+        const error = container.querySelector('#assessment-answer-error');
+        error.textContent = '';
 
-        const res = await apiFetch(`/api/assessments/sessions/${sessionId}/runs/${run.runId}/answer`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            questionId: q.id,
-            selectedOption,
-            responseTimeMs,
-            optionSwitches,
-            confidenceLevel,
-          }),
-        });
-
-        if (res.ok) {
+        try {
+          const res = await apiFetch(`/api/assessments/sessions/${sessionId}/runs/${run.runId}/answer`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ questionId: q.id, selectedOption, responseTimeMs, optionSwitches, confidenceLevel }),
+          });
+          if (!res.ok) throw new Error('Assessment answer could not save');
           const payload = await res.json();
           lastFeedback = payload;
           run = payload.run;
           await onRunUpdated();
-          mountQuestion();
+          if (container.isConnected) mountQuestion(true);
+        } catch {
+          submitBtn.disabled = false;
+          submitBtn.textContent = assessment('submit');
+          error.textContent = assessment('answerError');
         }
       });
     } else {
@@ -210,11 +211,14 @@ function renderActiveAssessmentQuiz(container, run, { sessionId, onRunUpdated, i
         lastFeedback = null;
         const nextUnanswered = run.questions.findIndex((item) => !item.answered);
         currentIdx = nextUnanswered >= 0 ? nextUnanswered : Math.min(run.questions.length - 1, currentIdx + 1);
-        mountQuestion();
+        mountQuestion(true);
       });
 
       container.querySelector('#btn-finish-summary')?.addEventListener('click', () => {
         container.innerHTML = renderCompletedRunCard(run, { isDiagnosticView });
+        const heading = container.querySelector('h2');
+        heading.tabIndex = -1;
+        heading.focus();
         container.querySelector('#btn-generate-next-eval')?.addEventListener('click', async () => {
           const startRes = await apiFetch(`/api/assessments/sessions/${sessionId}/start`, {
             method: 'POST',
@@ -226,14 +230,14 @@ function renderActiveAssessmentQuiz(container, run, { sessionId, onRunUpdated, i
             await onRunUpdated();
             currentIdx = 0;
             lastFeedback = null;
-            mountQuestion();
+            if (container.isConnected) mountQuestion(true);
           }
         });
       });
     }
   }
 
-  mountQuestion();
+  mountQuestion(focusQuestion);
 }
 
 export async function renderDiagnosticView(container, { sessionId, dashboard, onRefreshDashboard }) {
@@ -254,7 +258,7 @@ export async function renderDiagnosticView(container, { sessionId, dashboard, on
     container.innerHTML = `
       ${renderCompletedRunCard(completedDiag, { isDiagnosticView: true })}
       <div style="margin-top:1rem">
-        <button class="lab-button" type="button" id="btn-retake-diag">${icon('reset')} Refazer Diagnóstico Inicial</button>
+        <button class="lab-button" type="button" id="btn-retake-diag">${icon('reset')} ${assessment('retakeDiagnostic')}</button>
       </div>
     `;
     container.querySelector('#btn-retake-diag')?.addEventListener('click', async () => {
@@ -272,6 +276,7 @@ export async function renderDiagnosticView(container, { sessionId, dashboard, on
           sessionId,
           onRunUpdated: onRefreshDashboard,
           isDiagnosticView: true,
+          focusQuestion: true,
         });
       }
     });
@@ -280,10 +285,10 @@ export async function renderDiagnosticView(container, { sessionId, dashboard, on
 
   container.innerHTML = `
     <section class="panel reading-width" style="max-width:820px">
-      <h2>Mapeamento Inicial dos 6 Conceitos REA</h2>
-      <p>Responda a 6 questões rápidas (uma para cada módulo: Hash, Bloco, Blockchain, Rede Distribuída, Tokens e Coinbase). O sistema registrará tempo de resposta, hesitação e segurança para calibrar seu nível inicial (Níveis 1 a 5).</p>
+      <h2>${assessment('diagnosticTitle')}</h2>
+      <p>${assessment('diagnosticIntro')}</p>
       <div class="form-actions">
-        <button class="button button-primary" type="button" id="btn-start-diag">${icon('play')} Iniciar Diagnóstico Comportamental</button>
+        <button class="button button-primary" type="button" id="btn-start-diag">${icon('play')} ${assessment('startDiagnostic')}</button>
       </div>
     </section>
   `;
@@ -303,17 +308,18 @@ export async function renderDiagnosticView(container, { sessionId, dashboard, on
       renderActiveAssessmentQuiz(wrapper, run, {
         sessionId,
         onRunUpdated: onRefreshDashboard,
-        isDiagnosticView: false,
+        isDiagnosticView: true,
+        focusQuestion: true,
       });
     }
   });
 }
 
-export function renderAdaptiveProgressionView(container, { sessionId, dashboard, onRefreshDashboard }) {
+function renderAdaptiveProgressionView(container, { sessionId, dashboard, onRefreshDashboard }) {
   const currentLevel = dashboard?.globalLevel ?? 1;
 
   container.innerHTML = `
-    ${renderLevelStepper(currentLevel)}
+    <div id="assessment-level-steps">${renderLevelStepper(currentLevel)}</div>
     <div id="progression-stage"></div>
   `;
 
@@ -335,26 +341,28 @@ export function renderAdaptiveProgressionView(container, { sessionId, dashboard,
     <section class="panel" style="margin-bottom:1.15rem">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:1rem">
         <div style="max-width:620px">
-          <h2>Gerador Adaptativo de Avaliação · ${dashboard?.globalLevelTitle ?? 'Nível 1 · Iniciante'}</h2>
-          <p>Cada avaliação combina itens psicométricos (IRT 2PL) e cenários dinâmicos gerados em tempo real no backend Java conforme suas estatísticas de tempo, trocas de opção e padrões de erro. Ao atingir consistência (≥ 67% sem impulsividade), seu nível sobe gradativamente.</p>
+          <h2>${assessment('startTitle', { level: currentLevel })}</h2>
+          <p>${assessment('startIntro')}</p>
         </div>
         <div class="rea-badge" style="font-size:.86rem;padding:.45rem .85rem">
-          Domínio global BKT: ${dashboard?.overallMasteryPercent ?? 25}%
+          ${assessment('globalMastery')} · ${dashboard?.overallMasteryPercent ?? 25}%
         </div>
       </div>
 
       <div style="display:flex;flex-wrap:wrap;align-items:end;gap:.8rem;margin-top:1.15rem">
         <div>
-          <label class="lab-label" for="eval-focus-select">Foco da bateria adaptativa</label>
-          <select class="lab-field" id="eval-focus-select" style="min-width:250px">
-            <option value="">Automático pela IA (Prioriza lacunas)</option>
-            ${concepts.map((c) => `<option value="${c.conceptId}">${c.title} (Domínio: ${c.masteryPercent}% · Nv. ${c.unlockedLevel})</option>`).join('')}
+          <label class="lab-label" for="eval-focus-select">${assessment('focus')}</label>
+          <select class="lab-field" id="eval-focus-select">
+            <option value="">${assessment('automatic')}</option>
+            ${concepts.map((c) => `<option value="${c.conceptId}">${assessment('focusOption',
+              { topic: conceptLabel(c.conceptId), mastery: c.masteryPercent, level: c.unlockedLevel })}</option>`).join('')}
           </select>
         </div>
         <button class="button button-primary" type="button" id="btn-start-adaptive">
-          ${icon('brain')} Iniciar Avaliação Adaptativa (Nível ${currentLevel})
+          ${icon('brain')} ${assessment('start', { level: currentLevel })}
         </button>
       </div>
+      <p role="alert" id="progression-error"></p>
     </section>
 
     ${lastLevelRun ? `
@@ -364,42 +372,77 @@ export function renderAdaptiveProgressionView(container, { sessionId, dashboard,
     ` : ''}
   `;
 
-  async function launchProgression(focusConcept = null) {
-    const res = await apiFetch(`/api/assessments/sessions/${sessionId}/start`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        assessmentType: 'LEVEL_PROGRESSION',
-        requestedLevel: currentLevel,
-        focusConcept: focusConcept || null,
-      }),
-    });
-    if (res.ok) {
+  async function launchProgression(button, focusConcept = null) {
+    const error = stage.querySelector('#progression-error');
+    error.textContent = '';
+    button.disabled = true;
+    try {
+      const res = await apiFetch(`/api/assessments/sessions/${sessionId}/start`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ assessmentType: 'LEVEL_PROGRESSION', requestedLevel: currentLevel, focusConcept }),
+      });
+      if (!res.ok) throw new Error('Assessment could not start');
       const run = await res.json();
       await onRefreshDashboard();
+      if (!stage.isConnected) return;
       renderActiveAssessmentQuiz(stage, run, {
         sessionId,
         onRunUpdated: onRefreshDashboard,
         isDiagnosticView: false,
+        focusQuestion: true,
       });
+    } catch {
+      button.disabled = false;
+      error.textContent = message('assessmentStartError');
     }
   }
 
   stage.querySelector('#btn-start-adaptive')?.addEventListener('click', (e) => {
-    e.currentTarget.disabled = true;
     const focus = stage.querySelector('#eval-focus-select')?.value || null;
-    launchProgression(focus);
+    void launchProgression(e.currentTarget, focus);
   });
 
   stage.querySelector('#btn-generate-next-eval')?.addEventListener('click', (e) => {
-    e.currentTarget.disabled = true;
-    launchProgression(null);
+    void launchProgression(e.currentTarget);
   });
 }
 
-export function renderAiStatisticsView(container, { dashboard }) {
+export function renderAdaptiveAssessmentView(container, { sessionId, dashboard, onRefreshDashboard }) {
+  container.innerHTML = `
+    <section aria-labelledby="adaptive-levels-title">
+      <h2 id="adaptive-levels-title" class="assessment-section-title">${message('assessmentLevels')}</h2>
+      <div id="adaptive-levels"></div>
+    </section>
+    <section aria-labelledby="adaptive-statistics-title">
+      <h2 id="adaptive-statistics-title" class="assessment-section-title" tabindex="-1">${message('assessmentStatistics')}</h2>
+      <div id="adaptive-statistics"></div>
+    </section>
+  `;
+  const levels = container.querySelector('#adaptive-levels');
+  const statistics = container.querySelector('#adaptive-statistics');
+  const statsTitle = container.querySelector('#adaptive-statistics-title');
+  renderAiStatisticsView(statistics, { dashboard });
+  renderAdaptiveProgressionView(levels, {
+    sessionId,
+    dashboard,
+    onRefreshDashboard: async () => {
+      const updated = await onRefreshDashboard();
+      if (!updated || !container.isConnected) return;
+      levels.querySelector('#assessment-level-steps').innerHTML = renderLevelStepper(updated.globalLevel);
+      renderAiStatisticsView(statistics, { dashboard: updated });
+    },
+  });
+  levels.addEventListener('click', (event) => {
+    if (!event.target.closest('[data-assessment-statistics]')) return;
+    event.preventDefault();
+    statsTitle.focus();
+  });
+}
+
+function renderAiStatisticsView(container, { dashboard }) {
   if (!dashboard) {
-    container.innerHTML = '<p class="lab-notice">Carregando telemetria estatística do PostgreSQL…</p>';
+    container.textContent = message('assessmentLoading');
     return;
   }
 
@@ -407,56 +450,64 @@ export function renderAiStatisticsView(container, { dashboard }) {
   const concepts = dashboard.conceptMastery ?? [];
   const telemetry = dashboard.recentTelemetry ?? [];
   const runs = dashboard.recentRuns ?? [];
+  const latestAnalysis = runs.find((run) => run.aiDiagnosis);
+  const summary = latestAnalysis ? runAnalysis(latestAnalysis) : english()
+    ? (concepts.some((concept) => concept.attemptsCount)
+      ? assessment('analysisSummary', {
+        level: dashboard.globalLevel, mastery: dashboard.overallMasteryPercent, calibration: dashboard.calibrationScore,
+      })
+      : assessment('introAnalysis'))
+    : dashboard.aiNarrativeSummary;
 
   container.innerHTML = `
     <div class="lab-layout">
       <div class="recommendation" style="margin-top:0">
         <span class="note-icon">${icon('brain')}</span>
         <div>
-          <h3>Síntese Comportamental &amp; Estatística da IA</h3>
-          <p>${dashboard.aiNarrativeSummary}</p>
+          <h3>${assessment('analysis')}</h3>
+          <p id="adaptive-analysis">${escapeText(summary)}</p>
         </div>
       </div>
 
       <div class="stats-kpi-grid">
         <div class="stats-kpi">
-          <span>Nível Global Atual</span>
-          <strong>Nv. ${dashboard.globalLevel} / 5</strong>
+          <span>${assessment('globalLevel')}</span>
+          <strong>${levelLabel(dashboard.globalLevel)} / 5</strong>
         </div>
         <div class="stats-kpi">
-          <span>Domínio BKT / IRT θ</span>
+          <span>${assessment('masteryTheta')}</span>
           <strong>${dashboard.overallMasteryPercent}% <small style="font-size:.88rem;color:var(--muted)">(θ ${dashboard.overallTheta})</small></strong>
         </div>
         <div class="stats-kpi">
-          <span>Tempo Médio / Hesitação</span>
+          <span>${assessment('timeHesitation')}</span>
           <strong>${avgSec}s <small style="font-size:.88rem;color:var(--muted)">(${dashboard.hesitationRate}%)</small></strong>
         </div>
         <div class="stats-kpi">
-          <span>Calibração Metacognitiva</span>
+          <span>${assessment('calibration')}</span>
           <strong>${dashboard.calibrationScore}%</strong>
         </div>
       </div>
 
       <section class="panel">
-        <h2>Proficiência por Módulo REA (IRT 2PL + BKT + Bancada)</h2>
-        <p>Evolução individual em cada tema, nível máximo desbloqueado e eventuais padrões de erro detectados nos distratores.</p>
+        <h3>${assessment('proficiency')}</h3>
+        <p>${assessment('proficiencyIntro')}</p>
         <div class="mastery-grid" style="margin-top:1rem">
           ${concepts.map((c) => `
             <article class="mastery-card">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem">
-                <strong style="font-size:.96rem">${c.title}</strong>
-                <span class="rea-badge ${c.masteryPercent >= 70 ? 'is-valid' : ''}">Nv. ${c.unlockedLevel} · ${c.masteryPercent}%</span>
+                <strong style="font-size:.96rem">${conceptLabel(c.conceptId)}</strong>
+                <span class="rea-badge ${c.masteryPercent >= 70 ? 'is-valid' : ''}">${levelLabel(c.unlockedLevel)} · ${c.masteryPercent}%</span>
               </div>
               <div class="mastery-bar-track">
                 <div class="mastery-bar-fill" style="width:${c.masteryPercent}%"></div>
               </div>
               <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:.35rem;font-size:.78rem;color:var(--muted)">
-                <span>IRT θ: <code>${c.theta}</code> · Acertos: ${c.correctCount}/${c.attemptsCount}</span>
-                <span>Bancada: ${c.completedMissions}/${c.totalMissions} · Perfil: ${BEHAVIOR_LABELS[c.behaviorProfile] ?? c.behaviorProfile}</span>
+                <span>IRT θ <code>${c.theta}</code> · ${assessment('correctCount')} ${c.correctCount}/${c.attemptsCount}</span>
+                <span>${assessment('activities')} ${c.completedMissions}/${c.totalMissions} · ${assessment('profile')} ${behavior(c.behaviorProfile)}</span>
               </div>
               ${c.dominantErrorDescription ? `
-                <div style="margin-top:.5rem;padding:.35rem .55rem;border-radius:.4rem;background:#fff4e6;color:#7a4b0c;font-size:.77rem;font-weight:600">
-                  Atenção adaptativa: ${c.dominantErrorDescription}
+                <div class="assessment-review-topic">
+                  ${escapeText(english() ? assessment('reviewTopic') : c.dominantErrorDescription)}
                 </div>
               ` : ''}
             </article>
@@ -466,15 +517,15 @@ export function renderAiStatisticsView(container, { dashboard }) {
 
       ${runs.length ? `
         <section class="panel">
-          <h2>Histórico de Avaliações &amp; Progressão de Nível</h2>
+          <h3>${assessment('history')}</h3>
           <div class="diagnostic-list">
             ${runs.map((r) => `
               <div class="diagnostic-row" style="align-items:flex-start">
                 <div>
-                  <h3>${r.assessmentType === 'DIAGNOSTIC' ? 'Diagnóstico Inicial' : `Avaliação Adaptativa (Alvo Nível ${r.targetLevel})`} · ${r.scorePercent}% (${r.correctCount}/${r.totalQuestions})</h3>
-                  <p>${r.aiDiagnosis ?? ''}</p>
+                  <h4>${assessment(r.assessmentType === 'DIAGNOSTIC' ? 'diagnosticRun' : 'startTitle', { level: r.targetLevel })} · ${r.scorePercent}% (${r.correctCount}/${r.totalQuestions})</h4>
+                  ${r.aiDiagnosis && r !== latestAnalysis ? `<p>${escapeText(runAnalysis(r))}</p>` : ''}
                 </div>
-                <span class="recommend-tag">Nv. ${r.levelBefore} → Nv. ${r.levelAfter}</span>
+                <span class="recommend-tag">${levelLabel(r.levelBefore)} → ${levelLabel(r.levelAfter)}</span>
               </div>
             `).join('')}
           </div>
@@ -482,39 +533,33 @@ export function renderAiStatisticsView(container, { dashboard }) {
       ` : ''}
 
       <section class="panel">
-        <h2>Telemetria Fina por Questão (PostgreSQL)</h2>
+        <h3 id="assessment-telemetry-title">${assessment('telemetry')}</h3>
         ${telemetry.length ? `
-          <div style="overflow-x:auto;margin-top:.8rem">
+          <div class="assessment-telemetry" role="region" aria-labelledby="assessment-telemetry-title" tabindex="0">
             <table class="telemetry-table">
               <thead>
                 <tr>
-                  <th>Módulo</th>
-                  <th>Nível</th>
-                  <th>Resultado</th>
-                  <th>Tempo</th>
-                  <th>Trocas</th>
-                  <th>Confiança</th>
-                  <th>Classificação IA</th>
-                  <th>Evolução θ</th>
+                  ${['topic', 'levelColumn', 'result', 'time', 'switches', 'confidence', 'profile', 'thetaChange']
+                    .map((column) => `<th scope="col">${assessment(column)}</th>`).join('')}
                 </tr>
               </thead>
               <tbody>
                 ${telemetry.map((t) => `
                   <tr>
-                    <td><strong>${CONCEPT_LABELS[t.conceptId] ?? t.conceptId}</strong></td>
-                    <td>Nv. ${t.difficultyLevel}</td>
-                    <td><span class="rea-badge ${t.correct ? 'is-valid' : 'is-invalid'}">${t.correct ? 'Correta' : 'Incorreta'}</span></td>
+                    <td><strong>${conceptLabel(t.conceptId)}</strong></td>
+                    <td>${levelLabel(t.difficultyLevel)}</td>
+                    <td><span class="rea-badge ${t.correct ? 'is-valid' : 'is-invalid'}">${assessment(t.correct ? 'correct' : 'incorrect')}</span></td>
                     <td>${(t.responseTimeMs / 1000).toFixed(1)}s</td>
                     <td>${t.optionSwitches}</td>
-                    <td>${t.confidenceLevel}</td>
-                    <td>${BEHAVIOR_LABELS[t.behaviorFlag] ?? t.behaviorFlag}</td>
+                    <td>${assessment('confidenceLevels')[t.confidenceLevel] ?? ''}</td>
+                    <td>${behavior(t.behaviorFlag)}</td>
                     <td><code>${t.thetaBefore} → ${t.thetaAfter}</code></td>
                   </tr>
                 `).join('')}
               </tbody>
             </table>
           </div>
-        ` : '<p>Responda ao Diagnóstico ou a uma Avaliação de Nível para visualizar os registros individuais de telemetria.</p>'}
+        ` : `<p>${assessment('noTelemetry')}</p>`}
       </section>
     </div>
   `;
