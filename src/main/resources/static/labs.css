@@ -894,6 +894,7 @@ textarea.lab-field {
 /* Barra superior de usuário e Modal de Autenticação */
 .topbar-auth {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.55rem;
 }

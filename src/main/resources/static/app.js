@@ -3,6 +3,7 @@ import { resolveRoute, resolveSection } from './routes.js';
 import {
   apiFetch,
   clearAuthSession,
+  getAuthToken,
   getCurrentUser,
   isAuthenticated,
   logoutSession,
@@ -10,7 +11,15 @@ import {
   setAuthSession,
   verifyStoredSession,
 } from './auth.js';
-import { clearSavePromptDismissal, openSignIn, renderLinkConfirmation, showSavePrompt } from './auth-ui.js';
+import {
+  clearSavePromptDismissal,
+  onSignIn,
+  openSignIn,
+  renderEmailConfirmation,
+  renderPasswordReset,
+  renderSignInLanding,
+  showSavePrompt,
+} from './auth-ui.js';
 import {
   clearDeviceProgress,
   initializeAccountProgress,
@@ -47,12 +56,10 @@ import {
 
 const main = document.querySelector('#main');
 const navigation = document.querySelector('#navigation');
-const sidebar = document.querySelector('#sidebar');
+const siteHeader = document.querySelector('#site-header');
 const menuToggle = document.querySelector('#menu-toggle');
-const sidebarBottom = document.querySelector('#sidebar-bottom');
-const breadcrumbs = document.querySelector('#breadcrumbs');
+const accountProgress = document.querySelector('#account-progress');
 const topbarAuth = document.querySelector('#topbar-auth');
-const saveStatus = document.querySelector('#save-status');
 const preferences = document.querySelector('#preferences');
 
 const LAB_MENUS = [
@@ -130,20 +137,24 @@ const LAB_ROUTES = LAB_MENUS.map((lab) => lab.id);
 let dashboard = null;
 let ready = false;
 let syncStatus = 'pending';
-let pendingMagicToken = null;
+let pendingAccountLink = null;
 let previousRoute = null;
 let accountDeleted = false;
 
-function captureMagicLink() {
-  if (!location.hash.startsWith('#magic-link=')) return;
-  document.querySelector('.magic-dialog[open]')?.close();
-  const token = location.hash.slice('#magic-link='.length);
-  pendingMagicToken = /^[a-f0-9]{64}$/.test(token) ? token : null;
-  history.replaceState(null, '', '#entrar');
+function captureAccountLink() {
+  const match = /^#(confirmar-email|redefinir-senha)=(.*)$/.exec(location.hash);
+  if (!match) {
+    if (location.hash !== '#' + pendingAccountLink?.route) pendingAccountLink = null;
+    return;
+  }
+  document.querySelector('dialog.auth-modal[open]')?.close();
+  const [, route, rawToken] = match;
+  pendingAccountLink = { route, token: /^[a-f0-9]{64}$/.test(rawToken) ? rawToken : null };
+  history.replaceState(null, '', '#' + route);
 }
 
 async function onVerified({ token, user }) {
-  pendingMagicToken = null;
+  pendingAccountLink = null;
   dashboard = null;
   syncStatus = 'pending';
   accountDeleted = false;
@@ -156,6 +167,19 @@ async function onVerified({ token, user }) {
   void refreshDashboard();
   history.replaceState(null, '', '#inicio');
   await render(true);
+}
+
+onSignIn(onVerified);
+
+async function onPasswordReset(completed) {
+  if (currentRouteId() === 'redefinir-senha') {
+    pendingAccountLink = { route: 'redefinir-senha', token: null, completed };
+  }
+  if (completed && isAuthenticated() && !await verifyStoredSession()) {
+    stopAccountProgress();
+    dashboard = null;
+    updateChrome();
+  }
 }
 
 function finishAccountDeletion() {
@@ -184,7 +208,7 @@ function currentRouteId() {
 }
 
 function setMenu(open) {
-  sidebar.classList.toggle('is-open', open);
+  siteHeader.classList.toggle('is-open', open);
   menuToggle.setAttribute('aria-expanded', String(open));
 }
 
@@ -242,7 +266,7 @@ function renderTopbarAuth() {
     <a class="button button-secondary" href="#configuracoes">${message('settings')}</a>
     <button class="lab-button lab-button-quiet" type="button" id="topbar-logout-btn">${icon('logout')} ${message('logout')}</button>
   `;
-  topbarAuth.querySelector('#account-name').textContent = user.displayName || user.email;
+  topbarAuth.querySelector('#account-name').textContent = user.nickname;
 
   topbarAuth.querySelector('#topbar-logout-btn').addEventListener('click', async () => {
     await logoutSession();
@@ -256,11 +280,6 @@ function renderTopbarAuth() {
   });
 }
 
-function updateSaveStatus() {
-  const guestStatus = accountDeleted ? 'accountDeleted' : 'saved';
-  saveStatus.textContent = message(!isAuthenticated() ? guestStatus : syncStatus === 'saved' ? 'savedToAccount' : 'syncPending');
-}
-
 function updateChrome() {
   const loggedIn = isAuthenticated();
   const active = currentRouteId();
@@ -269,17 +288,12 @@ function updateChrome() {
   const totalMissions = dashboard?.totalMissionsCount ?? 18;
 
   renderTopbarAuth();
-  updateSaveStatus();
   document.querySelector('.skip-link').textContent = message('skip');
   document.querySelector('.brand').setAttribute('aria-label', message('brand'));
-  document.querySelector('#safety-note').textContent = message('security');
-  document.querySelector('#storage-notice').textContent = message('storageNotice');
   document.querySelector('#privacy-link').textContent = message('privacy');
   menuToggle.setAttribute('aria-label', message('menu'));
   navigation.setAttribute('aria-label', message('navigation'));
-  sidebar.setAttribute('aria-label', message('navigation'));
 
-  const homeTitle = message('menuHome');
   const labNames = message('labNames');
   const evalNames = message('evalNames');
 
@@ -294,18 +308,18 @@ function updateChrome() {
   }).join('');
 
   if (!loggedIn) {
-    sidebarBottom.replaceChildren();
+    accountProgress.replaceChildren();
   } else {
     const masteryPct = dashboard?.overallMasteryPercent ?? 25;
     const level = dashboard?.globalLevel ?? 1;
     const levelName = message(`adaptiveUI.levelNames.${level}`)?.[0] ?? message('levelBeginner');
-    sidebarBottom.innerHTML = `
-      <div class="progress-widget">
-        <div class="progress-title">${icon('brain')} ${message('adaptiveUI.level', { level })} · ${levelName}</div>
+    accountProgress.innerHTML = `
+      <div class="account-progress-inner">
+        <span class="progress-title">${icon('brain')} ${message('adaptiveUI.level', { level })} · ${levelName}</span>
         <progress max="100" value="${masteryPct}" aria-label="${message('globalMastery')}"></progress>
-        <div class="progress-count">${message('mastery')} <strong>${masteryPct}%</strong> · ${message('missions')} <strong>${doneMissions}/${totalMissions}</strong></div>
+        <span class="progress-count">${message('mastery')} <strong>${masteryPct}%</strong> · ${message('missions')} <strong>${doneMissions}/${totalMissions}</strong></span>
+        <button class="reset-button" id="reset-progress" type="button">${icon('reset')} ${message('resetProgress')}</button>
       </div>
-      <button class="reset-button" id="reset-progress" type="button">${icon('reset')} ${message('resetProgress')}</button>
     `;
   }
 
@@ -313,6 +327,8 @@ function updateChrome() {
     'aula-1': 'lesson',
     'diagnostico-inicial': 'knowledgeDiagnostic',
     entrar: 'signIn',
+    'confirmar-email': 'auth.confirmEmail',
+    'redefinir-senha': 'auth.resetTitle',
     privacidade: 'privacy',
     configuracoes: 'settings',
   };
@@ -320,12 +336,6 @@ function updateChrome() {
   const currentTitle = labNames[LAB_MENUS.findIndex((x) => x.id === active)]
     ?? (active === 'diagnostico-adaptativo' ? evalNames[0] : undefined)
     ?? message(routeTitles[active] ?? section.label);
-  const parentLink = section && section.id !== active
-    ? `${icon('separator')}<a href="#${section.id}">${message(section.label)}</a>`
-    : '';
-  breadcrumbs.innerHTML = active === 'inicio'
-    ? `<span>${currentTitle}</span>`
-    : `<a href="#inicio">${homeTitle}</a>${parentLink}${icon('separator')}<span>${currentTitle}</span>`;
 
   document.title = `${currentTitle} · BlockLab`;
   updateLaboratoryProgress();
@@ -454,11 +464,19 @@ async function render(focusMain = false) {
       if (!isAuthenticated()) showSavePrompt(prompt);
     });
   } else if (requestedRoute === 'entrar') {
-    renderLinkConfirmation(main, pendingMagicToken, onVerified);
+    renderSignInLanding(main);
+  } else if (requestedRoute === 'confirmar-email') {
+    renderEmailConfirmation(main, pendingAccountLink?.token, onVerified);
+  } else if (requestedRoute === 'redefinir-senha') {
+    renderPasswordReset(main, pendingAccountLink?.token, onPasswordReset, pendingAccountLink?.completed);
   } else if (requestedRoute === 'privacidade') {
     void renderPrivacy(main);
   } else if (requestedRoute === 'configuracoes') {
-    void renderSettings(main, finishAccountDeletion);
+    void renderSettings(main, finishAccountDeletion, (user) => {
+      setAuthSession(getAuthToken(), user);
+      renderTopbarAuth();
+      main.querySelector('#new-password')?.dispatchEvent(new Event('input', { bubbles: true }));
+    });
   } else if (requestedRoute === 'diagnostico') {
     renderDiagnosticLanding(main, loggedIn);
   } else if (requestedRoute === 'diagnostico-inicial') {
@@ -522,7 +540,7 @@ document.querySelector('.skip-link').addEventListener('click', (event) => {
   main.focus();
 });
 
-sidebarBottom.addEventListener('click', async (event) => {
+accountProgress.addEventListener('click', async (event) => {
   if (!event.target.closest('#reset-progress') || !isAuthenticated()) return;
   const user = getCurrentUser();
   if (!window.confirm(message('resetConfirmation'))) return;
@@ -540,57 +558,68 @@ navigation.addEventListener('click', (event) => {
   if (link.hash === location.hash) main.focus();
 });
 
-sidebar.addEventListener('keydown', (event) => {
+siteHeader.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && menuToggle.getAttribute('aria-expanded') === 'true') {
     setMenu(false);
     menuToggle.focus();
   }
 });
 
-preferences.addEventListener('click', (event) => {
-  if (!event.target.closest('#theme-toggle')) return;
-  toggleTheme();
-  preferences.innerHTML = renderPreferences();
-  preferences.querySelector('#theme-toggle').focus();
-});
+function setLanguageSwitch(group, lang) {
+  group.dataset.active = lang;
+  group.querySelectorAll('[data-lang]').forEach((option) => {
+    option.setAttribute('aria-pressed', String(option.dataset.lang === lang));
+  });
+}
 
-preferences.addEventListener('change', async (event) => {
-  const select = event.target;
-  if (select.id !== 'language-select') return;
-  select.disabled = true;
+preferences.addEventListener('click', async (event) => {
+  const toggle = event.target.closest('#theme-toggle');
+  if (toggle) {
+    toggleTheme();
+    toggle.setAttribute('aria-checked', String(document.documentElement.dataset.theme === 'dark'));
+    return;
+  }
+
+  const option = event.target.closest('[data-lang]');
+  if (!option || option.getAttribute('aria-pressed') === 'true') return;
+  const group = option.closest('.lang-switch');
+  const previous = group.dataset.active;
+  preferences.querySelector('[role="alert"]')?.remove();
+  setLanguageSwitch(group, option.dataset.lang);
+  group.setAttribute('aria-busy', 'true');
   try {
-    await changeLanguage(select.value);
+    await changeLanguage(option.dataset.lang);
   } catch {
-    preferences.innerHTML = renderPreferences();
+    setLanguageSwitch(group, previous);
     const error = document.createElement('p');
     error.setAttribute('role', 'alert');
     error.textContent = message('languageError');
     preferences.append(error);
-    preferences.querySelector('#language-select').focus();
     return;
+  } finally {
+    group.removeAttribute('aria-busy');
   }
-  preferences.innerHTML = renderPreferences();
-  preferences.querySelector('#language-select').focus();
+  group.setAttribute('aria-label', message('language'));
+  const themeToggle = preferences.querySelector('#theme-toggle');
+  themeToggle.setAttribute('aria-label', message('darkTheme'));
+  themeToggle.title = message('darkTheme');
   await render();
 });
 
 window.addEventListener('hashchange', () => {
   setMenu(false);
-  captureMagicLink();
+  captureAccountLink();
   if (ready) render(true);
 });
 
 window.addEventListener('online', () => { void retryAccountProgress(); });
 window.addEventListener('progress-sync', (event) => {
   syncStatus = event.detail;
-  if (ready) {
-    updateSaveStatus();
-    updateLaboratoryProgress();
-  }
+  if (ready) updateLaboratoryProgress();
 });
 
 (async function init() {
-  captureMagicLink();
+  captureAccountLink();
   main.setAttribute('aria-busy', 'true');
   try {
     await initOnboarding();

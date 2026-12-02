@@ -1,5 +1,6 @@
 import { currentStreak, readProgress, recordLessonActivity, saveOnboarding } from './progress.js';
 import { countLearningEvent } from './analytics.js';
+import { icon } from './icons.js';
 
 const LANGUAGES = ['pt-BR', 'en'];
 const STEPS = [
@@ -98,42 +99,89 @@ export function message(key, values = {}) {
 
 export function renderPreferences() {
   const dark = document.documentElement.dataset.theme === 'dark';
+  const languageOption = (code, short, name) => `
+    <button class="lang-option" type="button" data-lang="${code}" lang="${code}" aria-pressed="${language === code}" title="${name}">
+      <span aria-hidden="true">${short}</span><span class="sr-only">${name}</span>
+    </button>`;
   return `
-    <label class="preference-label">
-      <span class="sr-only">${message('language')}</span>
-      <select id="language-select">
-        <option value="pt-BR" lang="pt-BR" ${language === 'pt-BR' ? 'selected' : ''}>Português (Brasil)</option>
-        <option value="en" lang="en" ${language === 'en' ? 'selected' : ''}>English</option>
-      </select>
-    </label>
-    <button class="lab-button" type="button" id="theme-toggle" aria-pressed="${dark}">
-      ${message('darkTheme')}
+    <div class="lang-switch" role="group" aria-label="${message('language')}" data-active="${language}">
+      ${languageOption('pt-BR', 'PT', 'Português (Brasil)')}
+      ${languageOption('en', 'EN', 'English')}
+    </div>
+    <button class="theme-switch" type="button" role="switch" id="theme-toggle" aria-checked="${dark}" aria-label="${message('darkTheme')}" title="${message('darkTheme')}">
+      <span class="theme-switch-track" aria-hidden="true">
+        <svg class="theme-switch-icon theme-switch-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="12" cy="12" r="4"/>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+        </svg>
+        <svg class="theme-switch-icon theme-switch-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/>
+        </svg>
+        <span class="theme-switch-thumb"></span>
+      </span>
     </button>
   `;
 }
 
-function showQuestion(container, focusHeading) {
+const CHOICE_ICONS = {
+  beginner: 'spark',
+  bitcoin: 'coinbase',
+  buyer: 'tokens',
+  developer: 'code',
+  news: 'news',
+  safety: 'shield',
+  build: 'block',
+  career: 'target',
+  curious: 'bulb',
+  5: 'bolt',
+  15: 'clock',
+  30: 'graduation',
+  video: 'play',
+  reading: 'book',
+  interactive: 'cursor',
+  quizzes: 'clipboard',
+};
+const ADVANCE_DELAY = 320;
+let quizKeyHandler;
+
+function showQuestion(container, focusHeading, direction = 'forward') {
   const [key, choices] = STEPS[stepIndex];
+  const total = STEPS.length;
   container.innerHTML = `
-    <section class="learning-panel" aria-labelledby="question-title">
-      <p class="learning-step">${message('step', { step: stepIndex + 1, total: STEPS.length })}</p>
-      <h1 id="question-title" tabindex="-1">${message(key)}</h1>
-      ${stepIndex === 0 ? `<p>${message('intro')}</p>` : ''}
-      <div class="learning-choices">
-        ${choices.map((choice) => `
-          <button class="learning-choice ${draft[key] === choice ? 'is-chosen' : ''}" type="button" data-choice="${choice}">
-            ${message(`choices.${choice}`)}${draft[key] === choice ? '<span aria-hidden="true"> ✓</span>' : ''}
-          </button>
-        `).join('')}
+    <section class="learning-panel quiz" aria-labelledby="question-title">
+      <div class="quiz-decor" aria-hidden="true">
+        ${icon('block', 'quiz-float quiz-float-1')}${icon('chain', 'quiz-float quiz-float-2')}${icon('hash', 'quiz-float quiz-float-3')}
       </div>
-      <div class="learning-actions">
-        ${stepIndex > 0 ? `<button class="button button-secondary" type="button" data-back>${message('back')}</button>` : ''}
-        ${key === 'style' ? `<button class="button button-secondary" type="button" data-choice="">${message('skipStyle')}</button>` : ''}
-        ${readProgress().onboarding ? `<button class="button button-secondary" type="button" data-cancel-edit>${message('cancel')}</button>` : ''}
+      <div class="quiz-top">
+        <p class="learning-step">${message('step', { step: stepIndex + 1, total })}</p>
+        <div class="quiz-progress" aria-hidden="true">
+          ${STEPS.map((_, index) => `<span class="quiz-segment${index < stepIndex ? ' is-done' : index === stepIndex ? ' is-current' : ''}"></span>`).join('')}
+        </div>
       </div>
-      <p class="learning-note">${message('security')}</p>
+      <div class="quiz-stage" data-direction="${direction}">
+        <h1 id="question-title" tabindex="-1">${message(key)}</h1>
+        ${stepIndex === 0 ? `<p class="quiz-intro">${message('intro')}</p>` : ''}
+        <div class="quiz-choices" data-count="${choices.length}">
+          ${choices.map((choice, index) => `
+            <button class="quiz-choice${draft[key] === choice ? ' is-chosen' : ''}" type="button" data-choice="${choice}" style="--i:${index}">
+              <span class="quiz-choice-icon">${icon(CHOICE_ICONS[choice])}</span>
+              <span class="quiz-choice-label">${message(`choices.${choice}`)}</span>
+              <kbd class="quiz-key" aria-hidden="true">${index + 1}</kbd>
+              <span class="quiz-check" aria-hidden="true">${icon('check')}</span>
+            </button>
+          `).join('')}
+        </div>
+      </div>
+      <div class="quiz-actions">
+        ${stepIndex > 0 ? `<button class="quiz-link" type="button" data-back><span aria-hidden="true">←</span> ${message('back')}</button>` : '<span></span>'}
+        <div class="quiz-actions-end">
+          ${readProgress().onboarding ? `<button class="quiz-link" type="button" data-cancel-edit>${message('cancel')}</button>` : ''}
+          ${key === 'style' ? `<button class="quiz-link" type="button" data-choice="">${message('skipStyle')} <span aria-hidden="true">→</span></button>` : ''}
+        </div>
+      </div>
     </section>
   `;
+  const quiz = container.querySelector('.quiz');
   if (focusHeading) container.querySelector('#question-title').focus();
   container.querySelector('[data-cancel-edit]')?.addEventListener('click', () => {
     resetOnboardingDraft();
@@ -141,11 +189,20 @@ function showQuestion(container, focusHeading) {
   });
   container.querySelector('[data-back]')?.addEventListener('click', () => {
     stepIndex -= 1;
-    showQuestion(container, true);
+    showQuestion(container, true, 'back');
   });
-  container.querySelectorAll('[data-choice]').forEach((button) => {
-    button.addEventListener('click', () => {
-      draft[key] = button.dataset.choice || null;
+
+  let answered = false;
+  function choose(button) {
+    if (answered) return;
+    answered = true;
+    draft[key] = button.dataset.choice || null;
+    quiz.classList.add('is-answering');
+    quiz.querySelectorAll('.quiz-choice').forEach((choice) => choice.classList.toggle('is-chosen', choice === button));
+    quiz.querySelector('.quiz-segment.is-current')?.classList.add('is-done');
+    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setTimeout(() => {
+      if (!quiz.isConnected) return;
       stepIndex += 1;
       if (stepIndex < STEPS.length) {
         showQuestion(container, true);
@@ -155,8 +212,27 @@ function showQuestion(container, focusHeading) {
       saveOnboarding(draft);
       draft = undefined;
       renderLearningHome(container, true);
-    });
+    }, button.dataset.choice && !reduceMotion ? ADVANCE_DELAY : 0);
+  }
+  container.querySelectorAll('[data-choice]').forEach((button) => {
+    button.addEventListener('click', () => choose(button));
   });
+
+  if (quizKeyHandler) document.removeEventListener('keydown', quizKeyHandler);
+  quizKeyHandler = (event) => {
+    if (!quiz.isConnected) {
+      document.removeEventListener('keydown', quizKeyHandler);
+      quizKeyHandler = undefined;
+      return;
+    }
+    if (event.altKey || event.ctrlKey || event.metaKey || event.target.closest('input, textarea, select, [contenteditable]')) return;
+    const button = quiz.querySelectorAll('.quiz-choice')[Number(event.key) - 1];
+    if (!button) return;
+    event.preventDefault();
+    button.focus();
+    choose(button);
+  };
+  document.addEventListener('keydown', quizKeyHandler);
 }
 
 export function renderLearningHome(container, focusHeading = false) {

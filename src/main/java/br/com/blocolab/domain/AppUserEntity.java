@@ -24,6 +24,21 @@ public class AppUserEntity {
     @Column(name = "display_name", length = 100)
     private String displayName;
 
+    @Column(name = "password_hash", length = 120)
+    private String passwordHash;
+
+    @Column(name = "full_name", length = 100)
+    private String fullName;
+
+    @Column(length = 20)
+    private String nickname;
+
+    @Column(name = "nickname_lower", nullable = false, unique = true, length = 20)
+    private String nicknameLower;
+
+    @Column(name = "email_verified_at")
+    private Instant emailVerifiedAt;
+
     @Column(name = "learner_session_id", nullable = false)
     private UUID learnerSessionId;
 
@@ -66,6 +81,46 @@ public class AppUserEntity {
 
     public void setDisplayName(String displayName) {
         this.displayName = displayName;
+    }
+
+    public String getPasswordHash() {
+        return passwordHash;
+    }
+
+    public void setPasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
+
+    public String getFullName() {
+        return fullName;
+    }
+
+    public void setFullName(String fullName) {
+        this.fullName = fullName;
+    }
+
+    public String getNickname() {
+        return nickname;
+    }
+
+    public void setNickname(String nickname) {
+        this.nickname = nickname;
+    }
+
+    public String getNicknameLower() {
+        return nicknameLower;
+    }
+
+    public void setNicknameLower(String nicknameLower) {
+        this.nicknameLower = nicknameLower;
+    }
+
+    public Instant getEmailVerifiedAt() {
+        return emailVerifiedAt;
+    }
+
+    public void setEmailVerifiedAt(Instant emailVerifiedAt) {
+        this.emailVerifiedAt = emailVerifiedAt;
     }
 
     public UUID getLearnerSessionId() {

@@ -23,6 +23,12 @@ spring:
     enabled: true
     locations: classpath:db/migration
     baseline-on-migrate: true
+  task:
+    execution:
+      pool:
+        core-size: 2
+        max-size: 4
+        queue-capacity: 64
   mail:
     host: ${SMTP_HOST:localhost}
     port: ${SMTP_PORT:1025}

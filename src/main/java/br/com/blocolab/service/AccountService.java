@@ -36,8 +36,6 @@ public class AccountService {
 
     @Transactional
     public void delete(AppUserEntity user) {
-        // Use the same lock order as link verification. The session is the root of the learning data.
-        jdbc.update("delete from magic_link_tokens where email = ?", user.getEmailLower());
         jdbc.update("delete from learner_sessions where id = ?", user.getLearnerSessionId());
     }
 }

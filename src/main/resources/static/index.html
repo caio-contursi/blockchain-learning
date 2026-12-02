@@ -7,45 +7,38 @@
   <meta name="theme-color" content="#f8f8fc">
   <meta name="referrer" content="no-referrer">
   <title>Visão geral · BlockLab</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <link rel="stylesheet" href="./styles.css?v=4">
-  <link rel="stylesheet" href="./labs.css?v=4">
-  <link rel="stylesheet" href="./onboarding.css?v=2">
+  <link rel="stylesheet" href="./labs.css?v=5">
+  <link rel="stylesheet" href="./onboarding.css?v=4">
 </head>
 <body>
   <a class="skip-link" href="#main">Pular para o conteúdo principal</a>
   <div class="shell">
-    <aside class="sidebar" id="sidebar" aria-label="Menu do BlockLab">
-      <div class="sidebar-top">
+    <header class="topbar" id="site-header">
+      <div class="topbar-inner">
         <a class="brand" href="#inicio" aria-label="BlockLab, visão geral">
           <span class="brand-mark" id="brand-mark"></span>
           <span>Block<span class="brand-lab">Lab</span></span>
         </a>
-        <button class="mobile-menu" id="menu-toggle" type="button" aria-expanded="false" aria-controls="sidebar-body" aria-label="Abrir ou fechar menu">
+        <button class="mobile-menu" id="menu-toggle" type="button" aria-expanded="false" aria-controls="header-body" aria-label="Abrir ou fechar menu">
           <span class="sr-only">Menu</span>
         </button>
-      </div>
-      <div class="sidebar-body" id="sidebar-body">
-        <nav class="navigation" id="navigation" aria-label="Trilha de aprendizagem"></nav>
-        <div class="sidebar-bottom" id="sidebar-bottom"></div>
-      </div>
-    </aside>
-    <div class="workspace">
-      <header class="topbar">
-        <div class="topbar-inner">
-          <div class="breadcrumbs" id="breadcrumbs"><span>Visão geral</span></div>
+        <div class="topbar-body" id="header-body">
+          <nav class="navigation" id="navigation" aria-label="Trilha de aprendizagem"></nav>
           <div class="topbar-controls">
             <div class="preferences" id="preferences"></div>
             <div class="topbar-auth" id="topbar-auth"></div>
           </div>
         </div>
-      </header>
-      <main id="main" class="main" tabindex="-1"></main>
-      <footer class="footer">
-        <div><span><strong>BlockLab</strong> · <span id="safety-note"></span></span><span id="save-status" role="status"></span></div>
-        <div><span id="storage-notice"></span><a id="privacy-link" href="#privacidade"></a></div>
-      </footer>
-    </div>
+      </div>
+      <div class="account-progress" id="account-progress"></div>
+    </header>
+    <main id="main" class="main" tabindex="-1"></main>
+    <footer class="footer">
+      <a id="privacy-link" href="#privacidade"></a>
+    </footer>
   </div>
-  <script type="module" src="./app.js?v=7"></script>
+  <script type="module" src="./app.js?v=10"></script>
 </body>
 </html>

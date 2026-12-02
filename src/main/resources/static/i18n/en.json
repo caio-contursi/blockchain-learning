@@ -220,21 +220,75 @@
   "locked": "Sign-in required",
   "lockedMessage": "Sign in to open the adaptive assessments.",
   "signIn": "Sign in",
-  "signInDescription": "Enter your email and we’ll send you a link to sign in.",
+  "auth": {
+    "accountTitle": "Your BlockLab account",
+    "entryOptions": "Account options",
+    "signInDescription": "Enter your email and password, or create a BlockLab account.",
+    "createAccount": "Create account",
+    "fullName": "Full name",
+    "nickname": "Nickname",
+    "password": "Password",
+    "newPassword": "New password",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "passwordStrength": "Password strength",
+    "passwordRulesRemaining": "Requirements remaining: {count}",
+    "passwordRulesMet": "Format requirements met. Common passwords are checked when you submit.",
+    "nicknameChecking": "Checking nickname…",
+    "nicknameAvailable": "Nickname is available.",
+    "nicknameCheckError": "Couldn’t check the nickname. Try again.",
+    "requestError": "Something went wrong. Try again.",
+    "incorrectCredentials": "Incorrect email or password",
+    "loginRateLimited": "Too many attempts. Try again later.",
+    "confirmEmail": "Confirm your email",
+    "confirmEmailAction": "Confirm email and sign in",
+    "confirmEmailDescription": "Confirm that you own this email address to sign in to BlockLab.",
+    "unconfirmedDescription": "Use the confirmation link we sent you. You can ask for another one below.",
+    "checkEmail": "Check your email",
+    "checkEmailDescription": "If registration can proceed, we’ll send a confirmation link. Check your spam folder if you don’t see it.",
+    "resendConfirmation": "Resend confirmation",
+    "confirmationRequested": "If confirmation is still needed, we’ll send another link.",
+    "invalidConfirmation": "This confirmation link has expired or has already been used. Sign in to request another one.",
+    "forgotPassword": "Forgot password?",
+    "forgotTitle": "Recover your account",
+    "forgotDescription": "Enter your email to request a password reset link.",
+    "sendResetLink": "Send reset link",
+    "resetRequested": "If an account uses that email, we’ll send a reset link.",
+    "resetTitle": "Reset your password",
+    "resetDescription": "Choose a new password for your BlockLab account.",
+    "saveNewPassword": "Save new password",
+    "invalidReset": "This reset link is invalid, expired, or already used. Request a new one below.",
+    "requestNewReset": "Request a new reset link",
+    "resetComplete": "Password updated",
+    "resetCompleteDescription": "Sign in with your new password.",
+    "validation": {
+      "fullName": { "required": "Enter your full name.", "maxLength": "Use at most 100 characters.", "invalid": "Enter a valid full name." },
+      "email": { "invalid": "Enter a valid email address." },
+      "nickname": {
+        "length": "Use 3–20 characters.",
+        "characters": "Use letters A–Z, numbers, underscores or hyphens.",
+        "reserved": "That nickname is reserved.",
+        "taken": "That nickname is already in use.",
+        "rateLimited": "Too many nickname checks. Try again in a minute."
+      },
+      "password": {
+        "minLength": "Use at least 10 characters.",
+        "maxBytes": "The password is too long. Use fewer characters.",
+        "uppercase": "Add an uppercase letter.",
+        "lowercase": "Add a lowercase letter.",
+        "number": "Add a number.",
+        "symbol": "Add a symbol.",
+        "containsEmail": "Remove the part of your email before the @.",
+        "containsNickname": "Remove your nickname from the password.",
+        "common": "This password is too common. Choose a different one.",
+        "incorrectCurrent": "The current password is incorrect."
+      }
+    }
+  },
   "emailAddress": "Email address",
-  "sendLink": "Email me a link",
-  "sendingLink": "Sending the link…",
-  "checkEmail": "Check your inbox for a sign-in link. It expires in 15 minutes.",
-  "invalidEmail": "Enter a valid email address.",
-  "sendLinkError": "We couldn’t send a link right now. Try again in a moment.",
   "maybeLater": "Maybe later",
   "saveProgress": "Save your progress",
-  "saveProgressDescription": "Sign in with your email to keep learning on another device.",
-  "confirmLinkDescription": "Continue to sign in to BlockLab with the link you requested.",
-  "invalidLink": "This link has expired or has already been used. Request a new one to sign in.",
-  "confirmSignIn": "Confirm sign-in",
-  "requestLink": "Request a new link",
-  "verifyLinkError": "We couldn’t check the link right now. Try again in a moment.",
+  "saveProgressDescription": "Use a BlockLab account to keep learning on another device.",
   "close": "Close",
   "logout": "Log out",
   "savedToAccount": "Progress saved to your account.",
@@ -242,6 +296,16 @@
   "privacy": "Privacy notice",
   "settings": "Account settings",
   "settingsSignIn": "Sign in to manage your account settings.",
+  "accountSettings": {
+    "profile": "Profile",
+    "saveProfile": "Save profile",
+    "profileSaved": "Your profile was saved.",
+    "currentPassword": "Current password",
+    "confirmPassword": "Confirm new password",
+    "changePassword": "Change password",
+    "passwordMismatch": "The new passwords do not match.",
+    "passwordChanged": "Your password was changed. Other devices were signed out."
+  },
   "notifications": "Email notifications",
   "notificationOptIn": "I agree to receive optional learning updates by email.",
   "settingsSaved": "Your preference was saved.",
@@ -268,11 +332,11 @@
     ],
     [
       "Signing in and learning with an account",
-      "We use your email to send a sign-in link and keep your progress available on other devices. We store your onboarding answers, lesson progress, scores, streak, optional display name, and notification preference. Adaptive assessments also record answers, response time, and changes of answer to adjust difficulty and show your results."
+      "We use your email to confirm your account, help you recover access, and notify you if someone tries to register with your address. We store your full name, nickname, password hash, onboarding answers, lesson progress, scores, streak, and notification preference so you can keep learning on other devices. Adaptive assessments also record answers, response time, and changes of answer to adjust difficulty and show your results."
     ],
     [
       "Why we use this data",
-      "Account and learning data support the service you request. We limit sign-in requests by email and network address to protect against abuse. Optional learning notifications require your consent, which you can withdraw in Account settings. Your email is shared with the configured email provider to deliver sign-in links."
+      "Account and learning data support the service you request. We limit sign-in attempts and account email requests by email and network address to protect against abuse. Optional learning notifications require your consent, which you can withdraw in Account settings. Your email is shared with the configured email provider to deliver account emails."
     ],
     [
       "Browser storage and anonymous counts",
@@ -280,7 +344,7 @@
     ],
     [
       "How long we keep data",
-      "We keep account and learning data while you have an account. Sign-in links expire after 15 minutes and sessions after seven days. A periodic job removes expired credentials. Account deletion removes linked records from the live database. Where a deployment uses backups or has legal retention obligations, the privacy contact can explain the schedule and exceptions."
+      "We keep account and learning data while you have an account. Email confirmation links expire after 24 hours, reset links after 30 minutes, and sessions after seven days. A periodic job removes expired credentials. Account deletion removes linked records from the live database. Where a deployment uses backups or has legal retention obligations, the privacy contact can explain the schedule and exceptions."
     ],
     [
       "Your choices and rights",

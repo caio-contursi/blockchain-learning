@@ -220,21 +220,75 @@
   "locked": "Requer login",
   "lockedMessage": "Entre para acessar as avaliações adaptativas.",
   "signIn": "Entrar",
-  "signInDescription": "Informe seu e-mail para receber um link de acesso.",
+  "auth": {
+    "accountTitle": "Sua conta BlockLab",
+    "entryOptions": "Opções da conta",
+    "signInDescription": "Informe seu e-mail e senha ou crie uma conta no BlockLab.",
+    "createAccount": "Criar conta",
+    "fullName": "Nome completo",
+    "nickname": "Apelido",
+    "password": "Senha",
+    "newPassword": "Nova senha",
+    "showPassword": "Mostrar senha",
+    "hidePassword": "Ocultar senha",
+    "passwordStrength": "Força da senha",
+    "passwordRulesRemaining": "Requisitos pendentes: {count}",
+    "passwordRulesMet": "Formato aceito. A lista de senhas comuns será verificada no envio.",
+    "nicknameChecking": "Verificando apelido…",
+    "nicknameAvailable": "Apelido disponível.",
+    "nicknameCheckError": "Não foi possível verificar o apelido. Tente novamente.",
+    "requestError": "Ocorreu um erro. Tente novamente.",
+    "incorrectCredentials": "E-mail ou senha incorretos",
+    "loginRateLimited": "Muitas tentativas. Tente novamente mais tarde.",
+    "confirmEmail": "Confirme seu e-mail",
+    "confirmEmailAction": "Confirmar e-mail e entrar",
+    "confirmEmailDescription": "Confirme que este endereço de e-mail é seu para entrar no BlockLab.",
+    "unconfirmedDescription": "Use o link de confirmação que enviamos. Você pode solicitar outro abaixo.",
+    "checkEmail": "Verifique seu e-mail",
+    "checkEmailDescription": "Se for possível concluir o cadastro, enviaremos um link de confirmação. Confira também a pasta de spam.",
+    "resendConfirmation": "Reenviar confirmação",
+    "confirmationRequested": "Se ainda for necessário confirmar o e-mail, enviaremos outro link.",
+    "invalidConfirmation": "Este link de confirmação expirou ou já foi usado. Entre para solicitar outro.",
+    "forgotPassword": "Esqueceu a senha?",
+    "forgotTitle": "Recupere sua conta",
+    "forgotDescription": "Informe seu e-mail para solicitar um link de redefinição de senha.",
+    "sendResetLink": "Enviar link de redefinição",
+    "resetRequested": "Se houver uma conta com esse e-mail, enviaremos um link de redefinição.",
+    "resetTitle": "Redefina sua senha",
+    "resetDescription": "Escolha uma nova senha para a sua conta BlockLab.",
+    "saveNewPassword": "Salvar nova senha",
+    "invalidReset": "Este link é inválido, expirou ou já foi usado. Solicite outro abaixo.",
+    "requestNewReset": "Solicitar novo link",
+    "resetComplete": "Senha atualizada",
+    "resetCompleteDescription": "Entre com sua nova senha.",
+    "validation": {
+      "fullName": { "required": "Informe seu nome completo.", "maxLength": "Use até 100 caracteres.", "invalid": "Informe um nome completo válido." },
+      "email": { "invalid": "Informe um endereço de e-mail válido." },
+      "nickname": {
+        "length": "Use de 3 a 20 caracteres.",
+        "characters": "Use letras de A a Z, números, sublinhados ou hífens.",
+        "reserved": "Esse apelido é reservado.",
+        "taken": "Esse apelido já está em uso.",
+        "rateLimited": "Muitas consultas de apelido. Tente novamente em um minuto."
+      },
+      "password": {
+        "minLength": "Use pelo menos 10 caracteres.",
+        "maxBytes": "A senha é longa demais. Use menos caracteres.",
+        "uppercase": "Adicione uma letra maiúscula.",
+        "lowercase": "Adicione uma letra minúscula.",
+        "number": "Adicione um número.",
+        "symbol": "Adicione um símbolo.",
+        "containsEmail": "Remova a parte do seu e-mail que vem antes do @.",
+        "containsNickname": "Remova seu apelido da senha.",
+        "common": "Esta senha é muito comum. Escolha outra.",
+        "incorrectCurrent": "A senha atual está incorreta."
+      }
+    }
+  },
   "emailAddress": "Endereço de e-mail",
-  "sendLink": "Enviar link por e-mail",
-  "sendingLink": "Enviando o link…",
-  "checkEmail": "Confira sua caixa de entrada. O link de acesso expira em 15 minutos.",
-  "invalidEmail": "Informe um endereço de e-mail válido.",
-  "sendLinkError": "Não foi possível enviar o link agora. Tente novamente em instantes.",
   "maybeLater": "Talvez mais tarde",
   "saveProgress": "Salve seu progresso",
-  "saveProgressDescription": "Entre com seu e-mail para continuar aprendendo em outro dispositivo.",
-  "confirmLinkDescription": "Continue para entrar no BlockLab com o link que você solicitou.",
-  "invalidLink": "Este link expirou ou já foi usado. Solicite outro para entrar.",
-  "confirmSignIn": "Confirmar acesso",
-  "requestLink": "Solicitar outro link",
-  "verifyLinkError": "Não foi possível conferir o link agora. Tente novamente em instantes.",
+  "saveProgressDescription": "Use uma conta BlockLab para continuar aprendendo em outro dispositivo.",
   "close": "Fechar",
   "logout": "Sair",
   "savedToAccount": "Progresso salvo na sua conta.",
@@ -242,6 +296,16 @@
   "privacy": "Aviso de privacidade",
   "settings": "Configurações da conta",
   "settingsSignIn": "Entre para gerenciar as configurações da sua conta.",
+  "accountSettings": {
+    "profile": "Perfil",
+    "saveProfile": "Salvar perfil",
+    "profileSaved": "Seu perfil foi salvo.",
+    "currentPassword": "Senha atual",
+    "confirmPassword": "Confirme a nova senha",
+    "changePassword": "Alterar senha",
+    "passwordMismatch": "As novas senhas não coincidem.",
+    "passwordChanged": "Sua senha foi alterada. As sessões nos outros dispositivos foram encerradas."
+  },
   "notifications": "Notificações por e-mail",
   "notificationOptIn": "Aceito receber atualizações opcionais de aprendizagem por e-mail.",
   "settingsSaved": "Sua preferência foi salva.",
@@ -268,11 +332,11 @@
     ],
     [
       "Acesso e aprendizado com uma conta",
-      "Usamos seu e-mail para enviar um link de acesso e disponibilizar seu progresso em outros dispositivos. Guardamos suas respostas iniciais, o progresso das aulas, as pontuações, a sequência de estudo, o nome de exibição opcional e a preferência de notificações. As avaliações adaptativas também registram respostas, tempo de resposta e trocas de alternativa para ajustar a dificuldade e mostrar seus resultados."
+      "Usamos seu e-mail para confirmar sua conta, ajudar a recuperar o acesso e avisar se alguém tentar se cadastrar com seu endereço. Guardamos seu nome completo, apelido, hash da senha, respostas iniciais, progresso das aulas, pontuações, sequência de estudo e preferência de notificações para você continuar em outros dispositivos. As avaliações adaptativas também registram respostas, tempo de resposta e trocas de alternativa para ajustar a dificuldade e mostrar seus resultados."
     ],
     [
       "Por que usamos esses dados",
-      "Os dados de conta e aprendizagem permitem prestar o serviço que você solicita. Limitamos os pedidos de link de acesso por e-mail e endereço de rede para prevenir abusos. As notificações opcionais exigem seu consentimento, que pode ser retirado em Configurações da conta. O provedor de e-mail configurado recebe seu endereço para entregar o link de acesso."
+      "Os dados de conta e aprendizagem permitem prestar o serviço que você solicita. Limitamos as tentativas de entrada e os pedidos de e-mails da conta por e-mail e endereço de rede para prevenir abusos. As notificações opcionais exigem seu consentimento, que pode ser retirado em Configurações da conta. O provedor de e-mail configurado recebe seu endereço para entregar os e-mails da conta."
     ],
     [
       "Armazenamento do navegador e contagens anônimas",
@@ -280,7 +344,7 @@
     ],
     [
       "Por quanto tempo guardamos os dados",
-      "Guardamos dados de conta e aprendizagem enquanto a conta existir. Links de acesso expiram após 15 minutos e sessões, após sete dias. Uma rotina remove credenciais vencidas. A exclusão da conta remove os registros vinculados do banco ativo. Caso a instalação use backups ou tenha obrigações legais de retenção, o contato de privacidade pode esclarecer os prazos e exceções."
+      "Guardamos dados de conta e aprendizagem enquanto a conta existir. Links de confirmação expiram após 24 horas, links de redefinição após 30 minutos e sessões após sete dias. Uma rotina remove credenciais vencidas. A exclusão da conta remove os registros vinculados do banco ativo. Caso a instalação use backups ou tenha obrigações legais de retenção, o contato de privacidade pode esclarecer os prazos e exceções."
     ],
     [
       "Suas escolhas e direitos",
