@@ -91,7 +91,7 @@
   display: block;
   width: 100%;
   min-width: 0;
-  min-height: 2.55rem;
+  min-height: 2.75rem;
   padding: 0.5rem 0.75rem;
   border: 1px solid #d5cfe3;
   border-radius: 0.5rem;
@@ -145,6 +145,150 @@ textarea.lab-field {
   flex-wrap: wrap;
   gap: 0.55rem;
   margin-top: 0.85rem;
+}
+
+.lab-explain-control,
+.lab-explain-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  max-width: 100%;
+}
+
+.lab-explain-label .lab-label {
+  margin: 0;
+}
+
+.lab-explain-details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .375rem;
+  margin-top: .85rem;
+}
+
+.lab-explain-details summary {
+  min-height: 44px;
+  padding-block: .65rem;
+}
+
+.lab-explain-control .lab-button {
+  min-height: 44px;
+}
+
+.lab-explain {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+.lab-explain-button {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.lab-explain-button:hover,
+.lab-explain-button[aria-expanded="true"] {
+  background: var(--accent-soft);
+}
+
+.lab-explain-popover {
+  position: fixed;
+  inset: auto;
+  inline-size: min(280px, calc(100% - 16px));
+  margin: 0;
+  padding: 0.75rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 0.3rem 1rem #0003;
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.lab-explain-part,
+.lab-explain-part strong {
+  display: block;
+}
+
+.lab-explain-part + .lab-explain-part {
+  margin-top: 0.55rem;
+}
+
+.lab-tour-launch {
+  margin-bottom: .75rem;
+}
+
+.lab-tour-launch [hidden],
+.lab-tour-actions [hidden] {
+  display: none;
+}
+
+.lab-tour-dialog {
+  position: fixed;
+  inset: auto 0 max(.8rem, env(safe-area-inset-bottom));
+  width: min(24rem, calc(100% - 1.6rem));
+  max-height: min(56dvh, 24rem);
+  margin: 0 auto;
+  padding: 1rem;
+  overflow: auto;
+  border: 1px solid var(--control-border);
+  border-radius: .85rem;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 .7rem 2rem #0004;
+}
+
+.lab-tour-dialog::backdrop {
+  background: #0005;
+}
+
+.lab-tour-dialog h2 {
+  margin-block: .22rem .55rem;
+  font-size: 1.15rem;
+}
+
+.lab-tour-dialog h2::first-letter {
+  text-transform: uppercase;
+}
+
+#lab-tour-description {
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+#lab-tour-description strong {
+  color: var(--ink);
+}
+
+.lab-tour-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem;
+  margin-top: .8rem;
+}
+
+.lab-tour-actions .button,
+.lab-tour-launch .button {
+  min-height: 44px;
+}
+
+.lab-tour-highlight {
+  outline: 3px solid var(--accent-ink);
+  outline-offset: 4px;
+  box-shadow: 0 0 0 6px var(--surface);
+  scroll-margin-block-end: min(44dvh, 21rem);
 }
 
 .lab-button {
@@ -283,22 +427,45 @@ textarea.lab-field {
 }
 
 /* Abas de Peers (Peer A, Peer B, Peer C) e Consenso */
-.peer-tabs {
-  display: flex;
-  flex-wrap: wrap;
+.peer-tab-controls {
+  min-width: 0;
+}
+
+.peer-tabs,
+.peer-tabs-help {
+  display: grid;
+  grid-template-columns: repeat(var(--peer-count, 3), minmax(0, 1fr));
   gap: 0.5rem;
+}
+
+.peer-tabs-help {
+  justify-items: center;
+  margin-top: .25rem;
 }
 
 .peer-tab {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  padding: 0.52rem 0.95rem;
+  justify-content: center;
+  gap: .25rem;
+  min-height: 44px;
+  padding: .45rem .5rem;
   border: 1px solid var(--line, #e8e5ef);
   border-radius: 0.6rem;
   background: #fff;
   font-weight: 700;
   font-size: 0.88rem;
+}
+
+@media (max-width: 480px) {
+  .peer-tab {
+    padding-inline: .25rem;
+    font-size: .8rem;
+  }
+
+  .peer-tab .icon {
+    display: none;
+  }
 }
 
 .peer-tab.is-active {
@@ -330,6 +497,15 @@ textarea.lab-field {
   background: #fff4f6;
 }
 
+.peer-summary-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .25rem .5rem;
+  margin-bottom: .35rem;
+}
+
 /* Transações (Tokens e Coinbase) */
 .tx-list {
   display: grid;
@@ -339,44 +515,82 @@ textarea.lab-field {
 .tx-row,
 .coinbase-row {
   display: grid;
-  grid-template-columns: 74px 1fr auto 1fr auto;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.35rem 0.4rem;
+  gap: .55rem;
+  padding: .65rem;
   border-radius: 0.45rem;
-  background: #ffffffba;
-  border: 1px solid #00000014;
+  background: var(--surface);
+  border: 1px solid var(--line);
 }
 
 .coinbase-row {
-  grid-template-columns: 82px auto 1fr;
-  background: #f6f1ff;
-  border-color: #d6c8fb;
+  background: var(--tinted-surface);
 }
 
-.tx-row :is(input, select),
-.coinbase-row :is(input, select) {
+.tx-row-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .25rem;
+}
+
+.ledger-field {
+  min-width: 0;
+}
+
+.ledger-field label {
+  color: var(--ink);
+  font-size: .85rem;
+  font-weight: 650;
+}
+
+.ledger-field .lab-explain-label {
+  display: flex;
+  justify-content: space-between;
+}
+
+.ledger-field :is(input, select) {
   width: 100%;
   min-width: 0;
-  padding: 0.28rem 0.4rem;
-  border: 1px solid #d5cfe3;
+  min-height: 44px;
+  padding: .35rem .5rem;
+  border: 1px solid var(--control-border);
   border-radius: 0.35rem;
-  font-size: 0.78rem;
-  background: #fff;
-}
-
-.tx-arrow {
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: var(--muted, #625d72);
+  color: var(--ink);
+  background: var(--surface);
+  font-size: .875rem;
 }
 
 .tx-remove-btn {
-  border: 0;
-  background: transparent;
-  color: #9b2438;
-  padding: 0.2rem;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--danger-border);
+  border-radius: .5rem;
+  background: var(--danger-surface);
+  color: var(--danger-ink);
+  font-size: 1.25rem;
   line-height: 1;
+}
+
+.ledger-warnings {
+  display: grid;
+  gap: .35rem;
+}
+
+.ledger-warnings:empty {
+  display: none;
+}
+
+.ledger-warning {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .4rem;
+  border-radius: .4rem;
+  background: var(--danger-surface);
+  color: var(--danger-ink);
+  overflow-wrap: anywhere;
+  font-size: .8rem;
 }
 
 /* Tabela de Saldos Auditados Coinbase */
@@ -388,7 +602,10 @@ textarea.lab-field {
 }
 
 .balance-chip {
-  padding: 0.38rem 0.7rem;
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .2rem .4rem .2rem .7rem;
   border-radius: 0.5rem;
   border: 1px solid var(--line, #e8e5ef);
   background: #faf9fe;
@@ -397,9 +614,9 @@ textarea.lab-field {
 }
 
 .balance-chip.is-negative {
-  background: #ffe8ec;
-  border-color: #e88d9c;
-  color: #971f33;
+  background: var(--danger-surface);
+  border-color: var(--danger-border);
+  color: var(--danger-ink);
 }
 
 /* Painel de Testes Práticos de Bancada (Missões do Laboratório) */

@@ -1,5 +1,6 @@
 import { icon } from './icons.js';
 import { apiFetch } from './auth.js';
+import { explainButton, explainDescriptionId, explainedButton } from './explain.js';
 
 export function renderMissionsBox(conceptId, dashboard, onCompleteMission) {
   const missions = dashboard?.labMissionsByConcept?.[conceptId] ?? [];
@@ -46,15 +47,26 @@ export function renderHashReaLab(container, { dashboard, onCompleteMission }) {
 
       <div class="lab-card rea-well">
         <div class="rea-toolbar-group" style="justify-content:space-between;margin-bottom:.6rem">
-          <label class="lab-label" for="rea-hash-input" style="margin:0">Dados de entrada (UTF-8)</label>
+          <span class="lab-explain-label">
+            <label class="lab-label" for="rea-hash-input">Dados de entrada (UTF-8)</label>
+            ${explainButton('hashInput')}
+          </span>
           <span class="rea-badge" id="rea-hash-bytes">0 bytes</span>
         </div>
-        <textarea class="lab-field" id="rea-hash-input" rows="3" maxlength="2000" placeholder="Digite qualquer texto ou deixe vazio para inspecionar o hash do vazio…" spellcheck="false">Olá, blockchain!</textarea>
+        <textarea class="lab-field" id="rea-hash-input" rows="3" maxlength="2000"
+          aria-describedby="${explainDescriptionId('hashInput')}"
+          placeholder="Digite qualquer texto ou deixe vazio para inspecionar o hash do vazio…" spellcheck="false">Olá, blockchain!</textarea>
         <div class="lab-actions">
-          <button class="lab-button lab-button-primary" type="button" data-action="save-ref">${icon('clipboard')} Guardar hash de referência</button>
-          <button class="lab-button" type="button" data-action="mutate">+1 caractere (Avalanche)</button>
-          <button class="lab-button" type="button" data-action="clear-empty">Testar entrada vazia ("")</button>
-          <button class="lab-button lab-button-quiet" type="button" data-action="restore-ref" disabled>Restaurar texto salvo</button>
+          ${explainedButton('hashSaveReference', (id) => `<button class="lab-button lab-button-primary" type="button"
+            data-action="save-ref" aria-describedby="${id}">${icon('clipboard')} Guardar hash de referência</button>`)}
+          ${explainedButton('hashMutate', (id) => `<button class="lab-button" type="button"
+            data-action="mutate" aria-describedby="${id}">Alterar um caractere (Avalanche)</button>`)}
+          ${explainedButton('hashEmpty', (id) => `<button class="lab-button" type="button"
+            data-action="clear-empty" aria-describedby="${id}">Testar entrada vazia ("")</button>`)}
+          ${explainedButton('hashPaste', (id) => `<button class="lab-button" type="button"
+            data-action="paste-text" aria-describedby="${id}">Usar texto copiado</button>`)}
+          ${explainedButton('hashRestore', (id) => `<button class="lab-button lab-button-quiet" type="button"
+            data-action="restore-ref" aria-describedby="${id}" disabled>Restaurar texto salvo</button>`)}
         </div>
       </div>
 
@@ -62,6 +74,10 @@ export function renderHashReaLab(container, { dashboard, onCompleteMission }) {
         <div class="lab-card lab-result-current">
           <h3 class="lab-label">Digest SHA-256 atual (64 hex · 256 bits)</h3>
           <code class="lab-code" id="rea-hash-output">Calculando…</code>
+          <div class="lab-actions">
+            ${explainedButton('hashCopy', (id) => `<button class="lab-button" type="button"
+              data-action="copy-hash" aria-describedby="${id}" disabled>${icon('clipboard')} Copiar hash</button>`)}
+          </div>
         </div>
         <div class="lab-card">
           <h3 class="lab-label">Referência salva para comparação</h3>
@@ -96,6 +112,7 @@ export function renderHashReaLab(container, { dashboard, onCompleteMission }) {
   const bitDiffEl = container.querySelector('#rea-bit-diff');
   const notice = container.querySelector('#rea-hash-notice');
   const restoreBtn = container.querySelector('[data-action="restore-ref"]');
+  const copyBtn = container.querySelector('[data-action="copy-hash"]');
 
   let current = null;
   let reference = null;
@@ -136,6 +153,7 @@ export function renderHashReaLab(container, { dashboard, onCompleteMission }) {
       if (!res.ok || seq !== reqSeq) return;
       const data = await res.json();
       current = data;
+      copyBtn.disabled = false;
       bytesBadge.textContent = `${data.byteLength} bytes`;
       renderDiffHighlight(hashOut, data.hash, reference?.hash);
 
@@ -206,6 +224,31 @@ export function renderHashReaLab(container, { dashboard, onCompleteMission }) {
   container.querySelector('[data-action="clear-empty"]').addEventListener('click', () => {
     input.value = '';
     evaluate();
+  });
+
+  copyBtn.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(current.hash);
+      notice.dataset.tone = 'match';
+      notice.textContent = 'Hash copiado.';
+    } catch {
+      notice.dataset.tone = 'error';
+      notice.textContent = 'Não foi possível copiar o hash. Selecione o digest e copie-o manualmente.';
+    }
+  });
+
+  container.querySelector('[data-action="paste-text"]').addEventListener('click', async () => {
+    try {
+      const copiedText = await navigator.clipboard.readText();
+      if (!input.isConnected) return;
+      input.value = copiedText.slice(0, input.maxLength);
+      notice.dataset.tone = 'match';
+      notice.textContent = 'Texto copiado inserido.';
+      evaluate();
+    } catch {
+      notice.dataset.tone = 'error';
+      notice.textContent = 'Não foi possível ler a área de transferência. Cole o texto diretamente no campo.';
+    }
   });
 
   restoreBtn.addEventListener('click', () => {

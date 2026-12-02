@@ -100,3 +100,35 @@ UNION ALL SELECT 'telemetria', count(*) FROM assessment_item_telemetry WHERE ses
 5. Confira os cartões, rode os sete fatos com **Próximo fato** e digite outro caractere no exemplo SHA-256. O resultado muda mesmo com a rede desligada. O carrossel tem o único link para Hash, transferido a **Continuar** quando for a atividade retomada.
 6. Compare os destinos com o [plano da página inicial](docs/home-plan.md). Se **Continuar** já aponta para uma bancada ou aula, o cartão correspondente mantém o conteúdo e omite o link. Os atalhos do menu não se repetem no conteúdo.
 7. Confira PT-BR e EN, claro e escuro, em 375, 768, 1100 e 1440 px, usando os controles do cabeçalho. Verifique contraste, ausência de rolagem horizontal e áreas de interação de pelo menos 44×44 px. No Lighthouse, verifique desempenho de pelo menos 85 e acessibilidade de pelo menos 95.
+
+## 8. Laboratório, bancadas explicadas e tour
+
+Use um perfil novo ou uma janela privativa. Para repetir a primeira visita, apague em Ferramentas do desenvolvedor as chaves `blocolab.labTutorial` e `blocolab.tour.lab-*`. A exclusão da conta também as apaga. Os controles e as explicações de cada bancada estão em [lab-controls.md](docs/lab-controls.md).
+
+1. **Tutorial.** Abra **Laboratório**. O tutorial **Como funciona o laboratório** aparece ao lado da **Área de prática**, ou acima dela no celular, com quatro etapas. Use **Avançar** e **Voltar** e confira que o leitor de tela anuncia **Etapa N de 4**. Recarregue no meio do tutorial e escolha **Pular**. O aviso **Tutorial pulado.** aparece e o tutorial não volta após recarregar. Use **Ver tutorial** para repeti-lo até **Concluir**.
+2. **Sete cartões.** A Área de prática mostra a aula 1 e as seis bancadas, de **Hash SHA-256** a **Coinbase e saldos**, com finalidade, nível, situação e, após entrar, **Missões N/3**. Cada cartão tem um único link. A grade usa três colunas a partir de 1100 px, duas abaixo disso e uma no celular.
+3. **Tour da bancada.** Abra cada bancada pela primeira vez. Um tour de quatro etapas começa sozinho, destaca o controle atual e rola até ele. Por exemplo, em Bloco ele passa por dados, nonce, **Minerar (PoW)** e o selo de validade. O texto vem da mesma explicação do botão **?**. Use **Avançar**, **Voltar** e **Fechar**, e confira que **Tab** fica dentro do tour e que **Esc** o fecha. O foco volta para **Ver tour**. Recarregue e confira que o tour não reaparece sozinho. Use **Ver tour** para repeti-lo. Com movimento reduzido, a rolagem é imediata.
+4. **Uma explicação por bancada.** Em cada bancada, passe o mouse sobre um **?**, leve o foco até ele com **Tab** e toque nele no celular. A explicação mostra **O que faz** e **O que observar** em PT-BR ou EN, conforme o idioma do site, enquanto o simulador continua em português. **Esc** ou um toque fora fecham a explicação. Ela deve caber na tela a 375 px.
+5. **Criar, alterar e excluir.** Em cada bancada, faça uma ação de cada tipo e confira o resultado descrito na explicação.
+
+| Bancada | Criar | Alterar | Excluir ou restaurar |
+| --- | --- | --- | --- |
+| Hash SHA-256 | **Guardar hash de referência** | **Alterar um caractere** | **Testar entrada vazia ("")** |
+| Bloco e mineração | Minere com **Minerar (PoW)** | Edite **Dados do Bloco** e veja o selo ficar vermelho | **Restaurar bloco** |
+| Blockchain | **Adicionar bloco** | Edite os dados do bloco 2 e use **Minerar em cascata** | **Remover último bloco** e **Desfazer remoção** |
+| Rede distribuída | **Adicionar nó** | Edite um bloco do nó e use **Sincronizar pelo Consenso** | **Remover nó selecionado** |
+| Tokens | **+ Nova Tx** | Mude o valor de uma transferência | **×** em uma transferência |
+| Coinbase e saldos | **Adicionar recompensa** | Mude o valor ou o minerador da recompensa | **Remover recompensa** |
+
+6. **Teclado.** Só com **Tab**, **Shift+Tab**, **Enter** e **Esc**, alcance todos os controles, cada **?**, o tutorial e cada etapa do tour. O foco deve estar sempre visível.
+7. **Leitor de tela.** Com NVDA ou VoiceOver, leve o foco até os controles. Cada um anuncia seu nome seguido da explicação, ligada por `aria-describedby`. As explicações em inglês são lidas com pronúncia inglesa dentro do simulador em português. Ao trocar de etapa, o tutorial e o tour anunciam a nova etapa.
+8. **Celular, tema e contraste.** A 375 px e 1280 px, em PT-BR e EN, claro e escuro, não há rolagem horizontal da página. Os trilhos de blocos rolam no próprio painel. Botões, campos e **?** têm pelo menos 44×44 px. O texto das explicações, do tutorial e do tour tem contraste de pelo menos 4,5:1.
+
+Para rodar os testes automatizados em `src/test/e2e/`, instale Chrome e Node.js e suba a aplicação local com `docker compose up -d --build`. Os testes usam a aplicação em `localhost:8080` e o Mailpit em `localhost:8025`. O teste dos cartões cria e exclui uma conta de teste. Rode na raiz do repositório:
+
+```sh
+npm ci --prefix src/test/e2e
+node src/test/e2e/run-all.cjs
+```
+
+As capturas ficam em `target/e2e/`. Os passos manuais acima cobrem também a leitura com tecnologia assistiva.

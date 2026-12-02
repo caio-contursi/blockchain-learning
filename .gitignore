@@ -8,3 +8,4 @@ target/
 Thumbs.db
 .coral-attachments/
 .claude/
+src/test/e2e/node_modules/

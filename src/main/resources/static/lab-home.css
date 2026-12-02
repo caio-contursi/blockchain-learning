@@ -1,0 +1,312 @@
+.lab-home-header {
+  display: flex;
+  align-items: flex-start;
+  gap: .8rem;
+  margin-bottom: clamp(1.15rem, 3vw, 2rem);
+}
+
+.lab-home-header h1 {
+  font-size: clamp(1.85rem, 4.5vw, 3rem);
+  letter-spacing: -.045em;
+  line-height: 1.08;
+}
+
+.lab-home-header p {
+  margin-top: .45rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.lab-home-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(1rem, 2.2vw, 1.75rem);
+}
+
+@media (min-width: 900px) {
+  .lab-home-layout {
+    grid-template-columns: clamp(18rem, 28vw, 360px) minmax(0, 1fr);
+  }
+}
+
+.lab-home-panel {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  color: var(--ink);
+  background: var(--surface);
+}
+
+.lab-home-tutorial summary {
+  display: grid;
+  align-items: center;
+  min-height: 48px;
+  padding: .75rem clamp(.8rem, 2vw, 1.4rem);
+  border-radius: 15px;
+  cursor: pointer;
+}
+
+.lab-home-tutorial summary::-webkit-details-marker {
+  display: none;
+}
+
+.lab-home-tutorial-heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem .5rem;
+  font-size: clamp(.9rem, 2.5vw, 1.15rem);
+  line-height: 1.3;
+}
+
+.lab-home-tutorial-action {
+  color: var(--accent-ink);
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.lab-home-tutorial[open] .lab-home-tutorial-action {
+  display: none;
+}
+
+.lab-home-tutorial-content {
+  padding: 0 clamp(.8rem, 2vw, 1.4rem) 1.25rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.lab-tutorial {
+  min-inline-size: 0;
+}
+
+.lab-tutorial-visual {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-height: 80px;
+  margin-bottom: .85rem;
+  padding: .6rem;
+  border: 1px solid var(--line);
+  border-radius: .7rem;
+  background: var(--canvas);
+  color: var(--accent-ink);
+}
+
+.lab-tutorial-visual .icon {
+  width: 40px;
+  height: 40px;
+  padding: .45rem;
+  border: 1px solid var(--line);
+  border-radius: .55rem;
+  background: var(--surface);
+}
+
+.lab-tutorial-visual[data-tutorial-illustration="2"] .icon:first-child {
+  background: var(--danger-surface);
+  color: var(--danger-ink);
+}
+
+.lab-tutorial-visual:is([data-tutorial-illustration="2"], [data-tutorial-illustration="3"]) .icon:last-child {
+  background: var(--success-surface);
+  color: var(--success-ink);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lab-tutorial-visual[data-tutorial-illustration="0"] .icon:first-child {
+    animation: lab-tutorial-shield 1s ease-out;
+  }
+
+  .lab-tutorial-visual[data-tutorial-illustration="1"] .icon:last-child {
+    animation: lab-tutorial-hash 1.1s ease-out;
+  }
+
+  .lab-tutorial-visual[data-tutorial-illustration="2"] .icon {
+    animation: lab-tutorial-reveal .45s ease-out both;
+  }
+
+  .lab-tutorial-visual[data-tutorial-illustration="3"] .icon {
+    animation: lab-tutorial-shield .6s ease-out backwards;
+  }
+
+  .lab-tutorial-visual:is([data-tutorial-illustration="2"], [data-tutorial-illustration="3"]) .icon:nth-child(2) {
+    animation-delay: .18s;
+  }
+
+  .lab-tutorial-visual:is([data-tutorial-illustration="2"], [data-tutorial-illustration="3"]) .icon:last-child {
+    animation-delay: .36s;
+  }
+}
+
+@keyframes lab-tutorial-shield {
+  50% { transform: scale(1.16); }
+}
+
+@keyframes lab-tutorial-hash {
+  30% { opacity: .35; transform: translateY(-4px); }
+  60% { opacity: .85; transform: translateY(3px); }
+}
+
+@keyframes lab-tutorial-reveal {
+  from { opacity: 0; transform: translateX(-5px); }
+}
+
+.lab-tutorial-counter {
+  font-size: .85rem;
+  font-weight: 650;
+}
+
+.lab-tutorial-step {
+  margin-block: .2rem .35rem;
+  color: var(--ink);
+  font-size: 1.1rem;
+  line-height: 1.3;
+}
+
+.lab-tutorial-dots,
+.lab-tutorial-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.lab-tutorial-dots button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: .5rem;
+  background: transparent;
+  color: var(--accent-ink);
+}
+
+.lab-tutorial-dots button::before {
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  content: "";
+}
+
+.lab-tutorial-dots button[aria-current="step"]::before {
+  background: currentColor;
+}
+
+.lab-tutorial-actions {
+  gap: .5rem;
+}
+
+.lab-tutorial-actions .button {
+  min-height: 44px;
+}
+
+.lab-home-playground {
+  padding: clamp(.8rem, 2vw, 1.4rem);
+}
+
+.lab-home-playground h2 {
+  margin-bottom: 1rem;
+  font-size: clamp(1.15rem, 2.3vw, 1.5rem);
+}
+
+.lab-home-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 640px) {
+  .lab-home-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1100px) {
+  .lab-home-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.lab-home-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: .5rem;
+  min-height: 100%;
+  padding: .85rem;
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  background: var(--tinted-surface);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.lab-home-card:is(:hover, :focus-visible) {
+  border-color: var(--control-border);
+  background: var(--surface);
+}
+
+.lab-home-card h3 {
+  font-size: 1.04rem;
+  line-height: 1.25;
+}
+
+.lab-home-card p {
+  color: var(--muted);
+  font-size: .9rem;
+  line-height: 1.35;
+}
+
+.lab-home-card-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: .6rem;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.lab-home-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .3rem;
+  margin-top: auto;
+  padding-top: .15rem;
+}
+
+.lab-home-difficulty,
+.lab-home-missions {
+  padding: .15rem .45rem;
+  border-radius: .45rem;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: .8rem;
+}
+
+.lab-home-missions {
+  background: var(--surface);
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lab-home-card,
+  .lab-home-card-icon .icon {
+    transition: transform 160ms ease-out;
+  }
+
+  .lab-home-card:is(:hover, :focus-visible) {
+    transform: translateY(-3px);
+  }
+
+  .lab-home-card:is(:hover, :focus-visible) .icon {
+    transform: scale(1.15);
+  }
+}

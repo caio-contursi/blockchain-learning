@@ -185,6 +185,329 @@
   "menuLaboratory": "Laboratory",
   "diagnosticIntro": "Find your starting point across the six simulator topics.",
   "laboratoryIntro": "Start with lesson 1 or open any of the six blockchain simulators.",
+  "labExplain": {
+    "helpFor": "Help with {label}",
+    "doesLabel": "What it does",
+    "watchLabel": "What to watch",
+    "hashSaveReference": {
+      "label": "saving a reference hash",
+      "does": "Saves the current text and its hash for comparison.",
+      "watch": "The reference shows the saved text and the difference counters start at zero."
+    },
+    "hashInput": {
+      "label": "the input text",
+      "does": "Recalculates SHA-256 when you change the input.",
+      "watch": "The UTF-8 byte count and the 64-character digest update."
+    },
+    "hashMutate": {
+      "label": "changing one character",
+      "does": "Replaces the last character with ! or ?. For empty input, it inserts a.",
+      "watch": "The reference is saved if needed. Compare the highlighted characters and the number of changed bits."
+    },
+    "hashEmpty": {
+      "label": "testing empty input",
+      "does": "Clears the text and hashes zero bytes.",
+      "watch": "The digest starts with e3b0c442."
+    },
+    "hashCopy": {
+      "label": "copying the hash",
+      "does": "Copies the current 64-character digest to the clipboard.",
+      "watch": "Paste it elsewhere to compare hashes. The workshop input stays the same."
+    },
+    "hashPaste": {
+      "label": "using copied text",
+      "does": "Inserts text from your clipboard into the input field. The browser may ask for permission.",
+      "watch": "The byte count and digest update for the pasted text."
+    },
+    "hashRestore": {
+      "label": "restoring saved text",
+      "does": "Restores the text saved with the reference hash.",
+      "watch": "The two hashes match and the difference counters return to zero."
+    },
+    "blockDifficulty": {
+      "label": "proof-of-work difficulty",
+      "does": "Sets the number of leading zeroes the hash must have to count as valid.",
+      "watch": "The badge shows the target. More required zeroes usually mean more mining attempts."
+    },
+    "blockNumber": {
+      "label": "the block number",
+      "does": "Changes the number included in the block, starting at 1.",
+      "watch": "The serialized input, hash and validity badge update."
+    },
+    "blockNonce": {
+      "label": "the nonce",
+      "does": "Tries a nonnegative integer as part of the block input.",
+      "watch": "The hash changes and the badge shows whether it meets the difficulty target."
+    },
+    "blockData": {
+      "label": "the block data",
+      "does": "Changes the text included in the block.",
+      "watch": "The change gives the block a new hash and usually invalidates its proof of work."
+    },
+    "blockMine": {
+      "label": "mining the block",
+      "does": "Searches for a nonce that gives the hash the required leading zeroes.",
+      "watch": "When it succeeds, the nonce field and validity badge update. The notice reports attempts and time."
+    },
+    "blockIncrementNonce": {
+      "label": "adding one to the nonce",
+      "does": "Increases the current nonce by one and checks the block again.",
+      "watch": "The block gets a different hash. Its proof only passes if the hash meets the target."
+    },
+    "blockRestore": {
+      "label": "restoring the block",
+      "does": "Restores the original number, nonce and data along with the four-zero difficulty.",
+      "watch": "The initial hash and validity badge return."
+    },
+    "blockInspectJson": {
+      "label": "inspecting the serialized input",
+      "does": "Opens the exact JSON that the workshop hashes for this block.",
+      "watch": "Compare the displayed number, nonce and data with the editable fields."
+    },
+    "workshopComplete": {
+      "label": "marking the workshop as done",
+      "does": "Marks your visit to this workshop as complete.",
+      "watch": "Check the Done badge in the Laboratory. The missions track their own results."
+    },
+    "blockValidity": {
+      "label": "the proof-of-work badge",
+      "does": "Shows whether the current hash meets the selected difficulty.",
+      "watch": "A green badge means the hash has the required leading zeroes. A red badge means the proof is invalid."
+    },
+    "chainMineAll": {
+      "label": "mining the chain in order",
+      "does": "Mines from the first invalid block through the end. If all blocks are valid, it starts at the beginning.",
+      "watch": "Each block depends on the previous hash. Compare the valid-block count and mining attempts afterward."
+    },
+    "chainAdd": {
+      "label": "adding a block",
+      "does": "Adds and tries to mine a sample block at the end of the chain. This workshop holds up to eight blocks.",
+      "watch": "The new block links to the previous tip, so it must be mined against that hash."
+    },
+    "chainCheck": {
+      "label": "checking the hashes",
+      "does": "Recalculates each block and checks the previous-hash links and proof of work.",
+      "watch": "The result shows where an edit first invalidated the chain. Checking alone does not repair it."
+    },
+    "chainRestore": {
+      "label": "restoring the chain",
+      "does": "Restores the original five example blocks with their saved data and nonces.",
+      "watch": "Extra blocks and edits disappear. The original valid hashes return."
+    },
+    "chainNonce": {
+      "label": "the nonce in block {number}",
+      "does": "Tries a new number in the block's proof of work.",
+      "watch": "The new hash changes the next block's input. Later blocks may need mining again."
+    },
+    "chainData": {
+      "label": "the data in block {number}",
+      "does": "Changes the text stored in this block and recalculates the links.",
+      "watch": "An edit early in the chain usually invalidates more of the later blocks."
+    },
+    "chainMineOne": {
+      "label": "mining block {number}",
+      "does": "Searches for a valid nonce for this block only.",
+      "watch": "The block can become valid while its new hash leaves later blocks broken."
+    },
+    "chainTamper": {
+      "label": "tampering with block {number}",
+      "does": "Changes the sample data so the workshop can check the new hash.",
+      "watch": "The change usually breaks the proof of work here and in later blocks."
+    },
+    "networkConsensus": {
+      "label": "the network consensus",
+      "does": "Compares valid chains by their final block hash. A strict majority needs more than half the peers to agree.",
+      "watch": "Two of three peers or three of four or five form a majority. One valid local copy can still be outvoted."
+    },
+    "networkPeerSummary": {
+      "label": "the status of {peer}",
+      "does": "Shows whether this copy matches the majority, has a valid but different tip, or has an invalid chain.",
+      "watch": "Compare tip hashes. An isolated fork is locally valid and outside the majority."
+    },
+    "networkSelectPeer": {
+      "label": "selecting {peer}",
+      "does": "Opens this peer's copy so you can inspect or edit its blocks.",
+      "watch": "Selecting a different tab switches copies. Use the arrow keys, Home or End to navigate the tabs."
+    },
+    "networkMinePeer": {
+      "label": "mining the selected peer's chain",
+      "does": "Rebuilds proof of work for the selected copy from its first block.",
+      "watch": "A valid local chain can still be an isolated fork when a majority agrees on a different tip."
+    },
+    "networkSync": {
+      "label": "synchronizing by consensus",
+      "does": "Copies a valid chain from the strict majority to the divergent peers.",
+      "watch": "The peers can all return to the same tip hash. With no majority, the copies stay as they are."
+    },
+    "networkRestore": {
+      "label": "restoring the network",
+      "does": "Restores all three example chains and their original data.",
+      "watch": "The original tips and statuses return. Ledger workshops also recalculate their balances when applicable."
+    },
+    "networkData": {
+      "label": "the data in block {number} on this peer",
+      "does": "Edits the record on the selected peer only.",
+      "watch": "Compare the broken proof of work and this peer's tip with the other copies."
+    },
+    "networkNonce": {
+      "label": "the nonce of block {number} on this peer",
+      "does": "Tries a different nonce in the selected peer's copy.",
+      "watch": "A different hash can break the local proof and make this peer diverge from the majority."
+    },
+    "networkMineOne": {
+      "label": "mining block {number} on this peer",
+      "does": "Rebuilds proof of work for this block on the selected peer.",
+      "watch": "Check this card, the later blocks and the network consensus. Local proof does not determine the majority."
+    },
+    "ledgerAdd": {
+      "label": "adding a transfer to block {block}",
+      "does": "Adds a fictional transfer with a sample amount, sender and recipient.",
+      "watch": "The new row changes the block hash. Coinbase also checks whether the sender has enough funds."
+    },
+    "ledgerRemove": {
+      "label": "removing transfer {row} from block {block}",
+      "does": "Removes this transfer from the selected peer's block.",
+      "watch": "The row disappears and the hash changes. Coinbase recalculates any affected balances."
+    },
+    "ledgerAmount": {
+      "label": "the amount of transfer {row} in block {block}",
+      "does": "Sets the simulated amount to move between two fictional wallets.",
+      "watch": "Changing the amount changes the hash. Coinbase compares it with the sender's available balance."
+    },
+    "ledgerSender": {
+      "label": "the sender of transfer {row} in block {block}",
+      "does": "Chooses the fictional wallet that pays this amount.",
+      "watch": "Coinbase checks how much that wallet holds before the transfer."
+    },
+    "ledgerRecipient": {
+      "label": "the recipient of transfer {row} in block {block}",
+      "does": "Chooses the fictional wallet that receives the transfer.",
+      "watch": "Coinbase credits the amount to that wallet. The changed record also changes the hash."
+    },
+    "ledgerReward": {
+      "label": "the coinbase reward in block {block}",
+      "does": "A coinbase transaction creates new coins as the block reward and credits the miner.",
+      "watch": "Compare the miner's simulated balance before and after changing the reward."
+    },
+    "ledgerRewardAmount": {
+      "label": "the reward amount in block {block}",
+      "does": "Changes the number of new fictional coins awarded by this block.",
+      "watch": "The miner's balance and block hash change. Smaller rewards can leave later transfers underfunded."
+    },
+    "ledgerMiner": {
+      "label": "the miner receiving the reward in block {block}",
+      "does": "Chooses the fictional wallet that receives the new coins created by this block.",
+      "watch": "The credit moves to the selected wallet. Later transfers can fail if their sender lost that reward."
+    },
+    "ledgerSolvency": {
+      "label": "solvency on the selected peer",
+      "does": "Checks each sender against their balance at the moment of the transfer.",
+      "watch": "A block can satisfy proof of work and still be invalid because a sender spent more than they had."
+    },
+    "ledgerBalance": {
+      "label": "the balance of {wallet}",
+      "does": "Shows the net simulated balance after rewards and transfers in this peer's chain.",
+      "watch": "A negative balance means the wallet spent money it did not have."
+    },
+    "ledgerOverspend": {
+      "label": "the overdraft warning for {wallet}",
+      "does": "Shows that the transfer exceeds the fictional funds available to this sender at that point.",
+      "watch": "Reduce the amount or give the sender an earlier reward or transfer. Recheck the balance before mining."
+    },
+    "chainRemove": {
+      "label": "removing the last block",
+      "does": "Removes the final block while keeping at least one block in the chain.",
+      "watch": "The previous block becomes the tip. Undo brings back the removed block with its data and nonce."
+    },
+    "chainUndo": {
+      "label": "undoing the last block removal",
+      "does": "Puts the last removed block back at the end with its edited data and nonce.",
+      "watch": "The chain recalculates its links and proof of work."
+    },
+    "networkAddPeer": {
+      "label": "adding a peer",
+      "does": "Creates another fictional peer by copying the selected peer's chain. You can have up to five peers.",
+      "watch": "Adding a copy can change the number of votes needed to form a strict majority."
+    },
+    "networkRemovePeer": {
+      "label": "removing the selected peer",
+      "does": "Removes this copy from the workshop. At least three peers stay available.",
+      "watch": "The remaining peers recalculate the majority. Undo restores the exact removed copy."
+    },
+    "networkUndoPeer": {
+      "label": "undoing a peer removal",
+      "does": "Restores the removed peer and its edits at the previous position.",
+      "watch": "The network recalculates consensus including the restored copy."
+    },
+    "ledgerUndo": {
+      "label": "undoing a ledger removal",
+      "does": "Restores your most recent transfer or block reward removal on the affected peer.",
+      "watch": "The ledger again includes the original fictional values, and hashes and balances are recalculated."
+    },
+    "ledgerAddReward": {
+      "label": "adding a reward to block {block}",
+      "does": "Creates a fictional block reward and credits a sample miner. You can change the amount and the miner.",
+      "watch": "The new coins increase that simulated wallet's balance and change the hash."
+    },
+    "ledgerRemoveReward": {
+      "label": "removing the reward from block {block}",
+      "does": "Removes the newly created coins from this block's example ledger.",
+      "watch": "Later transfers may exceed the available fictional balance. Undo restores the original reward."
+    }
+  },
+  "labHome": {
+    "tutorialTitle": "How the laboratory works",
+    "viewTutorial": "View tutorial",
+    "playgroundTitle": "Workshop playground",
+    "difficulty": {
+      "beginner": "Beginner",
+      "intermediate": "Intermediate",
+      "advanced": "Advanced"
+    },
+    "missionTally": "Missions {done}/{total}",
+    "purposes": {
+      "lesson-1": "Learn what makes a blockchain work.",
+      "lab-hash": "Edit a message and compare its SHA-256 hashes.",
+      "lab-block": "Mine a block to find a valid nonce.",
+      "lab-chain": "Break and repair links in a chain of blocks.",
+      "lab-distributed": "Compare copies of a blockchain across three nodes.",
+      "lab-tokens": "Record token transfers in the ledger.",
+      "lab-coinbase": "Trace mining rewards and verify balances."
+    }
+  },
+  "labTour": {
+    "replay": "View tour",
+    "close": "Close",
+    "step": "Tour step {current} of {total}"
+  },
+  "labTutorial": {
+    "step": "Step {current} of {total}",
+    "stepsLabel": "Tutorial steps",
+    "back": "Back",
+    "next": "Next",
+    "skip": "Skip",
+    "finish": "Finish",
+    "completed": "Tutorial completed.",
+    "skipped": "Tutorial skipped.",
+    "steps": [
+      {
+        "title": "Experiment with fictional data",
+        "description": "A workshop is a simulator with fictional messages, blocks and balances. You can change them without affecting a real network or transferring money."
+      },
+      {
+        "title": "Change the data and watch the hash",
+        "description": "Change a letter or edit the nonce, the number that mining tries to adjust. Compare the hash before and after. A small change can alter many characters."
+      },
+      {
+        "title": "Break and repair a block",
+        "description": "Tamper with a block and watch its badge turn red. Mine to find a valid nonce for the new data or restore the earlier data. Check for the green valid badge."
+      },
+      {
+        "title": "Complete missions and move on",
+        "description": "Missions give you experiments to try in each workshop. When you sign in, completed missions are recorded. Mark the workshop as done and continue to the next one."
+      }
+    ]
+  },
   "assessmentIntro": "Take assessments from level 1 to 5 and see how your skills are developing.",
   "assessmentLevels": "Levels 1–5",
   "assessmentStatistics": "Statistics and analysis",

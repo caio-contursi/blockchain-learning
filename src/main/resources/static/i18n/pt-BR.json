@@ -184,6 +184,329 @@
   "menuLaboratory": "Laboratório",
   "diagnosticIntro": "Descubra seu ponto de partida nos seis temas dos simuladores.",
   "laboratoryIntro": "Comece pela aula 1 ou abra qualquer um dos seis simuladores de blockchain.",
+  "labExplain": {
+    "helpFor": "Ajuda para {label}",
+    "doesLabel": "O que faz",
+    "watchLabel": "O que observar",
+    "hashSaveReference": {
+      "label": "guardar o hash de referência",
+      "does": "Guarda o texto atual e seu hash para comparação.",
+      "watch": "A referência mostra o texto guardado e os contadores de diferenças começam em zero."
+    },
+    "hashInput": {
+      "label": "os dados de entrada",
+      "does": "Recalcula o SHA-256 quando você muda a mensagem.",
+      "watch": "Confira a contagem de bytes UTF-8 e o digest de 64 caracteres."
+    },
+    "hashMutate": {
+      "label": "alterar um caractere",
+      "does": "Troca o último caractere por ! ou ?. Se a entrada estiver vazia, insere a.",
+      "watch": "A ação guarda uma referência se precisar. Compare os destaques e a contagem de bits alterados."
+    },
+    "hashEmpty": {
+      "label": "testar a entrada vazia",
+      "does": "Apaga o texto e calcula o hash de zero bytes.",
+      "watch": "O digest começa com e3b0c442."
+    },
+    "hashCopy": {
+      "label": "copiar o hash",
+      "does": "Copia o digest atual de 64 caracteres para a área de transferência.",
+      "watch": "Cole-o em outro lugar para comparar hashes. A entrada da bancada permanece igual."
+    },
+    "hashPaste": {
+      "label": "usar texto copiado",
+      "does": "Insere o texto da área de transferência no campo. O navegador pode pedir permissão.",
+      "watch": "A contagem de bytes e o digest mostram o resultado para o texto colado."
+    },
+    "hashRestore": {
+      "label": "restaurar o texto salvo",
+      "does": "Repõe o texto guardado com o hash de referência.",
+      "watch": "Os hashes coincidem e os contadores de diferenças voltam a zero."
+    },
+    "blockDifficulty": {
+      "label": "a dificuldade da Prova de Trabalho",
+      "does": "Define quantos zeros o hash deve ter no início para ser válido.",
+      "watch": "O selo mostra a meta. Exigir mais zeros costuma aumentar o número de tentativas da mineração."
+    },
+    "blockNumber": {
+      "label": "o número do bloco",
+      "does": "Altera o número incluído no bloco, a partir de 1.",
+      "watch": "Confira a entrada serializada, o hash e o selo de validade."
+    },
+    "blockNonce": {
+      "label": "o nonce",
+      "does": "Testa um inteiro não negativo como parte da entrada do bloco.",
+      "watch": "O hash muda e o selo informa se ele atende à meta de dificuldade."
+    },
+    "blockData": {
+      "label": "os dados do bloco",
+      "does": "Altera o texto incluído no bloco.",
+      "watch": "O bloco recebe um novo hash e a Prova de Trabalho anterior costuma ficar inválida."
+    },
+    "blockMine": {
+      "label": "minerar o bloco",
+      "does": "Busca um nonce cujo hash comece com a quantidade de zeros exigida.",
+      "watch": "Se encontrar, o campo de nonce e o selo mudam. O aviso mostra tentativas e tempo."
+    },
+    "blockIncrementNonce": {
+      "label": "somar um ao nonce",
+      "does": "Aumenta o nonce atual em um e verifica o bloco de novo.",
+      "watch": "O hash muda. A prova é válida se ele atender à meta de dificuldade."
+    },
+    "blockRestore": {
+      "label": "restaurar o bloco",
+      "does": "Repõe o número, o nonce e os dados originais, além da dificuldade de quatro zeros.",
+      "watch": "O hash e o selo voltam ao estado inicial."
+    },
+    "blockInspectJson": {
+      "label": "inspecionar a entrada serializada",
+      "does": "Abre o JSON exato que a bancada usa para calcular o hash do bloco.",
+      "watch": "Compare o número, o nonce e os dados exibidos com os campos editáveis."
+    },
+    "workshopComplete": {
+      "label": "marcar a bancada como concluída",
+      "does": "Marca sua visita a esta bancada como concluída.",
+      "watch": "Confira o selo Concluído no Laboratório. As missões registram os próprios resultados."
+    },
+    "blockValidity": {
+      "label": "o selo de Prova de Trabalho",
+      "does": "Indica se o hash atual atende à dificuldade escolhida.",
+      "watch": "O selo verde indica que o hash começa com os zeros exigidos. No vermelho, a prova é inválida."
+    },
+    "chainMineAll": {
+      "label": "minerar a cadeia em ordem",
+      "does": "Minera do primeiro bloco inválido até o último. Se todos estiverem válidos, começa no primeiro.",
+      "watch": "Cada bloco depende do hash anterior. Compare a contagem de blocos válidos e as tentativas de mineração."
+    },
+    "chainAdd": {
+      "label": "adicionar um bloco",
+      "does": "Acrescenta e tenta minerar um bloco de exemplo no fim da cadeia. A bancada comporta até oito blocos.",
+      "watch": "O novo bloco usa o hash do topo anterior e precisa ser minerado com esse hash."
+    },
+    "chainCheck": {
+      "label": "conferir os hashes",
+      "does": "Recalcula os blocos e confere os elos de hash anterior e a Prova de Trabalho.",
+      "watch": "O resultado mostra o primeiro bloco afetado. Conferir não repara a cadeia."
+    },
+    "chainRestore": {
+      "label": "restaurar a cadeia",
+      "does": "Repõe os cinco blocos iniciais com os dados e nonces do exemplo.",
+      "watch": "Os blocos extras e as edições somem. Os hashes válidos do exemplo voltam."
+    },
+    "chainNonce": {
+      "label": "o nonce do bloco {number}",
+      "does": "Testa outro número na Prova de Trabalho deste bloco.",
+      "watch": "O hash novo muda a entrada do próximo bloco. Os seguintes podem precisar de nova mineração."
+    },
+    "chainData": {
+      "label": "os dados do bloco {number}",
+      "does": "Altera o texto guardado neste bloco e recalcula os elos.",
+      "watch": "Uma edição perto do início costuma invalidar mais blocos seguintes."
+    },
+    "chainMineOne": {
+      "label": "minerar o bloco {number}",
+      "does": "Busca um nonce válido apenas para este bloco.",
+      "watch": "Este bloco pode ficar válido enquanto o novo hash deixa os blocos seguintes quebrados."
+    },
+    "chainTamper": {
+      "label": "adulterar o bloco {number}",
+      "does": "Muda os dados de exemplo e recalcula o hash.",
+      "watch": "A mudança costuma quebrar a Prova de Trabalho deste bloco e dos seguintes."
+    },
+    "networkConsensus": {
+      "label": "o consenso da rede",
+      "does": "Compara cadeias válidas pelo hash do último bloco. A maioria precisa de mais da metade dos nós.",
+      "watch": "Dois de três nós, ou três de quatro ou cinco, formam maioria. Uma cópia válida pode ficar fora da maioria."
+    },
+    "networkPeerSummary": {
+      "label": "o estado de {peer}",
+      "does": "Mostra se esta cópia acompanha a maioria, tem um topo diferente mas válido ou tem uma cadeia inválida.",
+      "watch": "Compare os hashes de topo. Um fork isolado é válido localmente e está fora da maioria."
+    },
+    "networkSelectPeer": {
+      "label": "selecionar {peer}",
+      "does": "Abre a cópia deste nó para você inspecionar ou editar seus blocos.",
+      "watch": "A aba muda a cópia exibida. Use as setas, Home ou End para navegar entre as abas."
+    },
+    "networkMinePeer": {
+      "label": "minerar a cadeia do nó selecionado",
+      "does": "Refaz a Prova de Trabalho da cópia selecionada a partir do primeiro bloco.",
+      "watch": "Uma cópia válida pode continuar em fork isolado quando a maioria concorda em um topo diferente."
+    },
+    "networkSync": {
+      "label": "sincronizar pelo consenso",
+      "does": "Copia uma cadeia válida da maioria para os nós divergentes.",
+      "watch": "Todos os nós podem voltar ao mesmo hash de topo. Sem maioria, as cópias ficam como estão."
+    },
+    "networkRestore": {
+      "label": "restaurar a rede",
+      "does": "Repõe as três cadeias de exemplo e seus dados originais.",
+      "watch": "Os hashes de topo e os selos originais voltam. Nas bancadas com saldos, eles também são recalculados."
+    },
+    "networkData": {
+      "label": "os dados do bloco {number} neste nó",
+      "does": "Altera o registro só na cópia do nó selecionado.",
+      "watch": "Compare a prova quebrada e o hash de topo deste nó com as outras cópias."
+    },
+    "networkNonce": {
+      "label": "o nonce do bloco {number} neste nó",
+      "does": "Testa outro nonce na cópia do nó selecionado.",
+      "watch": "Um hash diferente pode quebrar a prova local e afastar este nó da maioria."
+    },
+    "networkMineOne": {
+      "label": "minerar o bloco {number} neste nó",
+      "does": "Refaz a Prova de Trabalho deste bloco no nó selecionado.",
+      "watch": "Confira este cartão, os blocos seguintes e o consenso. A prova local não determina a maioria."
+    },
+    "ledgerAdd": {
+      "label": "adicionar uma transferência ao bloco {block}",
+      "does": "Insere uma transferência fictícia com valor, remetente e destinatário de exemplo.",
+      "watch": "A nova linha muda o hash. Na Coinbase, a bancada também verifica se o remetente tem saldo."
+    },
+    "ledgerRemove": {
+      "label": "remover a transferência {row} do bloco {block}",
+      "does": "Remove esta transferência do bloco da cópia selecionada.",
+      "watch": "A linha some e o hash muda. Na Coinbase, os saldos afetados são recalculados."
+    },
+    "ledgerAmount": {
+      "label": "o valor da transferência {row} no bloco {block}",
+      "does": "Define quanto será transferido entre duas carteiras fictícias.",
+      "watch": "O valor muda o hash. Na Coinbase, a bancada compara o valor com o saldo disponível do remetente."
+    },
+    "ledgerSender": {
+      "label": "o remetente da transferência {row} no bloco {block}",
+      "does": "Escolhe a carteira fictícia que paga o valor.",
+      "watch": "Na Coinbase, a bancada verifica quanto a carteira tinha antes da transferência."
+    },
+    "ledgerRecipient": {
+      "label": "o destinatário da transferência {row} no bloco {block}",
+      "does": "Escolhe a carteira fictícia que recebe o valor.",
+      "watch": "Na Coinbase, o valor entra nessa carteira. A mudança no registro também altera o hash."
+    },
+    "ledgerReward": {
+      "label": "a recompensa coinbase do bloco {block}",
+      "does": "Uma transação coinbase cria moedas novas como recompensa do bloco e as credita ao minerador.",
+      "watch": "Compare o saldo simulado do minerador antes e depois de mudar a recompensa."
+    },
+    "ledgerRewardAmount": {
+      "label": "o valor da recompensa do bloco {block}",
+      "does": "Altera a quantidade de moedas fictícias novas que o bloco concede.",
+      "watch": "Mudam o saldo do minerador e o hash. Uma recompensa menor pode deixar uma transferência posterior sem saldo."
+    },
+    "ledgerMiner": {
+      "label": "o minerador que recebe a recompensa do bloco {block}",
+      "does": "Escolhe a carteira fictícia que recebe as moedas novas deste bloco.",
+      "watch": "O crédito passa para a carteira escolhida. Uma transferência posterior pode falhar se o remetente perder essa recompensa."
+    },
+    "ledgerSolvency": {
+      "label": "a verificação de saldo no nó selecionado",
+      "does": "Compara cada transferência com o saldo que o remetente tinha naquele momento.",
+      "watch": "Um bloco pode satisfazer a Prova de Trabalho e ser inválido por incluir um gasto maior que o saldo."
+    },
+    "ledgerBalance": {
+      "label": "o saldo de {wallet}",
+      "does": "Mostra o saldo fictício depois das recompensas e transferências da cadeia deste nó.",
+      "watch": "Um saldo negativo indica que a carteira gastou dinheiro que não tinha."
+    },
+    "ledgerOverspend": {
+      "label": "o aviso de saldo insuficiente de {wallet}",
+      "does": "Mostra que a transferência passou do saldo fictício disponível para o remetente naquele momento.",
+      "watch": "Reduza o valor ou dê ao remetente uma recompensa ou transferência anterior. Confira o saldo antes de minerar."
+    },
+    "chainRemove": {
+      "label": "remover o último bloco",
+      "does": "Remove o bloco final e mantém pelo menos um bloco na cadeia.",
+      "watch": "O bloco anterior vira o topo. Desfazer recupera os dados e o nonce do bloco removido."
+    },
+    "chainUndo": {
+      "label": "desfazer a última remoção de bloco",
+      "does": "Recoloca o bloco removido no fim da cadeia com os dados e o nonce editados.",
+      "watch": "A bancada recalcula os elos e a Prova de Trabalho."
+    },
+    "networkAddPeer": {
+      "label": "adicionar um nó",
+      "does": "Cria um nó fictício copiando a cadeia do nó selecionado. A rede comporta até cinco nós.",
+      "watch": "A cópia adicional pode mudar a quantidade de votos necessária para formar maioria."
+    },
+    "networkRemovePeer": {
+      "label": "remover o nó selecionado",
+      "does": "Remove esta cópia da bancada. Pelo menos três nós ficam disponíveis.",
+      "watch": "Os nós restantes recalculam a maioria. Desfazer recupera a cópia removida com suas edições."
+    },
+    "networkUndoPeer": {
+      "label": "desfazer uma remoção de nó",
+      "does": "Repõe o nó removido com suas edições na posição anterior.",
+      "watch": "A rede recalcula o consenso contando também a cópia restaurada."
+    },
+    "ledgerUndo": {
+      "label": "desfazer uma remoção no livro-razão",
+      "does": "Recupera a transferência ou recompensa removida por último no nó afetado.",
+      "watch": "O registro volta com os valores fictícios anteriores, e a bancada recalcula hashes e saldos."
+    },
+    "ledgerAddReward": {
+      "label": "adicionar uma recompensa ao bloco {block}",
+      "does": "Cria uma recompensa fictícia e credita um minerador de exemplo. Você pode mudar o valor e o minerador.",
+      "watch": "As moedas novas aumentam o saldo da carteira simulada e mudam o hash."
+    },
+    "ledgerRemoveReward": {
+      "label": "remover a recompensa do bloco {block}",
+      "does": "Retira deste bloco a emissão de moedas fictícias.",
+      "watch": "Transferências posteriores podem ficar sem saldo. Desfazer repõe a recompensa original."
+    }
+  },
+  "labHome": {
+    "tutorialTitle": "Como funciona o laboratório",
+    "viewTutorial": "Ver tutorial",
+    "playgroundTitle": "Área de prática",
+    "difficulty": {
+      "beginner": "Iniciante",
+      "intermediate": "Intermediário",
+      "advanced": "Avançado"
+    },
+    "missionTally": "Missões {done}/{total}",
+    "purposes": {
+      "lesson-1": "Entenda como funciona uma blockchain.",
+      "lab-hash": "Edite uma mensagem e compare seus hashes SHA-256.",
+      "lab-block": "Mine um bloco para encontrar um nonce válido.",
+      "lab-chain": "Quebre e conserte os elos entre blocos.",
+      "lab-distributed": "Compare cópias de uma blockchain em três nós.",
+      "lab-tokens": "Registre transferências de tokens no livro-razão.",
+      "lab-coinbase": "Rastreie recompensas de mineração e verifique saldos."
+    }
+  },
+  "labTour": {
+    "replay": "Ver tour",
+    "close": "Fechar",
+    "step": "Etapa {current} de {total} do tour"
+  },
+  "labTutorial": {
+    "step": "Etapa {current} de {total}",
+    "stepsLabel": "Etapas do tutorial",
+    "back": "Voltar",
+    "next": "Avançar",
+    "skip": "Pular",
+    "finish": "Concluir",
+    "completed": "Tutorial concluído.",
+    "skipped": "Tutorial pulado.",
+    "steps": [
+      {
+        "title": "Experimente com dados fictícios",
+        "description": "Uma bancada é um simulador. Os textos, blocos e saldos são fictícios. Você pode alterá-los sem mexer em uma rede real ou transferir dinheiro."
+      },
+      {
+        "title": "Mude um dado e observe o hash",
+        "description": "Altere uma letra dos dados ou mude o nonce, o número que a mineração tenta ajustar. Compare o hash antes e depois. Uma pequena mudança pode alterar muitos caracteres."
+      },
+      {
+        "title": "Quebre e conserte um bloco",
+        "description": "Adultere um bloco e veja o selo ficar vermelho. Mine para encontrar um nonce válido para os novos dados ou restaure os dados anteriores. Confira se o selo voltou a ficar verde."
+      },
+      {
+        "title": "Complete missões e avance",
+        "description": "As missões propõem experimentos na bancada. Ao entrar na sua conta, as missões concluídas ficam registradas. Marque a bancada como concluída e siga para a próxima."
+      }
+    ]
+  },
   "assessmentIntro": "Faça avaliações do nível 1 ao 5 e acompanhe sua evolução.",
   "assessmentLevels": "Níveis 1–5",
   "assessmentStatistics": "Estatísticas e análise",

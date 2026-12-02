@@ -1,0 +1,11 @@
+{
+  "dependencies": {
+    "axe-core": "^4.10.3",
+    "playwright-core": "^1.65.1"
+  },
+  "private": true,
+  "name": "blocklab-e2e",
+  "scripts": {
+    "smoke": "node run-all.cjs"
+  }
+}

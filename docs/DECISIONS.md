@@ -22,7 +22,12 @@
 | 4 | Give the carousel keyboard, swipe and direct slide controls. Pause its six-second autoplay on interaction, hover, focus, hidden tabs or reduced motion. | Visitors can inspect the workshop images at their own pace and reach the active slide by keyboard. |
 | 4 | Offer a Continue card from the latest known browser visit for the guest or signed-in learner. Use available synchronized progress to suggest a destination on a new device. Clear the browser marker when the learner clears local data or deletes the account. | Returning learners can find their work without sending browsing history to the server. |
 | 4 | Give each home destination one link. Let Continue own its selected destination and keep the other section's content available. Run the live SHA-256 example in the browser and advance facts only on request. | Repeated links stay out of the tab order, and visitors can try hashing without transmitting their input. |
+| 5 | Put a four-step tutorial beside the seven playground cards on desktop and above them on mobile. Give each card one destination and show mission progress to signed-in learners. | Visitors can learn how the lab works and find a workshop that matches their progress. |
+| 5 | Use one bilingual explanation per control for the help button, screen-reader description and guided tour. Keep simulator labels in Portuguese and mark the language of each explanation. | Learners get consistent guidance through mouse, keyboard, touch and assistive technology. |
+| 5 | Remember tutorial and tour completion in the browser, offer replay, and clear the markers on local data clearing or account deletion. | Learners can revisit guidance without sending tutorial history to the server. |
+| 5 | Let learners create, edit and remove or restore data in each workshop. Preserve a way to undo removal or restore the reference example where applicable. | Learners can observe the effect of a change and return to a known state. |
+| 5 | Keep the browser checks in `src/test/e2e/` and write screenshots to the ignored `target/e2e/` directory. | The checks survive a clean build and can be rerun for future lab changes. |
 
 ## Open questions for the operator
 
-No open questions for Goals 3 and 4.
+No open questions for Goals 3, 4 and 5.

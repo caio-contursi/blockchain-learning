@@ -1,4 +1,5 @@
 import { icon } from './icons.js';
+import { explainedButton, initExplanations } from './explain.js';
 import { resolveRoute, resolveSection } from './routes.js';
 import {
   apiFetch,
@@ -44,6 +45,8 @@ import {
   toggleTheme,
 } from './onboarding.js';
 import { renderHashReaLab } from './lab-hash.js';
+import { bindLabTutorial, clearLabTutorial, renderLabTutorial } from './lab-tutorial.js';
+import { bindLabTour, clearLabTours, renderLabTour } from './lab-tour.js';
 import { renderBlockReaLab, renderChainReaLab } from './lab-block-chain.js';
 import {
   renderCoinbaseReaLab,
@@ -63,6 +66,8 @@ const accountProgress = document.querySelector('#account-progress');
 const topbarAuth = document.querySelector('#topbar-auth');
 const preferences = document.querySelector('#preferences');
 
+initExplanations(main);
+
 const LAB_MENUS = [
   {
     id: 'lab-hash',
@@ -71,7 +76,7 @@ const LAB_MENUS = [
     icon: 'hash',
     eyebrow: 'Laboratório REA · Módulo 1 de 6',
     description: 'Calcule digests SHA-256 em tempo real, inspecione o hash vazio e meça o efeito avalanche em bits e hexadecimais.',
-    card: 'Impressão digital de 256 bits, determinismo e inspetor de efeito avalanche.',
+    difficulty: 'beginner',
     renderFn: renderHashReaLab,
   },
   {
@@ -81,7 +86,7 @@ const LAB_MENUS = [
     icon: 'block',
     eyebrow: 'Laboratório REA · Módulo 2 de 6',
     description: 'Edite número do bloco, nonce e dados, ajuste a dificuldade e execute Prova de Trabalho (0000) no backend Java.',
-    card: 'Estrutura do bloco, seletor de dificuldade e mineração Proof-of-Work real.',
+    difficulty: 'intermediate',
     renderFn: renderBlockReaLab,
   },
   {
@@ -91,7 +96,7 @@ const LAB_MENUS = [
     icon: 'chain',
     eyebrow: 'Laboratório REA · Módulo 3 de 6',
     description: 'Explore 5 blocos encadeados pelo hash Prévio, provoque quebras em cascata e re-minere elos individualmente ou em série.',
-    card: 'Cinco blocos interligados, invalidação em cascata e custo de reescrita histórica.',
+    difficulty: 'intermediate',
     renderFn: renderChainReaLab,
   },
   {
@@ -101,7 +106,7 @@ const LAB_MENUS = [
     icon: 'distributed',
     eyebrow: 'Laboratório REA · Módulo 4 de 6',
     description: 'Compare réplicas da blockchain entre Peer A, Peer B e Peer C e veja como o consenso majoritário barra nós adulterados.',
-    card: 'Três nós independentes (Peers A, B, C), detecção de fork e reconciliação 2/3.',
+    difficulty: 'advanced',
     renderFn: renderDistributedReaLab,
   },
   {
@@ -111,7 +116,7 @@ const LAB_MENUS = [
     icon: 'tokens',
     eyebrow: 'Laboratório REA · Módulo 5 de 6',
     description: 'Substitua textos livres por registros estruturados de transferências financeiras (Valor R$, De → Para) entre múltiplos nós.',
-    card: 'Livro-razão de transferências financeiras protegido por PoW e consenso.',
+    difficulty: 'advanced',
     renderFn: renderTokensReaLab,
   },
   {
@@ -121,7 +126,7 @@ const LAB_MENUS = [
     icon: 'coinbase',
     eyebrow: 'Laboratório REA · Módulo 6 de 6',
     description: 'Rastreie a criação de novas moedas via transação Coinbase e audite saldos acumulados contra tentativas de gasto sem fundo.',
-    card: 'Emissão monetária de bloco e auditoria contábil automática de carteiras.',
+    difficulty: 'advanced',
     renderFn: renderCoinbaseReaLab,
   },
 ];
@@ -141,6 +146,7 @@ let syncStatus = 'pending';
 let pendingAccountLink = null;
 let previousRoute = null;
 let cleanupHome;
+let cleanupLabTour;
 let accountDeleted = false;
 
 function captureAccountLink() {
@@ -188,6 +194,8 @@ function finishAccountDeletion() {
   clearDeviceProgress();
   clearAuthSession();
   clearLearningPreferences();
+  clearLabTutorial();
+  clearLabTours();
   clearSavePromptDismissal();
   resetOnboardingDraft();
   resetDiagnosticAttempt();
@@ -364,10 +372,6 @@ function pageHeader(eyebrow, title, description, glyph) {
   `;
 }
 
-function sectionLink(id, label, glyph, progress = '') {
-  return `<li><a class="section-link" href="#${id}">${icon(glyph)}<span>${label}</span>${progress}</a></li>`;
-}
-
 function laboratoryActivityStatus(id, concept, lessons) {
   const missions = dashboard?.labMissionsByConcept?.[concept] ?? [];
   const status = lessons[id] ?? 'notStarted';
@@ -385,6 +389,16 @@ function updateLaboratoryProgress() {
     badge.dataset.status = status;
     badge.textContent = message(`activityStatus.${status}`);
   }
+  for (const tally of main.querySelectorAll('[data-lab-missions]')) {
+    const missions = dashboard?.labMissionsByConcept?.[tally.dataset.labMissions] ?? [];
+    tally.hidden = !isAuthenticated() || missions.length === 0;
+    if (!tally.hidden) {
+      tally.textContent = message('labHome.missionTally', {
+        done: missions.filter((mission) => mission.completed).length,
+        total: missions.length,
+      });
+    }
+  }
   const button = main.querySelector('#complete-lab');
   if (button) {
     const done = laboratoryActivityStatus(button.dataset.lab, button.dataset.concept, lessons) === 'complete';
@@ -393,22 +407,50 @@ function updateLaboratoryProgress() {
   }
 }
 
-function laboratoryLink(route, id, label, glyph, concept = '') {
-  const progress = `<span class="section-progress" data-lab-progress="${id}" data-concept="${concept}"></span>`;
-  return sectionLink(route, label, glyph, progress);
+function laboratoryCard({ route, id = route, label, glyph, concept = '', difficulty }) {
+  return `
+    <li>
+      <a class="lab-home-card" href="#${route}">
+        <span class="lab-home-card-icon">${icon(glyph)}</span>
+        <h3>${label}</h3>
+        <p>${message(`labHome.purposes.${id}`)}</p>
+        <span class="lab-home-card-badges">
+          <span class="lab-home-difficulty" data-difficulty="${difficulty}">${message(`labHome.difficulty.${difficulty}`)}</span>
+          <span class="section-progress" data-lab-progress="${id}" data-concept="${concept}"></span>
+          ${concept ? `<span class="lab-home-missions" data-lab-missions="${concept}" hidden></span>` : ''}
+        </span>
+      </a>
+    </li>`;
 }
 
 function renderLaboratoryLanding() {
   const labNames = message('labNames');
-  const labs = LAB_MENUS.map(({ id, icon: glyph, conceptId }, index) =>
-    laboratoryLink(id, id, labNames[index], glyph, conceptId)).join('');
+  const lesson = laboratoryCard({
+    route: 'aula-1', id: 'lesson-1', label: message('lesson'), glyph: 'play', difficulty: 'beginner',
+  });
+  const labs = LAB_MENUS.map(({ id, icon: glyph, conceptId, difficulty }, index) =>
+    laboratoryCard({ route: id, label: labNames[index], glyph, concept: conceptId, difficulty })).join('');
   main.innerHTML = `
-    <section class="learning-panel" aria-labelledby="section-title">
-      <h1 id="section-title">${message('menuLaboratory')}</h1>
-      <p>${message('laboratoryIntro')}</p>
-      <ul class="section-links">${laboratoryLink('aula-1', 'lesson-1', message('lesson'), 'play')}${labs}</ul>
+    <section class="lab-home" aria-labelledby="section-title">
+      <header class="lab-home-header">
+        <span class="page-emblem">${icon('layers')}</span>
+        <div>
+          <h1 id="section-title">${message('menuLaboratory')}</h1>
+          <p>${message('laboratoryIntro')}</p>
+        </div>
+      </header>
+      <div class="lab-home-layout">
+        ${renderLabTutorial()}
+        <section class="lab-home-panel lab-home-playground" aria-labelledby="lab-playground-title">
+          <h2 id="lab-playground-title">${message('labHome.playgroundTitle')}</h2>
+          <div id="lab-playground-content">
+            <ul class="lab-home-grid">${lesson}${labs}</ul>
+          </div>
+        </section>
+      </div>
     </section>
   `;
+  bindLabTutorial(main);
   updateLaboratoryProgress();
 }
 
@@ -465,10 +507,13 @@ async function render(focusMain = false) {
   const routeChanged = requestedRoute !== previousRoute;
   cleanupHome?.();
   cleanupHome = undefined;
+  cleanupLabTour?.();
+  cleanupLabTour = undefined;
   if (routeChanged && previousRoute === 'comecar') resetOnboardingDraft();
   previousRoute = requestedRoute;
   main.classList.toggle('home-main', requestedRoute === 'inicio');
   const loggedIn = isAuthenticated();
+  let workshopMount;
   updateChrome();
 
   if (requestedRoute === 'inicio') {
@@ -512,6 +557,7 @@ async function render(focusMain = false) {
       const nextLab = LAB_MENUS[nextIdx];
       main.innerHTML = `
         ${pageHeader(message('menuLaboratory'), names[index], message('labDescriptions')[index], labMenu.icon)}
+        ${renderLabTour()}
         <p class="lab-safety-hint">${message('sampleData')}</p>
         <div id="lab-mount" lang="pt-BR"></div>
         <section class="activity-next">
@@ -520,8 +566,9 @@ async function render(focusMain = false) {
             <p>${message('continueText')}</p>
           </div>
           <div class="form-actions">
-            <button class="button button-secondary" type="button" id="complete-lab"
-              data-lab="${labMenu.id}" data-concept="${labMenu.conceptId}"></button>
+            ${explainedButton('workshopComplete', (description) => `<button class="button button-secondary"
+              type="button" id="complete-lab" aria-describedby="${description}"
+              data-lab="${labMenu.id}" data-concept="${labMenu.conceptId}"></button>`)}
             ${loggedIn ? `<a class="button button-secondary" href="#avaliacoes">${icon('brain')} ${message('assessments')}</a>` : ''}
             <a class="button button-primary" href="#${nextLab.id}">${message('nextLab')} · ${names[nextIdx]}</a>
           </div>
@@ -534,7 +581,8 @@ async function render(focusMain = false) {
         recordLabActivity(labMenu.id, 'complete');
         updateLaboratoryProgress();
       });
-      await labMenu.renderFn(main.querySelector('#lab-mount'), {
+      workshopMount = main.querySelector('#lab-mount');
+      await labMenu.renderFn(workshopMount, {
         dashboard,
         onCompleteMission: completeMissionCallback,
       });
@@ -544,6 +592,9 @@ async function render(focusMain = false) {
   if (focusMain && requestedRoute === currentRouteId()) {
     window.scrollTo(0, 0);
     main.focus();
+  }
+  if (workshopMount?.isConnected && requestedRoute === currentRouteId()) {
+    cleanupLabTour = bindLabTour(main, requestedRoute);
   }
 }
 
