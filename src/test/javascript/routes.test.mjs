@@ -7,11 +7,12 @@ const route = (hash) => resolveRoute(hash, labs);
 const section = (hash) => resolveSection(route(hash), labs);
 
 test('recognizes the four section routes and preserves standalone pages', () => {
-  for (const id of ['inicio', 'diagnostico', 'laboratorio', 'avaliacoes', 'entrar', 'privacidade', 'configuracoes']) {
+  for (const id of ['inicio', 'comecar', 'diagnostico', 'laboratorio', 'avaliacoes', 'entrar', 'privacidade', 'configuracoes']) {
     assert.equal(route('#' + id), id);
   }
   assert.equal(section('#diagnostico-inicial'), 'diagnostico');
   assert.equal(section('#diagnostico-adaptativo'), 'diagnostico');
+  assert.equal(section('#comecar'), 'inicio');
 });
 
 test('opens each legacy assessment link on the combined assessment page', () => {

@@ -15,7 +15,14 @@
 | 3 | Retire the old passwordless sign-in routes and table in V8. Keep earlier Flyway migrations and cascade deletion to account tokens. | The upgrade works on existing and empty databases, and account deletion clears linked credentials. |
 | 3 | Use the existing brand mark as the favicon. | Chrome can load the site icon without a missing-resource error. |
 | 3 | Verify the account flow with a disposable PostgreSQL and Mailpit stack alongside the shared local app. | The clean install exercises the full migration sequence and keeps the shared learning data available. |
+| 4 | Give the four-step profile quiz its own `#comecar` route. Completion and cancellation return to Home, and existing profile data stays available. | Visitors can explore the home page and open the quiz when they are ready. |
+| 4 | Show a house icon in the menu at every width. Use `Avaliações` in the Portuguese menu and the full `Avaliações adaptativas` title on the page and browser tab. | The menu fits narrow screens, and the destination retains its full name. |
+| 4 | Draw the panoramic hero and six workshop illustrations as original SVGs. Use lazy-loaded WebP copies in the carousel and record their credits in the repository and privacy page. | The home page can load the hero promptly while keeping the six workshop images lightweight and editable. |
+| 4 | Play the hero drawing once over 4.8 seconds and animate section headings when they enter the viewport. Show their finished states under reduced motion. | Motion illustrates how blocks connect and respects the visitor's motion preference. |
+| 4 | Give the carousel keyboard, swipe and direct slide controls. Pause its six-second autoplay on interaction, hover, focus, hidden tabs or reduced motion. | Visitors can inspect the workshop images at their own pace and reach the active slide by keyboard. |
+| 4 | Offer a Continue card from the latest known browser visit for the guest or signed-in learner. Use available synchronized progress to suggest a destination on a new device. Clear the browser marker when the learner clears local data or deletes the account. | Returning learners can find their work without sending browsing history to the server. |
+| 4 | Give each home destination one link. Let Continue own its selected destination and keep the other section's content available. Run the live SHA-256 example in the browser and advance facts only on request. | Repeated links stay out of the tab order, and visitors can try hashing without transmitting their input. |
 
 ## Open questions for the operator
 
-No open questions for Goal 3.
+No open questions for Goals 3 and 4.

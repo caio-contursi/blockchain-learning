@@ -179,6 +179,7 @@
     ]
   },
   "menuHome": "Início",
+  "menuAssessments": "Avaliações",
   "menuDiagnostic": "Diagnóstico",
   "menuLaboratory": "Laboratório",
   "diagnosticIntro": "Descubra seu ponto de partida nos seis temas dos simuladores.",
@@ -213,7 +214,6 @@
   "dark": "Escuro",
   "security": "Nunca vamos pedir sua frase de recuperação (seed phrase) ou suas chaves privadas.",
   "saved": "O progresso fica salvo neste navegador.",
-  "streakOne": "1 dia de estudo.",
   "streak": "{days} dias seguidos.",
   "labs": "Laboratórios",
   "assessments": "Avaliações adaptativas",
@@ -320,6 +320,66 @@
   "storageNotice": "Este site usa apenas armazenamento essencial do navegador, sem cookies de rastreamento.",
   "sampleData": "Use exemplos fictícios nos simuladores. Mantenha seus dados pessoais e financeiros em segurança.",
   "privacyContactTitle": "Contato de privacidade",
+  "imageCredits": "Créditos das imagens. As ilustrações da página inicial foram criadas para o BlockLab.",
+  "homePage": {
+    "eyebrow": "Laboratório interativo de blockchain",
+    "title": "Entenda blockchain na prática.",
+    "description": "Mude uma mensagem, minere um bloco e veja como uma rede mantém um registro compartilhado.",
+    "continue": "Continue de onde parou",
+    "resume": "Continuar",
+    "retakeProfile": "Refazer meu perfil",
+    "lastActivity": "Última atividade: {name}",
+    "nextActivity": "Próxima atividade sugerida: {name}",
+    "learningProgress": "{completed} de {total} atividades concluídas",
+    "labs": "Explore os laboratórios",
+    "teasers": "Mais para experimentar",
+    "demo": "Teste o hash de um texto",
+    "carousel": {
+      "description": "carrossel",
+      "slide": "slide",
+      "position": "{current} de {total}",
+      "controls": "Controles do carrossel de laboratórios",
+      "previous": "Laboratório anterior",
+      "next": "Próximo laboratório",
+      "show": "Mostrar {name}",
+      "open": "Abrir {name}",
+      "pause": "Pausar carrossel",
+      "play": "Reproduzir carrossel",
+      "motionOff": "Autoavanço desativado",
+      "status": "{name}, {position}"
+    },
+    "cards": {
+      "lesson": {
+        "title": "Aula 1",
+        "description": "Veja o que um hash revela sobre uma mensagem."
+      },
+      "knowledge": {
+        "title": "Teste de conhecimentos",
+        "description": "Responda a oito perguntas sobre os seis temas do laboratório."
+      },
+      "adaptive": {
+        "title": "Diagnóstico adaptativo",
+        "description": "Entre para fazer uma avaliação detalhada que se adapta às suas respostas."
+      }
+    },
+    "factTitle": "Você sabia?",
+    "nextFact": "Próximo fato",
+    "facts": [
+      "Um hash SHA-256 tem 64 caracteres hexadecimais, mesmo quando a mensagem está vazia.",
+      "Depois do primeiro bloco do Bitcoin, cada bloco inclui o hash do anterior.",
+      "Uma pequena mudança no texto altera o hash, mesmo que o texto tenha o mesmo tamanho.",
+      "Na prova de trabalho, o minerador testa valores até encontrar um hash de bloco que atenda ao alvo.",
+      "Os nós do Bitcoin verificam de forma independente se transações e blocos seguem as regras da rede.",
+      "Uma transferência de tokens altera dois saldos: o de quem envia e o de quem recebe.",
+      "No Bitcoin, a transação coinbase pode pagar ao minerador a recompensa do bloco e as taxas das transações."
+    ],
+    "hash": {
+      "hint": "Mude uma letra no texto de exemplo e veja como o hash muda. O cálculo é feito no seu navegador.",
+      "input": "Texto de exemplo",
+      "output": "Hash SHA-256",
+      "unavailable": "Abra o BlockLab por HTTPS ou localhost para calcular um hash aqui."
+    }
+  },
   "privacyContactPrefix": "Para solicitações de privacidade, envie um e-mail a {controller} em",
   "privacyContactFallback": "Para solicitações de privacidade, procure a organização responsável por esta cópia do BlockLab.",
   "gdprLabel": "RGPD",
@@ -362,10 +422,7 @@
   "continueTitle": "Quer continuar explorando?",
   "continueText": "Teste o que aprendeu no próximo simulador.",
   "guestLabAction": "Abrir os laboratórios",
-  "changeAnswers": "Alterar minhas respostas",
-  "startLesson": "Começar a aula 1",
-  "resumeLesson": "Continuar a aula 1",
-  "reviewLesson": "Rever a aula 1",
+  "startProfileQuiz": "Descobrir meu ponto de partida",
   "back": "Voltar",
   "skipStyle": "Pular esta pergunta",
   "step": "Pergunta {step} de {total}",
@@ -394,7 +451,6 @@
   },
   "daily": "Tempo de estudo por dia",
   "preference": "Formato preferido",
-  "firstStep": "Comece com uma aula curta e teste um simulador. Sua trilha sugere o que explorar depois.",
   "lesson": "Aula 1",
   "lessonTitle": "Uma impressão digital para seus dados",
   "lessonIntro": "Um hash transforma dados em uma impressão digital curta. Os mesmos dados sempre geram a mesma impressão digital.",

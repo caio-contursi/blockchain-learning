@@ -30,6 +30,7 @@ import {
 } from './progress.js';
 import { countLearningEvent } from './analytics.js';
 import { renderDiagnosticLanding, renderKnowledgeDiagnostic, resetDiagnosticAttempt } from './diagnostic.js';
+import { renderHome } from './home.js';
 import { renderPrivacy, renderSettings } from './privacy.js';
 import {
   changeLanguage,
@@ -37,7 +38,7 @@ import {
   initOnboarding,
   message,
   renderFirstLesson,
-  renderLearningHome,
+  renderOnboardingQuiz,
   renderPreferences,
   resetOnboardingDraft,
   toggleTheme,
@@ -126,10 +127,10 @@ const LAB_MENUS = [
 ];
 
 const SECTION_MENUS = [
-  { id: 'inicio', label: 'menuHome', icon: 'home' },
+  { id: 'inicio', label: 'menuHome', icon: 'house' },
   { id: 'diagnostico', label: 'menuDiagnostic', icon: 'clipboard' },
   { id: 'laboratorio', label: 'menuLaboratory', icon: 'layers' },
-  { id: 'avaliacoes', label: 'assessments', icon: 'brain' },
+  { id: 'avaliacoes', label: 'menuAssessments', icon: 'brain' },
 ];
 
 const LAB_ROUTES = LAB_MENUS.map((lab) => lab.id);
@@ -139,6 +140,7 @@ let ready = false;
 let syncStatus = 'pending';
 let pendingAccountLink = null;
 let previousRoute = null;
+let cleanupHome;
 let accountDeleted = false;
 
 function captureAccountLink() {
@@ -289,7 +291,14 @@ function updateChrome() {
 
   renderTopbarAuth();
   document.querySelector('.skip-link').textContent = message('skip');
-  document.querySelector('.brand').setAttribute('aria-label', message('brand'));
+  const brand = document.querySelector('.brand');
+  if (active === 'inicio') {
+    brand.removeAttribute('href');
+    brand.removeAttribute('aria-label');
+  } else {
+    brand.setAttribute('href', '#inicio');
+    brand.setAttribute('aria-label', message('brand'));
+  }
   document.querySelector('#privacy-link').textContent = message('privacy');
   menuToggle.setAttribute('aria-label', message('menu'));
   navigation.setAttribute('aria-label', message('navigation'));
@@ -326,6 +335,7 @@ function updateChrome() {
   const routeTitles = {
     'aula-1': 'lesson',
     'diagnostico-inicial': 'knowledgeDiagnostic',
+    avaliacoes: 'assessments',
     entrar: 'signIn',
     'confirmar-email': 'auth.confirmEmail',
     'redefinir-senha': 'auth.resetTitle',
@@ -453,12 +463,18 @@ async function renderAssessmentRoute(diagnostic, loggedIn) {
 async function render(focusMain = false) {
   const requestedRoute = currentRouteId();
   const routeChanged = requestedRoute !== previousRoute;
+  cleanupHome?.();
+  cleanupHome = undefined;
+  if (routeChanged && previousRoute === 'comecar') resetOnboardingDraft();
   previousRoute = requestedRoute;
+  main.classList.toggle('home-main', requestedRoute === 'inicio');
   const loggedIn = isAuthenticated();
   updateChrome();
 
   if (requestedRoute === 'inicio') {
-    renderLearningHome(main);
+    cleanupHome = renderHome(main, LAB_ROUTES);
+  } else if (requestedRoute === 'comecar') {
+    renderOnboardingQuiz(main, () => { location.hash = '#inicio'; });
   } else if (requestedRoute === 'aula-1') {
     renderFirstLesson(main, (prompt) => {
       if (!isAuthenticated()) showSavePrompt(prompt);

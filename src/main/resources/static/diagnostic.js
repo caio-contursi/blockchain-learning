@@ -34,7 +34,7 @@ export function renderDiagnosticLanding(container, signedIn) {
       <section class="diagnostic-summary" aria-labelledby="diagnostic-preferences">
         <h2 id="diagnostic-preferences">${message('diagnosticPreferences')}</h2>
         ${onboarding ? `<dl class="learning-details">${preferences}</dl>` : `<p>${message('diagnosticPreferencesEmpty')}</p>`}
-        <a class="diagnostic-path-link" href="#inicio">${message(onboarding ? 'viewLearningPath' : 'setLearningPreferences')}</a>
+        <a class="diagnostic-path-link" href="${onboarding ? '#inicio' : '#comecar'}">${message(onboarding ? 'viewLearningPath' : 'setLearningPreferences')}</a>
       </section>
       <section class="diagnostic-summary" aria-labelledby="diagnostic-knowledge">
         <h2 id="diagnostic-knowledge">${message('knowledgeDiagnostic')}</h2>

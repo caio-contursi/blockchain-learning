@@ -1,6 +1,7 @@
 const paths = {
   layers: '<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/>',
   home: '<rect x="3" y="3" width="7" height="7" rx="1.4"/><rect x="14" y="3" width="7" height="7" rx="1.4"/><rect x="3" y="14" width="7" height="7" rx="1.4"/><rect x="14" y="14" width="7" height="7" rx="1.4"/>',
+  house: '<path d="m3 11 9-8 9 8M5 10v10h14V10M9 20v-6h6v6"/>',
   clipboard: '<rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6m-6 4h4"/>',
   hash: '<path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/>',
   code: '<path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/>',
@@ -30,6 +31,7 @@ const paths = {
   graduation: '<path d="m2 10 10-5 10 5-10 5-10-5Zm4 2.2v5.3c3 2.4 9 2.4 12 0v-5.3M22 10v5"/>',
   separator: '<path d="m9 6 6 6-6 6"/>',
   play: '<path d="m9 5 12 7-12 7V5Z"/>',
+  pause: '<path d="M9 5v14m6-14v14"/>',
   spark: '<path d="M12 2.5 14.5 9l7 3-7 3-2.5 6.5L9 15l-6.5-3L9 9l3-6.5Z"/>',
   bulb: '<path d="M9 18h6m-5 3h4m-2-18a6 6 0 0 0-3.9 10.6c.6.5.9 1 .9 2.4h6c0-1.4.3-1.9.9-2.4A6 6 0 0 0 12 3Z"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',

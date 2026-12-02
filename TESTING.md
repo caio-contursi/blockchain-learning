@@ -12,11 +12,11 @@ A suíte Java usa H2 no modo PostgreSQL, um mock para o envio de e-mail e um ser
 ## 1. Trilhas, aula e simuladores como visitante
 
 1. Execute `docker compose up -d --build` e abra [BlockLab](http://localhost:8080/) em um perfil novo ou janela privativa.
-2. Escolha nível, objetivo e tempo diário. Selecione um formato ou pule a última pergunta. Confira se a trilha e a recomendação correspondem às respostas. As combinações ficam em [paths.json](src/main/resources/static/config/paths.json).
-3. Recarregue para conferir que a trilha permanece. Abra **Alterar minhas respostas**, mude a primeira resposta e escolha **Cancelar**. A trilha salva deve aparecer novamente.
-4. Abra **Começar a aula 1**. O botão **Entrar** aparece no cabeçalho. A opção **Salve seu progresso** aparece na aula depois da resposta correta e permite criar uma conta.
-5. Escolha **Talvez mais tarde** e recarregue. A aula deve continuar concluída. Volte à trilha e veja **Rever a aula 1** e a sequência de estudo. Em Ferramentas do desenvolvedor, o item `blocolab.progress.v1` deve conter as respostas, o estado da aula, a pontuação e a sequência.
-6. Abra o simulador de hash a partir da aula. Digite um exemplo fictício e confira o resultado. Use **Próximo laboratório** para passar pelos outros cinco. Abra **Avaliações adaptativas** no menu e confirme que ela pede login.
+2. Escolha **Descobrir meu ponto de partida** para abrir `#comecar`. Responda sobre nível, objetivo e tempo diário. Selecione um formato ou pule a última pergunta. O questionário volta ao Início e a trilha aparece no cartão **Continue de onde parou**. As combinações ficam em [paths.json](src/main/resources/static/config/paths.json).
+3. Recarregue para conferir que a trilha permanece. Abra **Refazer meu perfil**, mude a primeira resposta e escolha **Cancelar**. O Início deve mostrar a trilha salva.
+4. Use **Continuar** para abrir a aula 1. O botão **Entrar** aparece no cabeçalho. A opção **Salve seu progresso** aparece na aula depois da resposta correta e permite criar uma conta.
+5. Escolha **Talvez mais tarde** e recarregue. A aula deve continuar concluída. No Início, **Continue de onde parou** deve contar uma atividade concluída. Em Ferramentas do desenvolvedor, o item `blocolab.progress.v1` deve conter as respostas, o estado da aula, a pontuação e a sequência.
+6. Abra o simulador de hash a partir da aula. Digite um exemplo fictício e confira o resultado. Use **Próximo laboratório** para passar pelos outros cinco. Abra **Avaliações** no menu e confirme que a página **Avaliações adaptativas** pede login.
 
 Para verificar a proteção no servidor, execute estas requisições sem token. A primeira deve retornar `200`, e as duas últimas, `401`.
 
@@ -51,7 +51,7 @@ SELECT id AS user_id, learner_session_id AS session_id
 FROM app_users WHERE email_lower = :'test_email' \gset
 ```
 
-5. Execute a consulta abaixo antes e depois. Escolha **Excluir minha conta** e cancele primeiro para confirmar que os dados permanecem. Em seguida, confirme a exclusão. O aplicativo deve voltar ao questionário e limpar seu armazenamento local. Todas as contagens filtradas devem cair para zero, e o token antigo e qualquer link pendente devem falhar.
+5. Execute a consulta abaixo antes e depois. Escolha **Excluir minha conta** e cancele primeiro para confirmar que os dados permanecem. Em seguida, confirme a exclusão. O aplicativo deve voltar ao Início e limpar seu progresso e a última atividade deste navegador. Todas as contagens filtradas devem cair para zero, e o token antigo e qualquer link pendente devem falhar.
 
 ```sql
 SELECT 'conta' AS dado, count(*) FROM app_users WHERE id = :'user_id'
@@ -72,7 +72,7 @@ UNION ALL SELECT 'telemetria', count(*) FROM assessment_item_telemetry WHERE ses
 1. Abra um perfil com idioma preferido `pt-BR` e outro com `en`. Confirme a detecção inicial e alterne o idioma manualmente no cabeçalho. Confira o tema claro e escuro após recarregar.
 2. Teste a 375 px e 1440 px em ambos os idiomas e temas. No celular, abra o menu e percorra o questionário, a aula, os formulários de conta e as configurações. Os controles essenciais devem permanecer acessíveis. Os trilhos de blocos e a tabela de detalhes por questão podem rolar nos seus próprios painéis.
 3. Use Tab e Enter para responder ao questionário e trocar de tema. Use as setas esquerda e direita, Home e End nas abas de nós dos simuladores distribuídos. O foco deve continuar visível e os campos devem ter nomes acessíveis.
-4. Confira os quatro itens do menu, **Início**, **Diagnóstico**, **Laboratório** e **Avaliações adaptativas**. Em inglês, confira **Home**, **Diagnostic**, **Laboratory** e **Adaptive assessments**. O item atual usa `aria-current="page"` na tela principal e `aria-current="location"` na aula ou em um simulador.
+4. Confira os quatro itens do menu com ícones, **Início**, **Diagnóstico**, **Laboratório** e **Avaliações**. Em inglês, confira **Home**, **Diagnostic**, **Laboratory** e **Assessments**. A página e a aba do navegador mantêm o título completo **Avaliações adaptativas** / **Adaptive assessments**. O item atual usa `aria-current="page"` na tela principal e `aria-current="location"` nas rotas internas, incluindo `#comecar`.
 5. Abra diretamente `#diagnostico`, `#aula-1` e os seis endereços de simulador, de `#lab-hash` a `#lab-coinbase`. Confira que `#hash`, `#block` e `#chain` também abrem seus simuladores. `#avaliacoes` e `#estatisticas` abrem a mesma tela. `#lab-block-hash` volta ao Início.
 
 ## 5. Diagnóstico de visitante e progresso no Laboratório
@@ -90,3 +90,13 @@ UNION ALL SELECT 'telemetria', count(*) FROM assessment_item_telemetry WHERE ses
 3. Para verificar o modo padrão, use a instalação local com `GEMINI_API_KEY` vazia. Conclua uma avaliação e confira a análise gerada pelo motor IRT/BKT na tela. O histórico e a análise devem permanecer após recarregar.
 4. Execute `mvn -B -ntp -Dtest=GeminiAnalysisTest test` para verificar o modo com chave usando um servidor local simulado. A suíte confirma a escolha do modelo, a resposta bilíngue, o fallback quando o provedor demora ou devolve erro, e o envio de apenas `scorePercent`, `levelBefore` e `levelAfter`. O servidor de testes não recebe e-mail, nome, ID, respostas individuais, cookies nem o token de sessão.
 5. Para habilitar o provedor numa instalação configurada, defina `GEMINI_API_KEY` e, opcionalmente, `GEMINI_MODEL` no `.env`. Reinicie o serviço `app` com Compose. O endpoint padrão permanece `gemini-2.5-flash`. O Google redireciona esse modelo para `gemini-3.5-flash-lite`. [Modelos descontinuados do Gemini](https://aistudio.google.com/docs/deprecations#gemini-2.5-flash-models)
+
+## 7. Página inicial
+
+1. Abra o Início sem progresso. Confira a ilustração panorâmica, o ícone de casa no menu e um único botão principal que abre `#comecar`. Use **Tab** e **Enter** no link de pular para o conteúdo. Depois de abrir o questionário ou voltar para o Início, o foco deve estar no conteúdo principal.
+2. No carrossel, use as setas, os seis pontos e as teclas esquerda e direita. Em um celular ou na emulação de toque, deslize para os dois lados e abra uma bancada. Só o painel visível deve receber foco. No painel de rede, confira as imagens WebP locais e as dimensões 800×500 nas imagens. Os créditos ficam no aviso de privacidade e em [CREDITS.md](docs/CREDITS.md).
+3. Conte seis segundos sem tocar no carrossel para conferir o avanço. Passe o mouse, coloque o foco em um controle e troque de aba para confirmar as pausas. Use **Pausar carrossel** e **Reproduzir carrossel**. Com a preferência de movimento reduzido, o desenho do hero fica estático e o carrossel só muda por interação.
+4. Comece a aula e volte ao Início. **Continuar** deve abrir `#aula-1`. Visite dois laboratórios e volte ao primeiro. O cartão resume a última visita deste navegador. Em outro dispositivo autenticado, o cartão usa o progresso sincronizado para sugerir uma atividade. Confira o rótulo e o valor da barra após concluir uma atividade.
+5. Confira os cartões, rode os sete fatos com **Próximo fato** e digite outro caractere no exemplo SHA-256. O resultado muda mesmo com a rede desligada. O carrossel tem o único link para Hash, transferido a **Continuar** quando for a atividade retomada.
+6. Compare os destinos com o [plano da página inicial](docs/home-plan.md). Se **Continuar** já aponta para uma bancada ou aula, o cartão correspondente mantém o conteúdo e omite o link. Os atalhos do menu não se repetem no conteúdo.
+7. Confira PT-BR e EN, claro e escuro, em 375, 768, 1100 e 1440 px, usando os controles do cabeçalho. Verifique contraste, ausência de rolagem horizontal e áreas de interação de pelo menos 44×44 px. No Lighthouse, verifique desempenho de pelo menos 85 e acessibilidade de pelo menos 95.

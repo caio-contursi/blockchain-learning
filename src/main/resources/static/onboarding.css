@@ -50,6 +50,10 @@
   display: none;
 }
 
+.topbar-auth .lab-button {
+  min-height: 44px;
+}
+
 .preferences > button {
   min-height: 44px;
 }
@@ -83,8 +87,8 @@
 }
 
 .lang-option {
-  min-width: 42px;
-  min-height: 36px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0 .7rem;
   border: 0;
   border-radius: 999px;
@@ -378,12 +382,6 @@
   font-weight: 700;
 }
 
-.learning-topics {
-  margin: 0;
-  padding-inline-start: 1.4rem;
-}
-
-.learning-topics a,
 .button-secondary {
   color: var(--accent-ink);
 }

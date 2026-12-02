@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="720" viewBox="0 0 1600 720">
+  <title>Isometric blocks on a connected network</title>
+  <defs>
+    <linearGradient id="sky" x2="1" y2="1">
+      <stop stop-color="#17132c"/><stop offset="1" stop-color="#261946"/>
+    </linearGradient>
+    <radialGradient id="light">
+      <stop stop-color="#805bd9" stop-opacity=".75"/><stop offset="1" stop-color="#805bd9" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dots" width="26" height="26" patternUnits="userSpaceOnUse">
+      <circle cx="3" cy="3" r="1.2" fill="#cdb7ff" opacity=".26"/>
+    </pattern>
+    <linearGradient id="face" x2="0" y2="1">
+      <stop stop-color="#7757cc"/><stop offset="1" stop-color="#3f2d7d"/>
+    </linearGradient>
+    <path id="hero-link" d="m743 466 146 75 189-108 143 74 265-152" pathLength="1"/>
+    <g id="block" stroke="#c5affe" stroke-width="1.7" stroke-linejoin="round">
+      <path d="m0-108 145 76L0 45-145-32Z" fill="#aa89f6"/>
+      <path d="M-145-32 0 45v151l-145-77Z" fill="url(#face)"/>
+      <path d="M145-32 0 45v151l145-77Z" fill="#412f78"/>
+      <path d="m-69-31 69-38 69 38-69 37Z" fill="#805ac9" stroke="#e5d9ff"/>
+      <path d="m-114 17 84 44m-84-7 84 44m-84-7 84 44" fill="none" stroke="#cbb2ff" stroke-linecap="round"/>
+      <path d="m30 61 84-44m-84 83 84-44m-84 83 54-28" fill="none" stroke="#87eadb" stroke-width="3.4" stroke-linecap="round"/>
+    </g>
+  </defs>
+  <g id="hero-background">
+    <path fill="url(#sky)" d="M0 0h1600v720H0z"/>
+    <ellipse cx="1160" cy="355" rx="743" ry="415" fill="url(#light)"/>
+    <path fill="url(#dots)" d="M626 0h974v720H626z"/>
+    <g fill="none" stroke="#bc9aff" stroke-opacity=".29" stroke-width="1.5">
+      <path d="m557 481 553-324 537 292-552 329Z"/>
+      <path d="m665 422 537 293m-430-355 537 293m-430-355 537 293m-430-356 537 293m-430-355 537 293"/>
+      <path d="m671 545 552-328m-442 388 552-328m-444 389 552-328m-442 388 552-328"/>
+      <circle cx="1178" cy="338" r="284" stroke-dasharray="5 10"/>
+      <circle cx="1178" cy="338" r="263"/>
+    </g>
+    <path d="m942 370 131-79 129 72 183-110" fill="none" stroke="#7ce3d3" stroke-width="2.5" stroke-dasharray="7 9"/>
+  </g>
+  <g fill="none" stroke="#7ce3d3" stroke-width="2.5">
+    <use href="#hero-link"/>
+  </g>
+  <g fill="#8bf0dc">
+    <circle cx="743" cy="466" r="4"/><circle cx="889" cy="541" r="4"/><circle cx="1221" cy="507" r="4"/><circle cx="1486" cy="355" r="4"/>
+  </g>
+  <g id="hero-blocks">
+    <g opacity=".66">
+      <use href="#block" transform="translate(1372 291) scale(.66)"/>
+      <use href="#block" transform="translate(861 387) scale(.54)"/>
+    </g>
+    <use href="#block" transform="translate(1123 300) scale(1.23)"/>
+    <g fill="none" stroke="#d1b8ff" stroke-width="1.6">
+      <path d="M814 182h18m-9-9v18m589-93h24m-12-12v24m70 404h18m-9-9v18"/>
+      <circle cx="1272" cy="121" r="6"/><circle cx="1538" cy="209" r="4"/><circle cx="958" cy="576" r="5"/>
+    </g>
+  </g>
+</svg>

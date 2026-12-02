@@ -1,4 +1,4 @@
-import { currentStreak, readProgress, recordLessonActivity, saveOnboarding } from './progress.js';
+import { readProgress, recordLessonActivity, saveOnboarding } from './progress.js';
 import { countLearningEvent } from './analytics.js';
 import { icon } from './icons.js';
 
@@ -9,22 +9,16 @@ const STEPS = [
   ['time', ['5', '15', '30']],
   ['style', ['video', 'reading', 'interactive', 'quizzes']],
 ];
-const NEXT_LABS = {
-  basics: 'lab-chain',
-  safe: 'lab-coinbase',
-  news: 'lab-distributed',
-  builders: 'lab-block',
-  career: 'lab-chain',
-  network: 'lab-distributed',
-};
-
 let language;
 let messages;
 let paths;
 let draft;
 let stepIndex = 0;
+let quizKeyHandler;
 
 export function resetOnboardingDraft() {
+  document.removeEventListener('keydown', quizKeyHandler);
+  quizKeyHandler = undefined;
   draft = undefined;
   stepIndex = 0;
 }
@@ -142,9 +136,8 @@ const CHOICE_ICONS = {
   quizzes: 'clipboard',
 };
 const ADVANCE_DELAY = 320;
-let quizKeyHandler;
 
-function showQuestion(container, focusHeading, direction = 'forward') {
+function showQuestion(container, onExit, focusHeading, direction = 'forward') {
   const [key, choices] = STEPS[stepIndex];
   const total = STEPS.length;
   container.innerHTML = `
@@ -175,7 +168,7 @@ function showQuestion(container, focusHeading, direction = 'forward') {
       <div class="quiz-actions">
         ${stepIndex > 0 ? `<button class="quiz-link" type="button" data-back><span aria-hidden="true">←</span> ${message('back')}</button>` : '<span></span>'}
         <div class="quiz-actions-end">
-          ${readProgress().onboarding ? `<button class="quiz-link" type="button" data-cancel-edit>${message('cancel')}</button>` : ''}
+          <button class="quiz-link" type="button" data-cancel-edit>${message('cancel')}</button>
           ${key === 'style' ? `<button class="quiz-link" type="button" data-choice="">${message('skipStyle')} <span aria-hidden="true">→</span></button>` : ''}
         </div>
       </div>
@@ -183,13 +176,13 @@ function showQuestion(container, focusHeading, direction = 'forward') {
   `;
   const quiz = container.querySelector('.quiz');
   if (focusHeading) container.querySelector('#question-title').focus();
-  container.querySelector('[data-cancel-edit]')?.addEventListener('click', () => {
+  container.querySelector('[data-cancel-edit]').addEventListener('click', () => {
     resetOnboardingDraft();
-    renderLearningHome(container, true);
+    onExit();
   });
   container.querySelector('[data-back]')?.addEventListener('click', () => {
     stepIndex -= 1;
-    showQuestion(container, true, 'back');
+    showQuestion(container, onExit, true, 'back');
   });
 
   let answered = false;
@@ -202,16 +195,16 @@ function showQuestion(container, focusHeading, direction = 'forward') {
     quiz.querySelector('.quiz-segment.is-current')?.classList.add('is-done');
     const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
     setTimeout(() => {
-      if (!quiz.isConnected) return;
+      if (!quiz.isConnected || !draft) return;
       stepIndex += 1;
       if (stepIndex < STEPS.length) {
-        showQuestion(container, true);
+        showQuestion(container, onExit, true);
         return;
       }
       if (!readProgress().onboarding) countLearningEvent('onboarding_completed');
       saveOnboarding(draft);
-      draft = undefined;
-      renderLearningHome(container, true);
+      resetOnboardingDraft();
+      onExit();
     }, button.dataset.choice && !reduceMotion ? ADVANCE_DELAY : 0);
   }
   container.querySelectorAll('[data-choice]').forEach((button) => {
@@ -235,46 +228,13 @@ function showQuestion(container, focusHeading, direction = 'forward') {
   document.addEventListener('keydown', quizKeyHandler);
 }
 
-export function renderLearningHome(container, focusHeading = false) {
-  const { onboarding, lessons } = readProgress();
-  const pathId = paths[onboarding?.level]?.[onboarding?.goal];
-  if (draft || !pathId) {
-    draft ??= {};
-    showQuestion(container, focusHeading);
-    return;
-  }
+export function renderOnboardingQuiz(container, onExit) {
+  draft ??= { ...readProgress().onboarding };
+  showQuestion(container, onExit, false);
+}
 
-  const [title, description, firstTopic, nextTopic] = message(`paths.${pathId}`);
-  const lessonAction = { started: 'resumeLesson', complete: 'reviewLesson' }[lessons['lesson-1']] ?? 'startLesson';
-  const streak = currentStreak();
-  const streakLabel = streak === 1 ? message('streakOne') : message('streak', { days: streak });
-  container.innerHTML = `
-    <section class="learning-panel" aria-labelledby="path-title">
-      <p class="learning-step">${message('home')}</p>
-      <h1 id="path-title" tabindex="-1">${title}</h1>
-      <p>${description}</p>
-      <dl class="learning-details">
-        <div><dt>${message('daily')}</dt><dd>${message(`choices.${onboarding.time}`)}</dd></div>
-        ${onboarding.style ? `<div><dt>${message('preference')}</dt><dd>${message(`choices.${onboarding.style}`)}</dd></div>` : ''}
-      </dl>
-      <p>${message('firstStep')}</p>
-      <ol class="learning-topics">
-        <li>${firstTopic}</li>
-        <li><a href="#${NEXT_LABS[pathId]}">${nextTopic}</a></li>
-      </ol>
-      <div class="learning-actions">
-        <a class="button button-primary" href="#aula-1">${message(lessonAction)}</a>
-        <button class="button button-secondary" type="button" data-edit>${message('changeAnswers')}</button>
-      </div>
-      ${streak ? `<p class="learning-note">${streakLabel}</p>` : ''}
-    </section>
-  `;
-  if (focusHeading) container.querySelector('#path-title').focus();
-  container.querySelector('[data-edit]').addEventListener('click', () => {
-    draft = { ...onboarding };
-    stepIndex = 0;
-    showQuestion(container, true);
-  });
+export function learningPathId(onboarding) {
+  return paths[onboarding?.level]?.[onboarding?.goal];
 }
 
 export function renderFirstLesson(container, onComplete) {

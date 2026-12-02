@@ -1,5 +1,5 @@
 const PAGE_ROUTES = new Set([
-  'inicio', 'diagnostico', 'diagnostico-inicial', 'diagnostico-adaptativo', 'laboratorio',
+  'inicio', 'comecar', 'diagnostico', 'diagnostico-inicial', 'diagnostico-adaptativo', 'laboratorio',
   'avaliacoes', 'aula-1', 'entrar', 'confirmar-email', 'redefinir-senha', 'privacidade', 'configuracoes',
 ]);
 
@@ -20,6 +20,7 @@ export function resolveRoute(hash, labRoutes) {
 }
 
 export function resolveSection(route, labRoutes) {
+  if (route === 'comecar') return 'inicio';
   if (route === 'aula-1' || labRoutes.includes(route)) return 'laboratorio';
   if (route === 'diagnostico-inicial' || route === 'diagnostico-adaptativo') return 'diagnostico';
   return route;

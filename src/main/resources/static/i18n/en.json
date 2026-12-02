@@ -180,6 +180,7 @@
   },
   "home": "Your learning path",
   "menuHome": "Home",
+  "menuAssessments": "Assessments",
   "menuDiagnostic": "Diagnostic",
   "menuLaboratory": "Laboratory",
   "diagnosticIntro": "Find your starting point across the six simulator topics.",
@@ -213,7 +214,6 @@
   "dark": "Dark",
   "security": "We will never ask for your seed phrase or private keys.",
   "saved": "Progress is saved on this browser.",
-  "streakOne": "1 day in a row.",
   "streak": "{days} days in a row.",
   "labs": "Labs",
   "assessments": "Adaptive assessments",
@@ -320,6 +320,66 @@
   "storageNotice": "This site uses only essential browser storage, with no tracking cookies.",
   "sampleData": "Use made-up examples in the simulators. Keep personal and financial information private.",
   "privacyContactTitle": "Privacy contact",
+  "imageCredits": "Image credits. The home illustrations were created for BlockLab.",
+  "homePage": {
+    "eyebrow": "Interactive blockchain lab",
+    "title": "Learn blockchain by doing.",
+    "description": "Change a message, mine a block, and see how a network keeps a shared record.",
+    "continue": "Continue where you left off",
+    "resume": "Continue",
+    "retakeProfile": "Retake my profile quiz",
+    "lastActivity": "Last activity: {name}",
+    "nextActivity": "Suggested next activity: {name}",
+    "learningProgress": "{completed} of {total} activities completed",
+    "labs": "Explore the labs",
+    "teasers": "More to try",
+    "demo": "Try hashing some text",
+    "carousel": {
+      "description": "carousel",
+      "slide": "slide",
+      "position": "{current} of {total}",
+      "controls": "Lab carousel controls",
+      "previous": "Previous lab",
+      "next": "Next lab",
+      "show": "Show {name}",
+      "open": "Open {name}",
+      "pause": "Pause carousel",
+      "play": "Play carousel",
+      "motionOff": "Autoplay off",
+      "status": "{name}, {position}"
+    },
+    "cards": {
+      "lesson": {
+        "title": "Lesson 1",
+        "description": "See what a hash can tell you about a message."
+      },
+      "knowledge": {
+        "title": "Knowledge check",
+        "description": "Try eight questions about the six lab topics."
+      },
+      "adaptive": {
+        "title": "Adaptive diagnostic",
+        "description": "Sign in for a detailed assessment that adapts to your answers."
+      }
+    },
+    "factTitle": "Did you know?",
+    "nextFact": "Next fact",
+    "facts": [
+      "A SHA-256 digest has 64 hexadecimal characters, even for an empty message.",
+      "After Bitcoin’s first block, every block includes the hash of the one before it.",
+      "A small change to the input changes the hash, even if the input has the same length.",
+      "In proof of work, a miner tries different values to find a block hash that meets the target.",
+      "Bitcoin nodes independently check that transactions and blocks follow the network rules.",
+      "A token transfer changes two balances: the sender’s and the receiver’s.",
+      "Bitcoin’s coinbase transaction can pay the miner the block subsidy and transaction fees."
+    ],
+    "hash": {
+      "hint": "Change one letter in the sample text and see how the digest changes. This calculation stays in your browser.",
+      "input": "Sample text",
+      "output": "SHA-256 digest",
+      "unavailable": "Open BlockLab using HTTPS or localhost to calculate a hash here."
+    }
+  },
   "privacyContactPrefix": "For privacy requests, email {controller} at",
   "privacyContactFallback": "For privacy requests, contact the organization that operates this copy of BlockLab.",
   "gdprLabel": "GDPR",
@@ -362,10 +422,7 @@
   "continueTitle": "Ready to keep exploring?",
   "continueText": "Try what you learned in the next simulator.",
   "guestLabAction": "Open the labs",
-  "changeAnswers": "Change my answers",
-  "startLesson": "Start lesson 1",
-  "resumeLesson": "Continue lesson 1",
-  "reviewLesson": "Review lesson 1",
+  "startProfileQuiz": "Find my starting point",
   "back": "Back",
   "skipStyle": "Skip this question",
   "step": "Question {step} of {total}",
@@ -394,7 +451,6 @@
   },
   "daily": "Daily learning time",
   "preference": "Preferred format",
-  "firstStep": "Start with a short lesson and try a simulator. Your path suggests where to go next.",
   "lesson": "Lesson 1",
   "lessonTitle": "A fingerprint for your data",
   "lessonIntro": "A hash turns a piece of data into a short fingerprint. The same data gives you the same fingerprint every time.",

@@ -1,12 +1,14 @@
 import { apiFetch } from './auth.js';
 
 const STORAGE_KEY = 'blocolab.progress.v1';
+const ACTIVITY_KEY = 'blocolab.last-activity.v1';
 const DIAGNOSTIC_SCORE_ID = 'diagnostic-v1';
 const EMPTY = { onboarding: null, lessons: {}, quizScores: {}, streak: { days: 0, lastDate: null, longestDays: 0 } };
 
 let guestMemory = EMPTY;
 let guestStorageWritable = true;
 let account = null;
+let guestActivity = null;
 
 function readGuestProgress() {
   if (!guestStorageWritable) return guestMemory;
@@ -27,6 +29,34 @@ export function readProgress() {
   return account?.data ?? readGuestProgress();
 }
 
+function loadLastVisit(scope) {
+  const inMemory = scope ? scope.lastActivity : guestActivity;
+  const key = scope ? `${ACTIVITY_KEY}.${scope.id}` : ACTIVITY_KEY;
+  try {
+    const stored = JSON.parse(localStorage.getItem(key));
+    return stored && typeof stored.id === 'string' && Number.isFinite(stored.at) && stored.at >= (inMemory?.at ?? 0)
+      ? stored : inMemory;
+  } catch {
+    return inMemory;
+  }
+}
+
+export function readLastActivity() {
+  return loadLastVisit(account)?.id;
+}
+
+function saveLastVisit(visit, scope = account) {
+  if (scope) scope.lastActivity = visit;
+  else guestActivity = visit;
+  const key = scope ? `${ACTIVITY_KEY}.${scope.id}` : ACTIVITY_KEY;
+  try {
+    if (visit === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify(visit));
+  } catch {
+    // The current page can still offer the activity when browser storage is unavailable.
+  }
+}
+
 function saveGuestProgress(change) {
   guestMemory = { ...readGuestProgress(), ...change };
   try {
@@ -37,6 +67,7 @@ function saveGuestProgress(change) {
 }
 
 function clearGuestProgress() {
+  saveLastVisit(null, null);
   guestMemory = EMPTY;
   try {
     localStorage.removeItem(STORAGE_KEY);
@@ -92,7 +123,13 @@ function queueProgressSync(scope, load = false) {
       if (hasGuestProgress(guest)) {
         const synced = await fetchProgress(guest);
         if (account !== scope) return;
-        if (JSON.stringify(readGuestProgress()) === JSON.stringify(guest)) clearGuestProgress();
+        if (JSON.stringify(readGuestProgress()) === JSON.stringify(guest)) {
+          const guestVisit = loadLastVisit(null);
+          if (guestVisit && synced.lessons[guestVisit.id] && guestVisit.at > (loadLastVisit(scope)?.at ?? 0)) {
+            saveLastVisit(guestVisit, scope);
+          }
+          clearGuestProgress();
+        }
         scope.data = { ...synced, ...scope.pending };
         load = false;
       }
@@ -128,6 +165,7 @@ export function stopAccountProgress() {
 
 export function clearDeviceProgress() {
   if (account) {
+    saveLastVisit(null);
     account.pending = null;
     storePending(account);
   }
@@ -166,6 +204,7 @@ export function recordDiagnosticScore(score) {
 }
 
 export function recordLabActivity(id, status) {
+  saveLastVisit({ id, at: Date.now() });
   const { lessons } = readProgress();
   const previous = lessons[id];
   if (previous === status || previous === 'complete') return;
@@ -194,6 +233,7 @@ export function currentStreak(now = new Date()) {
 }
 
 export function recordLessonActivity(id, score, now = new Date()) {
+  saveLastVisit({ id, at: now.getTime() });
   const progress = readProgress();
   const today = localDate(now);
   const days = normalizeDate(progress.streak.lastDate) === today ? progress.streak.days : currentStreak(now) + 1;

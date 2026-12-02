@@ -17,6 +17,7 @@ export async function renderPrivacy(container) {
         <h2>${message('aiPrivacyTitle')}</h2>
         <p>${message('aiPrivacyBody')}</p>
       </section>
+      <p class="learning-note">${message('imageCredits')}</p>
       <section>
         <h2>${message('privacyContactTitle')}</h2>
         <p id="privacy-contact">${message('privacyContactFallback')}</p>
