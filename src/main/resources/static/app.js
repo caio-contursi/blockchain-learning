@@ -16,7 +16,6 @@ import {
   clearSavePromptDismissal,
   onSignIn,
   openSignIn,
-  renderEmailConfirmation,
   renderPasswordReset,
   renderSignInLanding,
   showSavePrompt,
@@ -153,7 +152,7 @@ let firstDiagnostic = null;
 let accountDeleted = false;
 
 function captureAccountLink() {
-  const match = /^#(confirmar-email|redefinir-senha)=(.*)$/.exec(location.hash);
+  const match = /^#(redefinir-senha)=(.*)$/.exec(location.hash);
   if (!match) {
     if (location.hash !== '#' + pendingAccountLink?.route) pendingAccountLink = null;
     return;
@@ -372,7 +371,6 @@ function updateChrome() {
     'primeiro-diagnostico': 'firstDiagnostic.title',
     avaliacoes: 'assessments',
     entrar: 'signIn',
-    'confirmar-email': 'auth.confirmEmail',
     'redefinir-senha': 'auth.resetTitle',
     privacidade: 'privacy',
     configuracoes: 'settings',
@@ -557,8 +555,6 @@ async function render(focusMain = false) {
     });
   } else if (requestedRoute === 'entrar') {
     renderSignInLanding(main);
-  } else if (requestedRoute === 'confirmar-email') {
-    renderEmailConfirmation(main, pendingAccountLink?.token, onVerified);
   } else if (requestedRoute === 'redefinir-senha') {
     renderPasswordReset(main, pendingAccountLink?.token, onPasswordReset, pendingAccountLink?.completed);
   } else if (requestedRoute === 'privacidade') {

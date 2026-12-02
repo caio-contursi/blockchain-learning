@@ -24,7 +24,6 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
-import static br.com.blocolab.service.AccountTokenService.Purpose.CONFIRM_EMAIL;
 import static br.com.blocolab.service.AccountTokenService.Purpose.RESET_PASSWORD;
 import static br.com.blocolab.service.AccountTokenService.hash;
 import static br.com.blocolab.service.AccountTokenService.randomToken;
@@ -47,7 +46,6 @@ public class AuthService {
     private final NicknamePolicy nicknamePolicy;
     private final BCryptPasswordEncoder passwords = new BCryptPasswordEncoder(12);
     private final String dummyPasswordHash = passwords.encode(randomToken());
-    private final AuthRequestRateLimiter resendRateLimiter = AuthRequestRateLimiter.forEmailRequests();
     private final AuthRequestRateLimiter registrationRateLimiter = AuthRequestRateLimiter.forEmailRequests();
     private final AuthRequestRateLimiter passwordResetRateLimiter = AuthRequestRateLimiter.forEmailRequests();
     private final AuthRequestRateLimiter nicknameRateLimiter = new AuthRequestRateLimiter(0, 40, Duration.ofMinutes(1));
@@ -89,10 +87,7 @@ public class AuthService {
         }
         // Hash before looking up the account so that BCrypt cost is shared by both paths.
         String encodedPassword = passwords.encode(request.password());
-        boolean portuguese = "pt-BR".equals(request.language());
-        Optional<AppUserEntity> existing = userRepository.findByEmailLower(email);
-        if (existing.isPresent()) {
-            mailer.sendSignUpAttempt(existing.get().getEmail(), portuguese);
+        if (userRepository.findByEmailLower(email).isPresent()) {
             return Optional.empty();
         }
 
@@ -100,17 +95,13 @@ public class AuthService {
         String nicknameLower = NicknamePolicy.normalize(request.nickname());
         int inserted = jdbc.update("""
                 insert into app_users (id, learner_session_id, email, email_lower, full_name,
-                                       nickname, nickname_lower, password_hash, created_at)
-                values (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                       nickname, nickname_lower, password_hash, created_at, email_verified_at)
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 on conflict do nothing
                 """, user.getId(), user.getLearnerSessionId(), email, email, name,
-                request.nickname(), nicknameLower, encodedPassword, Timestamp.from(now));
-        if (inserted == 1) {
-            sendEmailConfirmation(user, portuguese, now);
-        } else {
+                request.nickname(), nicknameLower, encodedPassword, Timestamp.from(now), Timestamp.from(now));
+        if (inserted != 1) {
             sessionRepository.deleteById(user.getLearnerSessionId());
-            userRepository.findByEmailLower(email)
-                    .ifPresent(account -> mailer.sendSignUpAttempt(account.getEmail(), portuguese));
         }
         return Optional.empty();
     }
@@ -148,9 +139,6 @@ public class AuthService {
                 return new LoginResult(null, LoginFailure.INCORRECT_CREDENTIALS, 0);
             }
             outcome = LoginRateLimiter.Outcome.CREDENTIALS_VERIFIED;
-            if (user.getEmailVerifiedAt() == null) {
-                return new LoginResult(null, LoginFailure.EMAIL_NOT_CONFIRMED, 0);
-            }
             return new LoginResult(startSession(user, Instant.now()), null, 0);
         } finally {
             loginRateLimiter.finish(admission.key(), outcome, Instant.now());
@@ -162,36 +150,6 @@ public class AuthService {
         Instant now = Instant.now();
         jdbc.update("delete from auth_tokens where expires_at <= ?", Timestamp.from(now));
         accountTokens.removeExpired(now);
-    }
-
-    @Transactional
-    public AuthResponse confirmEmail(String token) {
-        UUID userId = accountTokens.findActiveOwner(token, CONFIRM_EMAIL, Instant.now())
-                .orElseThrow(AuthService::unauthorized);
-        AppUserEntity user = userRepository.findLockedById(userId).orElseThrow(AuthService::unauthorized);
-        Instant now = Instant.now();
-        if (user.getEmailVerifiedAt() != null || !accountTokens.consume(token, userId, CONFIRM_EMAIL, now)) {
-            throw unauthorized();
-        }
-        user.setEmailVerifiedAt(now);
-        return startSession(user, now);
-    }
-
-    @Transactional
-    public void resendConfirmation(String submittedEmail, String remoteAddress, boolean portuguese) {
-        String email = normalizeEmail(submittedEmail);
-        Instant now = Instant.now();
-        if (!validEmail(email) || !resendRateLimiter.allow(hash(email), remoteAddress, now)) {
-            return;
-        }
-        userRepository.findLockedByEmailLower(email)
-                .filter(user -> user.getEmailVerifiedAt() == null)
-                .ifPresent(user -> sendEmailConfirmation(user, portuguese, now));
-    }
-
-    void sendEmailConfirmation(AppUserEntity user, boolean portuguese, Instant now) {
-        String token = accountTokens.issue(user.getId(), CONFIRM_EMAIL, now);
-        mailer.sendConfirmation(user.getEmail(), token, portuguese);
     }
 
     @Transactional
@@ -362,6 +320,6 @@ public class AuthService {
     public record RegistrationRequest(String fullName, String nickname, String email, String password, String language) {}
     public record FieldError(String field, List<String> rules) {}
     public record NicknameAvailability(boolean available, List<String> problems) {}
-    public enum LoginFailure { INCORRECT_CREDENTIALS, EMAIL_NOT_CONFIRMED, RATE_LIMITED }
+    public enum LoginFailure { INCORRECT_CREDENTIALS, RATE_LIMITED }
     public record LoginResult(AuthResponse session, LoginFailure failure, long retryAfterSeconds) {}
 }

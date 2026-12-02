@@ -1,6 +1,6 @@
 const PAGE_ROUTES = new Set([
   'inicio', 'comecar', 'diagnostico', 'diagnostico-inicial', 'diagnostico-adaptativo', 'primeiro-diagnostico', 'laboratorio',
-  'avaliacoes', 'aula-1', 'entrar', 'confirmar-email', 'redefinir-senha', 'privacidade', 'configuracoes',
+  'avaliacoes', 'aula-1', 'entrar', 'redefinir-senha', 'privacidade', 'configuracoes',
 ]);
 
 const LEGACY_ALIASES = new Map([

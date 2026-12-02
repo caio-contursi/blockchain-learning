@@ -34,6 +34,8 @@
 | 6 | Save a report with topic levels, strengths, practice gaps, a recommended workshop and explanations for the answers. Surface the recommendation on Home and in the Laboratory. | Learners can review their results and find the workshop that addresses a gap. |
 | 6 | Explain telemetry before the diagnostic begins. Recalibrate using per-item aggregates and delete account-linked runs, responses and selection decisions on account deletion. | Learners know which data the diagnostic uses, and item statistics can support calibration after individual records are deleted. |
 
+| 7 | Activate accounts at sign-up and allow immediate email-and-password login. V13 marks previously unconfirmed accounts as confirmed and removes obsolete confirmation tokens. Keep password recovery by email. | Learners can start immediately, existing accounts can sign in, and learners can still recover a forgotten password. |
+
 ## Open questions for the operator
 
 No open questions for Goals 3 through 6.

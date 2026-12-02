@@ -256,36 +256,6 @@ export function openSignIn({ view = 'signin', email = '' } = {}) {
     login.elements.email.focus();
   }
 
-  function showConfirmation(address, pending) {
-    showFollowup();
-    followup.innerHTML = `<h3 tabindex="-1">${auth(pending ? 'confirmEmail' : 'checkEmail')}</h3>
-      <p>${auth(pending ? 'unconfirmedDescription' : 'checkEmailDescription')}</p>
-      <div class="learning-actions">
-        <button class="button button-primary" type="button" data-resend>${auth('resendConfirmation')}</button>
-        <button class="button button-secondary" type="button" data-back>${message('signIn')}</button>
-      </div>
-      <p class="auth-hint" role="status"></p><p class="auth-error" role="alert"></p>`;
-    followup.querySelector('h3').focus();
-    followup.querySelector('[data-back]').addEventListener('click', () => showLogin(address));
-    const resend = followup.querySelector('[data-resend]');
-    resend.addEventListener('click', async () => {
-      resend.disabled = true;
-      const status = followup.querySelector('[role="status"]');
-      const error = followup.querySelector('[role="alert"]');
-      status.textContent = '';
-      error.textContent = '';
-      try {
-        const response = await postAccount('confirm-email/resend', { email: address, language: document.documentElement.lang });
-        if (!response.ok) throw new Error();
-        status.textContent = auth('confirmationRequested');
-      } catch {
-        error.textContent = auth('requestError');
-      } finally {
-        resend.disabled = false;
-      }
-    });
-  }
-
   function showForgot(address) {
     showFollowup();
     followup.innerHTML = `<h3>${auth('forgotTitle')}</h3>
@@ -335,8 +305,6 @@ export function openSignIn({ view = 'signin', email = '' } = {}) {
       completed = true;
       dialog.close();
       await signedIn(session);
-    } else if (response.status === 403 && (await response.json()).code === 'email_not_confirmed') {
-      showConfirmation(address, true);
     } else {
       const key = response.status === 401 ? 'incorrectCredentials'
         : response.status === 429 ? 'loginRateLimited' : 'requestError';
@@ -358,7 +326,17 @@ export function openSignIn({ view = 'signin', email = '' } = {}) {
     const response = await postAccount('register', { ...details, language: document.documentElement.lang });
     if (!dialog.open) return;
     if (response.status === 400) await reportFieldError(signup, response);
-    else if (response.ok) showConfirmation(details.email, false);
+    else if (response.ok) {
+      const signedInResponse = await postAccount('login', { email: details.email, password: details.password });
+      if (!dialog.open) return;
+      if (signedInResponse.ok) {
+        completed = true;
+        dialog.close();
+        await signedIn(await signedInResponse.json());
+      } else {
+        formError(signup, auth('requestError'));
+      }
+    }
     else formError(signup, auth('requestError'));
   });
   login.elements.email.value = email;
@@ -427,42 +405,6 @@ export function renderSignInLanding(container) {
       <a class="button button-secondary" href="#inicio">${message('home')}</a>
     </div>`);
   panel.querySelector('button').addEventListener('click', openSignIn);
-}
-
-export function renderEmailConfirmation(container, token, onVerified) {
-  const panel = renderAccountLinkPanel(container, auth('confirmEmail'),
-    auth(token ? 'confirmEmailDescription' : 'invalidConfirmation'),
-    `<div class="learning-actions">
-      <button class="button button-primary" type="button">${token ? auth('confirmEmailAction') : message('signIn')}</button>
-      <a class="button button-secondary" href="#inicio">${message('home')}</a>
-    </div><p class="auth-error" role="alert"></p>`);
-  const button = panel.querySelector('button');
-  const error = panel.querySelector('[role="alert"]');
-  button.addEventListener('click', async () => {
-    if (!token) {
-      openSignIn();
-      return;
-    }
-    button.disabled = true;
-    error.textContent = '';
-    try {
-      const response = await postAccount('confirm-email', undefined, { 'X-Account-Token': token });
-      if (response.status === 401) {
-        token = null;
-        error.textContent = auth('invalidConfirmation');
-        button.textContent = message('signIn');
-      } else if (response.ok) {
-        token = null;
-        await onVerified(await response.json());
-      } else {
-        error.textContent = auth('requestError');
-      }
-    } catch {
-      error.textContent = auth('requestError');
-    } finally {
-      button.disabled = false;
-    }
-  });
 }
 
 export function renderPasswordReset(container, token, onReset, completed = false) {

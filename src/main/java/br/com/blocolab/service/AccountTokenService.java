@@ -21,7 +21,6 @@ public class AccountTokenService {
     private static final Pattern TOKEN = Pattern.compile("[a-f0-9]{64}");
 
     public enum Purpose {
-        CONFIRM_EMAIL(Duration.ofHours(24)),
         RESET_PASSWORD(Duration.ofMinutes(30));
 
         private final Duration lifetime;

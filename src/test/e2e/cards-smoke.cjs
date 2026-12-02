@@ -76,13 +76,8 @@ async function authenticated(browser) {
     const context = await browser.newContext({ locale: 'en', viewport: { width: 1280, height: 900 } });
     await context.addInitScript(() => { for (const lab of ['hash','block','chain','distributed','tokens','coinbase']) localStorage.setItem('blocolab.tour.lab-' + lab, 'seen'); });
     const page = await context.newPage();
-    const inbox = await (await fetch(mailpit + '/api/v1/messages')).json();
-    const delivery = inbox.messages.find((message) => message.To.some((to) => to.Address === email));
-    assert.ok(delivery, 'Synthetic confirmation received');
-    const message = await (await fetch(mailpit + '/api/v1/message/' + delivery.ID)).json();
-    const confirmation = message.Text.match(/#confirmar-email=([a-f0-9]{64})/)[1];
-    const confirm = await fetch(base + '/api/auth/confirm-email', {
-      method: 'POST', headers: { 'X-Account-Token': confirmation },
+    const confirm = await fetch(base + '/api/auth/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }),
     });
     assert.equal(confirm.status, 200);
     token = (await confirm.json()).token;

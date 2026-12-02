@@ -40,27 +40,6 @@ public class AccountMailer {
         this.from = from;
     }
 
-    public void sendConfirmation(String email, String token, boolean portuguese) {
-        String link = publicUrl + "#confirmar-email=" + token;
-        SimpleMailMessage message = message(email,
-                portuguese ? "Confirme seu e-mail no BlockLab" : "Confirm your email for BlockLab",
-                portuguese
-                        ? "Abra este link para confirmar seu e-mail no BlockLab. Ele expira em 24 horas e funciona uma única vez.\n\n"
-                            + link + "\n\nSe você não criou uma conta, ignore este e-mail."
-                        : "Open this link to confirm your email for BlockLab. It expires in 24 hours and works once.\n\n"
-                            + link + "\n\nIf you didn’t create an account, you can ignore this email.");
-        events.publishEvent(new PendingAccountEmail(message));
-    }
-
-    public void sendSignUpAttempt(String email, boolean portuguese) {
-        SimpleMailMessage message = message(email,
-                portuguese ? "Tentativa de cadastro no BlockLab" : "BlockLab sign-up attempt",
-                portuguese
-                        ? "Alguém tentou criar uma conta no BlockLab com este e-mail. Se não foi você, ignore esta mensagem."
-                        : "Someone tried to sign up for BlockLab with this email. If this wasn’t you, you can ignore this message.");
-        events.publishEvent(new PendingAccountEmail(message));
-    }
-
     public void sendPasswordReset(String email, String token, boolean portuguese) {
         String link = publicUrl + "#redefinir-senha=" + token;
         SimpleMailMessage message = message(email,

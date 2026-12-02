@@ -3,7 +3,7 @@
 Plataforma educacional interativa em **Java 21, Spring Boot 3.4, PostgreSQL 16 e Docker**.
 
 1. **Aprendizado sem conta**. O questionário inicial, a aula 1 e os seis simuladores ficam abertos a visitantes. O progresso é salvo no navegador.
-2. **Conta com e-mail e senha**. Cadastre nome completo, apelido e uma senha forte. Confirme o e-mail antes de entrar. O cabeçalho exibe o apelido, e o progresso do visitante é mesclado com o progresso da conta. As avaliações adaptativas usam a sessão autenticada.
+2. **Conta com e-mail e senha**. Cadastre nome completo, apelido e uma senha forte. A conta fica ativa na hora, sem confirmação de e-mail. O cabeçalho exibe o apelido, e o progresso do visitante é mesclado com o progresso da conta. As avaliações adaptativas usam a sessão autenticada.
 3. **Laboratório REA (6 Bancadas + 18 Testes Práticos)**: adaptação aberta (licença MIT) de *Blockchain Demo* de **Anders Brownworth** (`Hash SHA-256`, `Bloco & Mineração PoW`, `Blockchain 5 Blocos`, `Rede Distribuída Peers A/B/C`, `Tokens` e `Coinbase & Saldos`).
 4. **Avaliações e progressão adaptativa com IA**. O modelo **IRT 3PL** estima a habilidade a partir dos acertos e erros. As avaliações usam **Bayesian Knowledge Tracing (BKT)** e sinais de tempo, trocas de alternativa e confiança para acompanhar o domínio do conteúdo e orientar a progressão do nível 1 ao 5.
 
@@ -28,9 +28,7 @@ Veja o [guia de configuração de e-mail](SETUP-EMAIL.md) e o [roteiro de testes
 |---|---|---|---|
 | Público | `POST` | `/api/auth/register` | Valida nome, apelido, e-mail e senha. Um pedido válido recebe `202` |
 | Público | `GET` | `/api/auth/nickname-available?nickname=…` | Verifica formato e disponibilidade do apelido sem diferenciar maiúsculas de minúsculas |
-| Público | `POST` | `/api/auth/confirm-email` | Valida o token de confirmação de 24 horas no cabeçalho `X-Account-Token` e abre uma sessão |
-| Público | `POST` | `/api/auth/confirm-email/resend` | Solicita outro e-mail de confirmação |
-| Público | `POST` | `/api/auth/login` | Abre uma sessão com e-mail confirmado e senha. Limita tentativas incorretas |
+| Público | `POST` | `/api/auth/login` | Abre uma sessão com e-mail e senha. Limita tentativas incorretas |
 | Público | `POST` | `/api/auth/password/forgot` | Solicita um e-mail de recuperação com um link de uso único de 30 minutos |
 | Público | `POST` | `/api/auth/password/reset` | Recebe `token` e `newPassword`, troca a senha e revoga as sessões da conta |
 | Autenticado | `GET` | `/api/auth/me` | Valida o token atual e retorna o perfil ao titular |

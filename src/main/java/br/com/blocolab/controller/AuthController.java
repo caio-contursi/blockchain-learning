@@ -63,29 +63,12 @@ public class AuthController {
             case INCORRECT_CREDENTIALS -> ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .cacheControl(CacheControl.noStore())
                     .body(new LoginError("incorrect_credentials", portuguese ? "E-mail ou senha incorretos" : "Incorrect email or password"));
-            case EMAIL_NOT_CONFIRMED -> ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .cacheControl(CacheControl.noStore())
-                    .body(new LoginError("email_not_confirmed", portuguese ? "Confirme seu e-mail" : "Confirm your email"));
             case RATE_LIMITED -> ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                     .cacheControl(CacheControl.noStore())
                     .header(HttpHeaders.RETRY_AFTER, Long.toString(result.retryAfterSeconds()))
                     .body(new LoginError("login_rate_limited",
                             portuguese ? "Muitas tentativas. Tente novamente mais tarde." : "Too many attempts. Try again later."));
         };
-    }
-
-    @PostMapping("/confirm-email")
-    public ResponseEntity<AuthResponse> confirmEmail(@RequestHeader(value = "X-Account-Token", required = false) String token) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(authService.confirmEmail(token));
-    }
-
-    @PostMapping("/confirm-email/resend")
-    public ResponseEntity<Void> resendConfirmation(@RequestBody(required = false) AccountEmailRequest request,
-                                                   HttpServletRequest httpRequest) {
-        if (request != null) {
-            authService.resendConfirmation(request.email(), httpRequest.getRemoteAddr(), prefersPortuguese(request.language(), httpRequest));
-        }
-        return ResponseEntity.accepted().cacheControl(CacheControl.noStore()).build();
     }
 
     @PostMapping("/password/forgot")

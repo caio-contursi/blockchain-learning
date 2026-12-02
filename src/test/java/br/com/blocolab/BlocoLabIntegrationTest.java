@@ -74,6 +74,8 @@ import java.util.stream.Collectors;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.hasItems;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.after;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
@@ -121,20 +123,18 @@ class BlocoLabIntegrationTest {
     private AdaptiveAiAssessmentService adaptiveService;
 
     @Test
-    void shouldGatePasswordSignInBehindConfirmationAndRateLimitGenericFailures() throws Exception {
+    void shouldSignInRightAfterSignUpWithoutEmailAndRateLimitGenericFailures() throws Exception {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         String email = "login-" + suffix + "@example.test";
         String password = "Bl0ck!Lab-2026";
         String wrongPassword = "Not!MyPass-2026";
         String address = "192.0.2.21";
+        clearInvocations(mailSender);
         mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("fullName", "Login Test", "nickname", "login_" + suffix,
                                 "email", email, "password", password, "language", "en"))))
                 .andExpect(status().isAccepted());
-        var sent = ArgumentCaptor.forClass(SimpleMailMessage.class);
-        verify(mailSender, timeout(2500)).send(sent.capture());
-        var confirmationToken = Pattern.compile("#confirmar-email=([a-f0-9]{64})").matcher(sent.getValue().getText());
-        assertThat(confirmationToken.find()).isTrue();
+        verify(mailSender, after(500).never()).send(any(SimpleMailMessage.class));
 
         String incorrect = passwordLogin(email, wrongPassword, address, Locale.ENGLISH)
                 .andExpect(status().isUnauthorized())
@@ -146,10 +146,7 @@ class BlocoLabIntegrationTest {
         insertPasswordlessAccount(legacyAddress);
         passwordLogin(legacyAddress, password, address, Locale.ENGLISH)
                 .andExpect(status().isUnauthorized()).andExpect(content().json(incorrect));
-        passwordLogin(email, password, address, Locale.ENGLISH)
-                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("email_not_confirmed"));
-        String confirmResponse = mockMvc.perform(post("/api/auth/confirm-email")
-                        .header("X-Account-Token", confirmationToken.group(1)))
+        String confirmResponse = passwordLogin(email, password, address, Locale.ENGLISH)
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         AuthResponse confirmed = json.readValue(confirmResponse, AuthResponse.class);
         OffsetDateTime confirmationTime = jdbc.queryForObject("select last_login_at from app_users where id = ?",
@@ -220,8 +217,6 @@ class BlocoLabIntegrationTest {
         resetPassword(tokens.getFirst(), password).andExpect(status().isUnauthorized());
 
         String token = tokens.get(1);
-        mockMvc.perform(post("/api/auth/confirm-email").header("X-Account-Token", token))
-                .andExpect(status().isUnauthorized());
         resetPassword(token, "senha123").andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.field").value("newPassword")).andExpect(jsonPath("$.rules[0]").value("password.minLength"));
         resetPassword(token, password).andExpect(status().isNoContent());
@@ -273,6 +268,7 @@ class BlocoLabIntegrationTest {
                 .andExpect(jsonPath("$.rules").value(hasItems("password.minLength", "password.uppercase", "password.symbol")));
         request.put("password", password);
 
+        clearInvocations(mailSender);
         long initialSessionCount = jdbc.queryForObject("select count(*) from learner_sessions", Long.class);
         String expectedBody = "{\"message\":\"auth.registrationAccepted\"}";
         mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
@@ -287,10 +283,7 @@ class BlocoLabIntegrationTest {
                         .content(json.writeValueAsString(request)))
                 .andExpect(status().isAccepted()).andExpect(content().json(expectedBody));
 
-        var sent = ArgumentCaptor.forClass(SimpleMailMessage.class);
-        verify(mailSender, timeout(2500).times(2)).send(sent.capture());
-        assertThat(sent.getAllValues()).extracting(SimpleMailMessage::getSubject)
-                .containsExactlyInAnyOrder("Confirm your email for BlockLab", "BlockLab sign-up attempt");
+        verify(mailSender, after(500).never()).send(any(SimpleMailMessage.class));
         assertThat(countRows("app_users", "email_lower", email)).isEqualTo(1);
         assertThat(countRows("app_users", "email_lower", "other-" + email)).isZero();
         assertThat(jdbc.queryForObject("select count(*) from learner_sessions", Long.class))
@@ -298,7 +291,7 @@ class BlocoLabIntegrationTest {
         assertThat(jdbc.queryForObject("select full_name from app_users where email_lower = ?", String.class, email))
                 .isEqualTo("Conta Teste");
         assertThat(jdbc.queryForObject("select email_verified_at from app_users where email_lower = ?", OffsetDateTime.class, email))
-                .isNull();
+                .isNotNull();
         String stored = jdbc.queryForObject("select password_hash from app_users where email_lower = ?", String.class, email);
         assertThat(stored).startsWith("$2a$12$").isNotEqualTo(password);
         assertThat(new BCryptPasswordEncoder().matches(password, stored)).isTrue();
@@ -316,64 +309,6 @@ class BlocoLabIntegrationTest {
                         .with(req -> { req.setRemoteAddr("192.0.2.42"); return req; }))
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.problems[0]").value("nickname.rateLimited"));
-    }
-
-    @Test
-    void shouldConfirmPendingEmailOnceAndRateLimitResends() throws Exception {
-        String email = "confirm-" + UUID.randomUUID() + "@example.test";
-        UUID userId = UUID.randomUUID();
-        UUID sessionId = UUID.randomUUID();
-        String nickname = "test_" + userId.toString().substring(0, 8);
-        jdbc.update("insert into learner_sessions (id) values (?)", sessionId);
-        jdbc.update("""
-                insert into app_users (id, learner_session_id, email, email_lower, nickname, nickname_lower)
-                values (?, ?, ?, ?, ?, ?)
-                """, userId, sessionId, email, email, nickname, nickname);
-
-        for (int attempt = 0; attempt < 4; attempt++) {
-            mockMvc.perform(post("/api/auth/confirm-email/resend").contentType(MediaType.APPLICATION_JSON)
-                            .content(json.writeValueAsString(Map.of("email", email, "language", "pt-BR"))))
-                    .andExpect(status().isAccepted()).andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"));
-        }
-        mockMvc.perform(post("/api/auth/confirm-email/resend").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"unknown@example.test\"}"))
-                .andExpect(status().isAccepted());
-
-        var sent = ArgumentCaptor.forClass(SimpleMailMessage.class);
-        verify(mailSender, timeout(2500).times(3)).send(sent.capture());
-        assertThat(countRows("account_tokens", "user_id", userId)).isEqualTo(3);
-        List<String> tokens = sent.getAllValues().stream().map(mail -> {
-            assertThat(mail.getSubject()).isEqualTo("Confirme seu e-mail no BlockLab");
-            assertThat(mail.getText()).contains("24 horas");
-            var match = Pattern.compile("/#confirmar-email=([a-f0-9]{64})").matcher(mail.getText());
-            assertThat(match.find()).isTrue();
-            return match.group(1);
-        }).toList();
-        assertThat(countRows("account_tokens", "token_hash", tokens.getFirst())).isZero();
-        String hash = sha256(tokens.getFirst());
-        Instant expires = jdbc.queryForObject("select expires_at from account_tokens where token_hash = ?",
-                OffsetDateTime.class, hash).toInstant();
-        assertThat(expires).isBetween(Instant.now().plus(Duration.ofHours(23)), Instant.now().plus(Duration.ofHours(24)));
-        jdbc.update("update account_tokens set expires_at = ? where token_hash = ?",
-                Timestamp.from(Instant.now().minusSeconds(1)), hash);
-        mockMvc.perform(post("/api/auth/confirm-email").header("X-Account-Token", tokens.getFirst()))
-                .andExpect(status().isUnauthorized());
-
-        String response = mockMvc.perform(post("/api/auth/confirm-email").header("X-Account-Token", tokens.get(1)))
-                .andExpect(status().isOk()).andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
-                .andReturn().getResponse().getContentAsString();
-        AuthResponse signedIn = json.readValue(response, AuthResponse.class);
-        assertThat(signedIn.user().id()).isEqualTo(userId);
-        mockMvc.perform(get("/api/auth/me").header(HttpHeaders.AUTHORIZATION, bearer(signedIn)))
-                .andExpect(status().isOk());
-        for (String token : tokens.subList(1, 3)) {
-            mockMvc.perform(post("/api/auth/confirm-email").header("X-Account-Token", token))
-                    .andExpect(status().isUnauthorized());
-        }
-        assertThat(jdbc.queryForObject("select email_verified_at from app_users where id = ?", OffsetDateTime.class, userId))
-                .isNotNull();
-        assertThat(jdbc.queryForObject("select count(*) from account_tokens where user_id = ? and used_at is not null",
-                Integer.class, userId)).isEqualTo(1);
     }
 
     @Test
@@ -399,12 +334,9 @@ class BlocoLabIntegrationTest {
         mockMvc.perform(delete("/api/account")).andExpect(status().isUnauthorized());
         mockMvc.perform(post("/api/progress/merge").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isUnauthorized());
-        String confirmationToken = requestConfirmationToken("CAIO@blocklab.test");
-        AuthResponse byEmail = confirmEmail(confirmationToken);
+        AuthResponse byEmail = registerAndConfirm("CAIO@blocklab.test");
         assertThat(byEmail.user().email()).isEqualTo("caio@blocklab.test");
         assertThat(byEmail.token()).hasSize(64);
-        mockMvc.perform(post("/api/auth/confirm-email").header("X-Account-Token", confirmationToken))
-                .andExpect(status().isUnauthorized());
 
         // Acesso autenticado libera rotas protegidas (200) e bloqueia sessão alheia (403)
         mockMvc.perform(get("/api/rea/block/default")
@@ -427,29 +359,6 @@ class BlocoLabIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"assessmentType\":\"LEVEL_PROGRESSION\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.questions.length()").value(6));
-    }
-
-    @Test
-    void shouldStoreHashedConfirmationTokensForTwentyFourHoursAndRejectExpiredVerification() throws Exception {
-        String email = "expiry@blocklab.test";
-        Duration lifetime = Duration.ofHours(24);
-        Instant before = Instant.now();
-        String token = requestConfirmationToken(email);
-        Instant after = Instant.now();
-        String tokenHash = sha256(token);
-        OffsetDateTime expires = jdbc.queryForObject("""
-                select expires_at from account_tokens
-                where token_hash = ? and purpose = 'CONFIRM_EMAIL'
-                """, OffsetDateTime.class, tokenHash);
-        assertThat(expires.toInstant()).isBetween(before.plus(lifetime).minusMillis(1), after.plus(lifetime).plusMillis(1));
-        assertThat(countRows("account_tokens", "token_hash", token)).isZero();
-
-        jdbc.update("update account_tokens set expires_at = ? where token_hash = ?",
-                Timestamp.from(Instant.now().minusSeconds(1)), tokenHash);
-        mockMvc.perform(post("/api/auth/confirm-email").header("X-Account-Token", token))
-                .andExpect(status().isUnauthorized());
-        assertThat(jdbc.queryForObject("select email_verified_at from app_users where email_lower = ?",
-                OffsetDateTime.class, email)).isNull();
     }
 
     @Test
@@ -971,11 +880,6 @@ class BlocoLabIntegrationTest {
     }
 
     private AuthResponse registerAndConfirm(String email) throws Exception {
-        return confirmEmail(requestConfirmationToken(email));
-    }
-
-    private String requestConfirmationToken(String email) throws Exception {
-        clearInvocations(mailSender);
         String testAddress = "192.0.2." + (1 + Math.floorMod(email.toLowerCase(Locale.ROOT).hashCode(), 254));
         String nickname = "test_" + UUID.randomUUID().toString().substring(0, 8);
         mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
@@ -983,7 +887,7 @@ class BlocoLabIntegrationTest {
                         .content(json.writeValueAsString(Map.of("email", email, "language", "en",
                                 "fullName", "Test Learner", "nickname", nickname, "password", TEST_PASSWORD))))
                 .andExpect(status().isAccepted());
-        return sentAccountToken("Confirm your email for BlockLab", "confirmar-email");
+        return loginTestAccount(email);
     }
 
     private String sentAccountToken(String subject, String fragment) {
@@ -994,13 +898,6 @@ class BlocoLabIntegrationTest {
         var token = Pattern.compile("#" + fragment + "=([a-f0-9]{64})").matcher(sent.getValue().getText());
         assertThat(token.find()).isTrue();
         return token.group(1);
-    }
-
-    private AuthResponse confirmEmail(String token) throws Exception {
-        String response = mockMvc.perform(post("/api/auth/confirm-email").header("X-Account-Token", token))
-                .andExpect(status().isOk()).andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
-                .andReturn().getResponse().getContentAsString();
-        return json.readValue(response, AuthResponse.class);
     }
 
     private AuthResponse loginTestAccount(String email) throws Exception {

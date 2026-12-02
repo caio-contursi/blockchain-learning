@@ -645,15 +645,6 @@
     "requestError": "Something went wrong. Try again.",
     "incorrectCredentials": "Incorrect email or password",
     "loginRateLimited": "Too many attempts. Try again later.",
-    "confirmEmail": "Confirm your email",
-    "confirmEmailAction": "Confirm email and sign in",
-    "confirmEmailDescription": "Confirm that you own this email address to sign in to BlockLab.",
-    "unconfirmedDescription": "Use the confirmation link we sent you. You can ask for another one below.",
-    "checkEmail": "Check your email",
-    "checkEmailDescription": "If registration can proceed, we’ll send a confirmation link. Check your spam folder if you don’t see it.",
-    "resendConfirmation": "Resend confirmation",
-    "confirmationRequested": "If confirmation is still needed, we’ll send another link.",
-    "invalidConfirmation": "This confirmation link has expired or has already been used. Sign in to request another one.",
     "forgotPassword": "Forgot password?",
     "forgotTitle": "Recover your account",
     "forgotDescription": "Enter your email to request a password reset link.",
@@ -797,7 +788,7 @@
     ],
     [
       "Signing in and learning with an account",
-      "We use your email to confirm your account, help you recover access, and notify you if someone tries to register with your address. We store your full name, nickname, password hash, onboarding answers, lesson progress, scores, streak, and notification preference so you can keep learning on other devices. Adaptive assessments also record answers, response time, and changes of answer to adjust difficulty and show your results."
+      "We use your email to identify your account and help you recover access. We store your full name, nickname, password hash, onboarding answers, lesson progress, scores, streak, and notification preference so you can keep learning on other devices. Adaptive assessments also record answers, response time, and changes of answer to adjust difficulty and show your results."
     ],
     [
       "Why we use this data",
@@ -809,7 +800,7 @@
     ],
     [
       "How long we keep data",
-      "We keep account and learning data while you have an account. Email confirmation links expire after 24 hours, reset links after 30 minutes, and sessions after seven days. A periodic job removes expired credentials. Account deletion removes linked records from the live database. Where a deployment uses backups or has legal retention obligations, the privacy contact can explain the schedule and exceptions."
+      "We keep account and learning data while you have an account. Reset links expire after 30 minutes, and sessions expire after seven days. A periodic job removes expired credentials. Account deletion removes linked records from the live database. Where a deployment uses backups or has legal retention obligations, the privacy contact can explain the schedule and exceptions."
     ],
     [
       "Your choices and rights",

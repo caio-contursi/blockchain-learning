@@ -645,15 +645,6 @@
     "requestError": "Ocorreu um erro. Tente novamente.",
     "incorrectCredentials": "E-mail ou senha incorretos",
     "loginRateLimited": "Muitas tentativas. Tente novamente mais tarde.",
-    "confirmEmail": "Confirme seu e-mail",
-    "confirmEmailAction": "Confirmar e-mail e entrar",
-    "confirmEmailDescription": "Confirme que este endereço de e-mail é seu para entrar no BlockLab.",
-    "unconfirmedDescription": "Use o link de confirmação que enviamos. Você pode solicitar outro abaixo.",
-    "checkEmail": "Verifique seu e-mail",
-    "checkEmailDescription": "Se for possível concluir o cadastro, enviaremos um link de confirmação. Confira também a pasta de spam.",
-    "resendConfirmation": "Reenviar confirmação",
-    "confirmationRequested": "Se ainda for necessário confirmar o e-mail, enviaremos outro link.",
-    "invalidConfirmation": "Este link de confirmação expirou ou já foi usado. Entre para solicitar outro.",
     "forgotPassword": "Esqueceu a senha?",
     "forgotTitle": "Recupere sua conta",
     "forgotDescription": "Informe seu e-mail para solicitar um link de redefinição de senha.",
@@ -797,7 +788,7 @@
     ],
     [
       "Acesso e aprendizado com uma conta",
-      "Usamos seu e-mail para confirmar sua conta, ajudar a recuperar o acesso e avisar se alguém tentar se cadastrar com seu endereço. Guardamos seu nome completo, apelido, hash da senha, respostas iniciais, progresso das aulas, pontuações, sequência de estudo e preferência de notificações para você continuar em outros dispositivos. As avaliações adaptativas também registram respostas, tempo de resposta e trocas de alternativa para ajustar a dificuldade e mostrar seus resultados."
+      "Usamos seu e-mail para identificar sua conta e ajudar a recuperar o acesso. Guardamos seu nome completo, apelido, hash da senha, respostas iniciais, progresso das aulas, pontuações, sequência de estudo e preferência de notificações para você continuar em outros dispositivos. As avaliações adaptativas também registram respostas, tempo de resposta e trocas de alternativa para ajustar a dificuldade e mostrar seus resultados."
     ],
     [
       "Por que usamos esses dados",
@@ -809,7 +800,7 @@
     ],
     [
       "Por quanto tempo guardamos os dados",
-      "Guardamos dados de conta e aprendizagem enquanto a conta existir. Links de confirmação expiram após 24 horas, links de redefinição após 30 minutos e sessões após sete dias. Uma rotina remove credenciais vencidas. A exclusão da conta remove os registros vinculados do banco ativo. Caso a instalação use backups ou tenha obrigações legais de retenção, o contato de privacidade pode esclarecer os prazos e exceções."
+      "Guardamos dados de conta e aprendizagem enquanto a conta existir. Links de redefinição após 30 minutos e sessões após sete dias. Uma rotina remove credenciais vencidas. A exclusão da conta remove os registros vinculados do banco ativo. Caso a instalação use backups ou tenha obrigações legais de retenção, o contato de privacidade pode esclarecer os prazos e exceções."
     ],
     [
       "Suas escolhas e direitos",

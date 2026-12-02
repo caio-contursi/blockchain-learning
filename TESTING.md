@@ -7,7 +7,7 @@ mvn -B -ntp test
 node --test src/test/javascript
 ```
 
-A suíte Java usa H2 no modo PostgreSQL, um mock para o envio de e-mail e um servidor Gemini simulado na interface local. Ela verifica cadastro, confirmação, entrada, recuperação, sessões, perfil, exclusão, progresso e avaliações. Os testes JavaScript usam o executor nativo do Node 22 ou posterior para rotas e validação. O roteiro abaixo usa um banco local de teste e a caixa de entrada do Mailpit.
+A suíte Java usa H2 no modo PostgreSQL, um mock para o envio de e-mail e um servidor Gemini simulado na interface local. Ela verifica cadastro, entrada, recuperação, sessões, perfil, exclusão, progresso e avaliações. Os testes JavaScript usam o executor nativo do Node 22 ou posterior para rotas e validação. O roteiro abaixo usa um banco local de teste e a caixa de entrada do Mailpit.
 
 ## 1. Trilhas, aula e simuladores como visitante
 
@@ -29,14 +29,14 @@ curl -i http://localhost:8080/api/progress
 ## 2. Cadastro, entrada, recuperação e perfil
 
 1. Em uma instalação de teste com banco vazio, execute `docker compose up -d --build --wait`. Abra o [BlockLab](http://localhost:8080/) e a [caixa do Mailpit](http://localhost:8025/).
-2. Conclua a aula 1 como visitante e escolha **Salve seu progresso** ou **Entrar** e **Criar conta**. Use um nome fictício, o apelido `QaLearner` e o endereço `qa-sync@blocklab.test`. Digite uma senha curta para conferir as regras, depois use uma forte, como `Tr1lha!Nova-2026`. O formulário deve indicar que o e-mail foi encaminhado.
-3. Antes de confirmar, tente entrar com a senha correta e confira o aviso para confirmar o e-mail. Abra **Confirme seu e-mail no BlockLab** no Mailpit, siga o link e confirme no aplicativo. O apelido aparece no cabeçalho e a aula continua concluída. Reabra o mesmo link em outro perfil para verificar que o uso é único.
+2. Conclua a aula 1 como visitante e escolha **Salve seu progresso** ou **Entrar** e **Criar conta**. Use um nome fictício, o apelido `QaLearner` e o endereço `qa-sync@blocklab.test`. Digite uma senha curta para conferir as regras, depois use uma forte, como `Tr1lha!Nova-2026`. Ao concluir, o app já entra na conta sem enviar e-mail: confira que a caixa do Mailpit continua vazia.
+3. O apelido aparece no cabeçalho e a aula continua concluída.
 4. Saia e tente entrar com senha errada. A mensagem **E-mail ou senha incorretos** também aparece para um endereço inexistente. Entre com a senha correta. Abra a mesma conta em outro perfil, onde a trilha e o estado da aula devem aparecer após recarregar. A suíte automatizada verifica também o bloqueio `429` depois de cinco erros por e-mail e endereço de rede.
 5. Em outro perfil, abra **Entrar** e **Esqueci minha senha**. Solicite o e-mail de redefinição, abra o link no Mailpit e salve uma nova senha forte, como `P1sta!Forte-2026`. Reabra o link para verificar que ele foi consumido. Nas sessões anteriores, recarregue e confirme que elas foram encerradas. A senha antiga deve falhar e a nova deve entrar.
 6. Em **Configurações da conta**, edite o nome e mude o apelido para `QaLearnerNovo`. Confira o retorno da disponibilidade e salve. O cabeçalho mostra o novo apelido imediatamente. Entre em um segundo perfil e altere a senha em **Configurações da conta** no primeiro. O primeiro continua conectado e o segundo perde a sessão ao recarregar.
-7. Tente criar outra conta com o mesmo e-mail e um apelido livre. O formulário mostra a mesma mensagem de cadastro aceito. O Mailpit recebe o aviso **Tentativa de cadastro no BlockLab**, e a senha da conta continua válida.
+7. Tente criar outra conta com o mesmo e-mail e um apelido livre. O formulário mostra a mesma mensagem de cadastro aceito. Nenhum e-mail é enviado, e a senha da conta continua válida.
 
-A suíte automatizada cobre a expiração de 24 horas da confirmação e de 30 minutos da recuperação. Em um banco descartável também é possível ajustar `account_tokens.expires_at` para o passado, filtrando pelo titular e pela finalidade `CONFIRM_EMAIL` ou `RESET_PASSWORD`.
+A suíte automatizada cobre a expiração de 30 minutos da recuperação. Em um banco descartável também é possível ajustar `account_tokens.expires_at` para o passado, filtrando pelo titular e pela finalidade `RESET_PASSWORD`.
 
 ## 3. Privacidade, exclusão e contagens
 
@@ -81,7 +81,7 @@ UNION ALL SELECT 'telemetria', count(*) FROM assessment_item_telemetry WHERE ses
 2. Faça as oito perguntas, confira o melhor resultado e recarregue. Repita com uma nota menor e confira que a maior permanece. Durante o teste como visitante, as requisições não devem acessar `/api/progress` nem `/api/assessments/**`. Do teste, o navegador guarda só o melhor resultado.
 3. Ainda como visitante, vá ao **Laboratório**. A aula e os seis simuladores começam como **Não iniciado**. Abra a aula e volte ao Laboratório para ver **Em andamento**. Responda corretamente e confira **Concluído**.
 4. Abra os simuladores como visitante. Cada visita marca **Em andamento**. Depois de explorar um deles, use **Marcar laboratório como concluído** e confirme o selo **Concluído** após recarregar.
-5. Crie uma conta com um e-mail de teste e confirme o e-mail via Mailpit. Em um segundo perfil, obtenha uma nota menor e abra outro simulador antes de entrar com o mesmo e-mail e senha. A conta deve reunir o melhor resultado, as preferências e os novos selos sem desfazer atividades concluídas.
+5. Crie uma conta com um e-mail de teste. Em um segundo perfil, obtenha uma nota menor e abra outro simulador antes de entrar com o mesmo e-mail e senha. A conta deve reunir o melhor resultado, as preferências e os novos selos sem desfazer atividades concluídas.
 
 ## 6. Avaliações adaptativas e análise
 
@@ -135,7 +135,7 @@ As capturas ficam em `target/e2e/`. Os passos manuais acima cobrem também a lei
 
 ## 9. Primeiro diagnóstico adaptativo
 
-Use uma conta descartável, confirme o e-mail pelo Mailpit e entre. Para a verificação local, a aplicação pode funcionar com `GEMINI_API_KEY` vazio.
+Use uma conta descartável e entre. Para a verificação local, a aplicação pode funcionar com `GEMINI_API_KEY` vazio.
 
 1. Confira as boas-vindas com 40 perguntas, cerca de 15 minutos e o aviso sobre respostas, temporização, trocas de alternativa, confiança, IA opcional e estatísticas agregadas. Abra a página de privacidade e confira o mesmo aviso. Repita em PT-BR e EN.
 2. Escolha **Iniciar diagnóstico**. Selecione uma opção com as teclas 1–4 ou por toque, troque de alternativa, ajuste a confiança e confirme. O indicador avança sem recarregar a página. O gabarito fica disponível após a conclusão.
