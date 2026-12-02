@@ -203,6 +203,223 @@
   font-weight: 700;
 }
 
+.first-diagnostic {
+  width: min(100%, 54rem);
+}
+
+.first-diagnostic-notice {
+  display: grid;
+  gap: .65rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: .85rem;
+  background: var(--tinted-surface);
+}
+
+.first-diagnostic-notice a {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: 44px;
+  color: var(--accent-ink);
+  text-decoration: underline;
+}
+
+.first-diagnostic-progress {
+  display: grid;
+  gap: .5rem;
+}
+
+.first-diagnostic-progress progress {
+  width: 100%;
+}
+
+.quiz.first-diagnostic .quiz-stage h1 {
+  max-width: 40ch;
+  font-size: clamp(1.4rem, 3.5vw, 2.1rem);
+  line-height: 1.2;
+}
+
+.first-diagnostic .quiz-choice {
+  grid-template-columns: auto minmax(0, 1fr) 26px;
+  gap: .65rem;
+  border-color: var(--control-border);
+  overflow-wrap: anywhere;
+}
+
+.first-diagnostic .quiz-choice.is-chosen .quiz-key {
+  visibility: visible;
+}
+
+.first-diagnostic .quiz-check {
+  position: static;
+  transform: scale(0);
+}
+
+.first-diagnostic .quiz-choice.is-chosen .quiz-check {
+  transform: scale(1);
+}
+
+.first-diagnostic-confidence {
+  min-width: 0;
+  margin-block: 1rem;
+  padding: 0;
+  border: 0;
+}
+
+.first-diagnostic-confidence legend {
+  color: var(--ink);
+  font-size: .88rem;
+  font-weight: 650;
+}
+
+.first-diagnostic-confidence .confidence-bar {
+  margin-top: .45rem;
+  padding-top: 0;
+  border: 0;
+}
+
+.first-diagnostic-confidence .confidence-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  border-color: var(--control-border);
+}
+
+.first-diagnostic .button:disabled {
+  border-color: var(--line);
+  background: var(--tinted-surface);
+  color: var(--muted);
+  cursor: default;
+  box-shadow: none;
+}
+
+.first-diagnostic [data-diagnostic-error]:empty {
+  margin: 0;
+}
+
+.diagnostic-report {
+  gap: 1.75rem;
+}
+
+.diagnostic-report h2 {
+  margin-bottom: .65rem;
+  font-size: 1.22rem;
+}
+
+.diagnostic-report header p {
+  margin-top: .65rem;
+}
+
+.diagnostic-topic-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: .7rem;
+  padding: 0;
+  list-style: none;
+}
+
+.diagnostic-topic-result {
+  display: grid;
+  gap: .35rem;
+  padding: .8rem;
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+}
+
+.diagnostic-topic-result h3 {
+  font-size: 1rem;
+}
+
+.diagnostic-topic-result progress {
+  width: 100%;
+}
+
+.diagnostic-precision {
+  font-size: .84rem;
+}
+
+.diagnostic-result-highlights {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 1rem;
+}
+
+.diagnostic-result-highlights ul {
+  margin-top: .4rem;
+  padding-inline-start: 1.2rem;
+}
+
+.diagnostic-practice {
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: .85rem;
+  background: var(--tinted-surface);
+}
+
+.diagnostic-practice .button {
+  margin-top: .8rem;
+}
+
+.diagnostic-answer-review, .diagnostic-misconceptions {
+  display: grid;
+  gap: .6rem;
+  padding: 0;
+  list-style: none;
+}
+
+.diagnostic-misconceptions li, .diagnostic-answer-review details {
+  border: 1px solid var(--line);
+  border-radius: .7rem;
+  padding: .8rem 1rem;
+}
+
+.diagnostic-misconceptions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent-ink);
+  text-decoration: underline;
+}
+
+.diagnostic-misconceptions span {
+  display: block;
+  margin-top: .45rem;
+  color: var(--muted);
+}
+
+.diagnostic-answer-review summary {
+  min-height: 44px;
+  padding-block: .3rem;
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.diagnostic-answer-position {
+  margin-inline-end: .45rem;
+  color: var(--accent-ink);
+  font-size: .83rem;
+}
+
+.diagnostic-answer-review dl {
+  display: grid;
+  gap: .45rem;
+  margin-block: .55rem;
+}
+
+.diagnostic-answer-review dt {
+  font-size: .83rem;
+  font-weight: 700;
+}
+
+.diagnostic-answer-review dd {
+  margin: 0;
+}
+
+.diagnostic-review-tip {
+  margin-top: .4rem;
+}
+
 .section-progress {
   padding: .15rem .45rem;
   border-radius: .45rem;

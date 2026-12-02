@@ -1,5 +1,6 @@
 package br.com.blocolab.controller;
 
+import br.com.blocolab.domain.AppUserEntity;
 import br.com.blocolab.service.AccountService;
 import br.com.blocolab.service.AdaptiveAiAssessmentService;
 import br.com.blocolab.service.AdaptiveAiAssessmentService.AdaptiveDashboardResponse;
@@ -7,14 +8,22 @@ import br.com.blocolab.service.AdaptiveAiAssessmentService.AssessmentRunDto;
 import br.com.blocolab.service.AdaptiveAiAssessmentService.StartAssessmentRequest;
 import br.com.blocolab.service.AdaptiveAiAssessmentService.SubmitAssessmentItemRequest;
 import br.com.blocolab.service.AdaptiveAiAssessmentService.SubmitItemResponse;
+import br.com.blocolab.service.FirstDiagnosticService;
+import br.com.blocolab.service.FirstDiagnosticService.Answer;
+import br.com.blocolab.service.FirstDiagnosticService.DiagnosticState;
+import jakarta.validation.Valid;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Locale;
 import java.util.UUID;
 
 @RestController
@@ -24,10 +33,34 @@ public class AdaptiveAssessmentController {
 
     private final AdaptiveAiAssessmentService assessmentService;
     private final AccountService accounts;
+    private final FirstDiagnosticService firstDiagnostic;
 
-    public AdaptiveAssessmentController(AdaptiveAiAssessmentService assessmentService, AccountService accounts) {
+    public AdaptiveAssessmentController(AdaptiveAiAssessmentService assessmentService, AccountService accounts,
+                                        FirstDiagnosticService firstDiagnostic) {
         this.assessmentService = assessmentService;
         this.accounts = accounts;
+        this.firstDiagnostic = firstDiagnostic;
+    }
+
+    @PostMapping("/first-diagnostic")
+    public ResponseEntity<DiagnosticState> startFirstDiagnostic(
+            @RequestAttribute("authenticatedUser") AppUserEntity user, Locale locale
+    ) {
+        return diagnosticResponse(firstDiagnostic.start(user.getLearnerSessionId(), locale));
+    }
+
+    @GetMapping("/first-diagnostic/current")
+    public ResponseEntity<DiagnosticState> getFirstDiagnostic(
+            @RequestAttribute("authenticatedUser") AppUserEntity user, Locale locale
+    ) {
+        return diagnosticResponse(firstDiagnostic.current(user.getLearnerSessionId(), locale));
+    }
+
+    @PostMapping("/first-diagnostic/answer")
+    public ResponseEntity<DiagnosticState> answerFirstDiagnostic(
+            @RequestAttribute("authenticatedUser") AppUserEntity user, @Valid @RequestBody Answer answer, Locale locale
+    ) {
+        return diagnosticResponse(firstDiagnostic.answer(user.getLearnerSessionId(), answer, locale));
     }
 
     @GetMapping("/sessions/{sessionId}/dashboard")
@@ -58,5 +91,9 @@ public class AdaptiveAssessmentController {
             @RequestBody SubmitAssessmentItemRequest request
     ) {
         return assessmentService.submitAssessmentItem(accounts.lockLearningSession(sessionId), runId, request);
+    }
+
+    private ResponseEntity<DiagnosticState> diagnosticResponse(DiagnosticState state) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(state);
     }
 }

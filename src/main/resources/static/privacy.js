@@ -13,6 +13,10 @@ export async function renderPrivacy(container) {
       ${message('privacySections').map(([title, body]) => `
         <section><h2>${title}</h2><p>${body}</p></section>
       `).join('')}
+      <section id="diagnostic-privacy">
+        <h2>${message('firstDiagnostic.title')}</h2>
+        <p>${message('firstDiagnostic.consent')}</p>
+      </section>
       <section id="ai-privacy" hidden>
         <h2>${message('aiPrivacyTitle')}</h2>
         <p>${message('aiPrivacyBody')}</p>

@@ -16,3 +16,6 @@ management:
   health:
     mail:
       enabled: false
+blocolab:
+  calibration:
+    cron: "-"

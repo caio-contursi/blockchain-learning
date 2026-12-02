@@ -5,6 +5,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+import java.time.Instant;
 import java.util.List;
 
 @Entity
@@ -26,6 +27,15 @@ public class AdaptiveQuestionEntity {
 
     @Column(name = "difficulty_b", nullable = false)
     private double difficultyB;
+
+    @Column(name = "guessing_c", nullable = false)
+    private double guessingC;
+
+    @Column(nullable = false, length = 12)
+    private String status;
+
+    @Column(name = "calibrated_at")
+    private Instant calibratedAt;
 
     @Column(name = "is_diagnostic", nullable = false)
     private boolean diagnostic;
@@ -66,6 +76,27 @@ public class AdaptiveQuestionEntity {
     @Column(name = "remediation_tip", nullable = false, columnDefinition = "TEXT")
     private String remediationTip;
 
+    @Column(name = "prompt_en", columnDefinition = "TEXT")
+    private String promptEn;
+
+    @Column(name = "option_0_en", columnDefinition = "TEXT")
+    private String option0En;
+
+    @Column(name = "option_1_en", columnDefinition = "TEXT")
+    private String option1En;
+
+    @Column(name = "option_2_en", columnDefinition = "TEXT")
+    private String option2En;
+
+    @Column(name = "option_3_en", columnDefinition = "TEXT")
+    private String option3En;
+
+    @Column(name = "explanation_en", columnDefinition = "TEXT")
+    private String explanationEn;
+
+    @Column(name = "remediation_tip_en", columnDefinition = "TEXT")
+    private String remediationTipEn;
+
     public AdaptiveQuestionEntity() {
     }
 
@@ -103,6 +134,18 @@ public class AdaptiveQuestionEntity {
         return difficultyB;
     }
 
+    public double getGuessingC() {
+        return guessingC;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public Instant getCalibratedAt() {
+        return calibratedAt;
+    }
+
     public boolean isDiagnostic() {
         return diagnostic;
     }
@@ -121,5 +164,22 @@ public class AdaptiveQuestionEntity {
 
     public String getRemediationTip() {
         return remediationTip;
+    }
+
+    public String getPromptEn() {
+        return promptEn;
+    }
+
+    public List<String> getOptionsEn() {
+        return option0En == null || option1En == null || option2En == null || option3En == null
+                ? List.of() : List.of(option0En, option1En, option2En, option3En);
+    }
+
+    public String getExplanationEn() {
+        return explanationEn;
+    }
+
+    public String getRemediationTipEn() {
+        return remediationTipEn;
     }
 }

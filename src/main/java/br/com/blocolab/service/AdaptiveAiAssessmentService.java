@@ -24,11 +24,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.io.IOException;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -43,11 +39,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
 
 @Service
@@ -371,7 +363,7 @@ public class AdaptiveAiAssessmentService {
         this.reaBlockchainService = reaBlockchainService;
         this.objectMapper = objectMapper;
         this.geminiAnalysis = new GeminiAnalysis(geminiApiKey, geminiModel, objectMapper,
-                URI.create("https://generativelanguage.googleapis.com/v1beta/models/"), Duration.ofSeconds(10));
+                GeminiJsonClient.MODEL_BASE, Duration.ofSeconds(10));
     }
 
     @Transactional
@@ -405,14 +397,22 @@ public class AdaptiveAiAssessmentService {
                     ));
         }
 
+        List<AssessmentItemTelemetryEntity> recentTelemetryEntities = telemetryRepository
+                .findBySessionIdOrderByAnsweredAtDesc(sessionId);
         List<AssessmentRunEntity> runs = runRepository.findBySessionIdOrderByCreatedAtDesc(sessionId);
+        Set<UUID> privateRunIds = runs.stream().filter(FirstDiagnosticService::awaitsCompletion)
+                .map(AssessmentRunEntity::getId).collect(Collectors.toSet());
+        recentTelemetryEntities = recentTelemetryEntities.stream()
+                .filter(item -> !privateRunIds.contains(item.getRunId())).toList();
         boolean diagnosticCompleted = runs.stream()
-                .anyMatch(r -> "DIAGNOSTIC".equals(r.getAssessmentType()) && "COMPLETED".equals(r.getStatus()));
+                .anyMatch(r -> ("DIAGNOSTIC".equals(r.getAssessmentType()) || FirstDiagnosticService.isFirstDiagnostic(r))
+                        && "COMPLETED".equals(r.getStatus()));
 
         int currentGlobalLevel = computeGlobalLevel(runs, masteryMap.values());
+        AbilityEstimator.Profile ability = AbilityEstimator.estimateProfile(
+                AssessmentAbilityHistory.fromRuns(runs, recentTelemetryEntities, this::readQuestionsJson));
 
         List<ConceptMasteryDto> conceptStats = new ArrayList<>();
-        double thetaSum = 0.0;
         double masterySum = 0.0;
 
         for (ConceptEntity concept : concepts) {
@@ -420,7 +420,7 @@ public class AdaptiveAiAssessmentService {
             List<LabMissionDto> cm = missionsByConcept.getOrDefault(concept.getId(), List.of());
             int doneCount = (int) cm.stream().filter(LabMissionDto::completed).count();
 
-            thetaSum += m.getTheta();
+            AbilityEstimator.Estimate topic = ability.forTopic(concept.getId());
             masterySum += m.getMasteryProb();
 
             String errorDesc = m.getDominantErrorTag() != null
@@ -430,7 +430,8 @@ public class AdaptiveAiAssessmentService {
             conceptStats.add(new ConceptMasteryDto(
                     concept.getId(),
                     concept.getActivityTitle(),
-                    round2(m.getTheta()),
+                    round2(topic.theta()),
+                    round2(topic.standardError()),
                     (int) Math.round(m.getMasteryProb() * 100.0),
                     m.getUnlockedLevel(),
                     m.getAttemptsCount(),
@@ -445,9 +446,6 @@ public class AdaptiveAiAssessmentService {
                     cm.size()
             ));
         }
-
-        List<AssessmentItemTelemetryEntity> recentTelemetryEntities = telemetryRepository
-                .findBySessionIdOrderByAnsweredAtDesc(sessionId);
 
         long globalAvgTime = recentTelemetryEntities.isEmpty() ? 0 : Math.round(
                 recentTelemetryEntities.stream().mapToLong(AssessmentItemTelemetryEntity::getResponseTimeMs).average().orElse(0)
@@ -501,12 +499,11 @@ public class AdaptiveAiAssessmentService {
                 .toList();
 
         Optional<AssessmentRunDto> activeRun = runs.stream()
-                .filter(r -> "IN_PROGRESS".equals(r.getStatus()))
+                .filter(r -> "IN_PROGRESS".equals(r.getStatus()) && !FirstDiagnosticService.isFirstDiagnostic(r))
                 .findFirst()
                 .map(this::toRunDto);
 
         int overallMastery = concepts.isEmpty() ? 0 : (int) Math.round((masterySum / concepts.size()) * 100.0);
-        double overallTheta = concepts.isEmpty() ? 0.0 : round2(thetaSum / concepts.size());
 
         String aiSummary = buildGlobalAiNarrative(
                 diagnosticCompleted,
@@ -527,7 +524,8 @@ public class AdaptiveAiAssessmentService {
                 currentGlobalLevel,
                 LEVEL_TITLES.getOrDefault(currentGlobalLevel, "Nível " + currentGlobalLevel),
                 overallMastery,
-                overallTheta,
+                round2(ability.overall().theta()),
+                round2(ability.overall().standardError()),
                 globalAvgTime,
                 hesitationRate,
                 calibrationScore,
@@ -578,7 +576,7 @@ public class AdaptiveAiAssessmentService {
         // Se já houver uma avaliação do mesmo tipo em andamento, retoma
         List<AssessmentRunEntity> existingRuns = runRepository.findBySessionIdOrderByCreatedAtDesc(sessionId);
         for (AssessmentRunEntity run : existingRuns) {
-            if ("IN_PROGRESS".equals(run.getStatus())) {
+            if ("IN_PROGRESS".equals(run.getStatus()) && !FirstDiagnosticService.isFirstDiagnostic(run)) {
                 if (run.getAssessmentType().equals(type)) {
                     return toRunDto(run);
                 } else {
@@ -639,12 +637,18 @@ public class AdaptiveAiAssessmentService {
 
     @Transactional
     public SubmitItemResponse submitAssessmentItem(UUID sessionId, UUID runId, SubmitAssessmentItemRequest request) {
+        // Recompute from history only after earlier submissions for this learner commit.
+        sessionRepository.lockById(sessionId)
+                .orElseThrow(() -> new IllegalArgumentException("Sessão não encontrada."));
         ensureSessionAndMasteryInitialized(sessionId);
         AssessmentRunEntity run = runRepository.findById(runId)
                 .orElseThrow(() -> new IllegalArgumentException("Avaliação não encontrada: " + runId));
 
         if (!run.getSessionId().equals(sessionId)) {
             throw new IllegalArgumentException("Esta avaliação pertence a outra sessão.");
+        }
+        if (FirstDiagnosticService.isFirstDiagnostic(run)) {
+            throw new IllegalArgumentException("Use a rota do primeiro diagnóstico.");
         }
 
         List<GeneratedQuestionItem> questions = readQuestionsJson(run.getQuestionsJson());
@@ -671,78 +675,17 @@ public class AdaptiveAiAssessmentService {
             );
         }
 
-        boolean isCorrect = request.selectedOption() == question.correctIndex();
-        long responseTimeMs = Math.max(250L, Math.min(300_000L, request.responseTimeMs()));
-        int switches = Math.max(0, request.optionSwitches());
-        String confidence = normalizeConfidence(request.confidenceLevel());
-        String behaviorFlag = classifyQuestionBehavior(isCorrect, responseTimeMs, switches, confidence);
-        String errorTag = isCorrect ? null : extractErrorTag(question, request.selectedOption());
-
         LearnerConceptMasteryEntity mastery = masteryRepository
                 .findBySessionIdAndConceptId(sessionId, question.conceptId())
                 .orElseThrow();
-
-        double thetaBefore = mastery.getTheta();
-        double updatedTheta = updateIrtTheta(
-                thetaBefore,
-                question.discriminationA(),
-                question.difficultyB(),
-                isCorrect,
-                behaviorFlag
-        );
-        double updatedMastery = updateBktMastery(
-                mastery.getMasteryProb(),
-                isCorrect,
-                behaviorFlag
-        );
-
-        int prevAttempts = mastery.getAttemptsCount();
-        int newAttempts = prevAttempts + 1;
-        long newAvgTime = Math.round(((mastery.getAvgResponseTimeMs() * (double) prevAttempts) + responseTimeMs) / newAttempts);
-        double newAvgSwitches = ((mastery.getAvgOptionSwitches() * prevAttempts) + switches) / newAttempts;
-
-        mastery.setTheta(updatedTheta);
-        mastery.setMasteryProb(updatedMastery);
-        mastery.setAttemptsCount(newAttempts);
-        if (isCorrect) {
-            mastery.setCorrectCount(mastery.getCorrectCount() + 1);
-            mastery.setCurrentStreak(mastery.getCurrentStreak() + 1);
-            if (updatedMastery >= 0.72 && Objects.equals(mastery.getDominantErrorTag(), errorTag)) {
-                mastery.setDominantErrorTag(null);
-            } else if (mastery.getCurrentStreak() >= 2) {
-                mastery.setDominantErrorTag(null);
-            }
-        } else {
-            mastery.setCurrentStreak(0);
-            if (errorTag != null) {
-                mastery.setDominantErrorTag(errorTag);
-            }
-        }
-        mastery.setAvgResponseTimeMs(newAvgTime);
-        mastery.setAvgOptionSwitches(newAvgSwitches);
-        mastery.setLastBehaviorProfile(behaviorFlag);
-        mastery.setUnlockedLevel(computeConceptUnlockedLevel(updatedTheta, updatedMastery));
-        mastery.setUpdatedAt(Instant.now());
+        var evidence = AssessmentAbilityHistory.fromRuns(
+                runRepository.findBySessionIdOrderByCreatedAtDesc(sessionId).stream()
+                        .filter(historyRun -> !FirstDiagnosticService.awaitsCompletion(historyRun)).toList(),
+                telemetryRepository.findBySessionIdAndConceptId(sessionId, question.conceptId()),
+                this::readQuestionsJson);
+        var telemetry = scoreAnswer(run, question, request, evidence, mastery.getMasteryProb());
+        applyAnswerToMastery(mastery, telemetry);
         masteryRepository.save(mastery);
-
-        AssessmentItemTelemetryEntity telemetry = new AssessmentItemTelemetryEntity();
-        telemetry.setRunId(runId);
-        telemetry.setSessionId(sessionId);
-        telemetry.setQuestionId(question.id());
-        telemetry.setConceptId(question.conceptId());
-        telemetry.setDifficultyLevel(question.difficultyLevel());
-        telemetry.setSelectedOption(request.selectedOption());
-        telemetry.setCorrectIndex(question.correctIndex());
-        telemetry.setCorrect(isCorrect);
-        telemetry.setResponseTimeMs(responseTimeMs);
-        telemetry.setOptionSwitches(switches);
-        telemetry.setConfidenceLevel(confidence);
-        telemetry.setDetectedErrorTag(errorTag);
-        telemetry.setBehaviorFlag(behaviorFlag);
-        telemetry.setThetaBefore(thetaBefore);
-        telemetry.setThetaAfter(updatedTheta);
-        telemetry.setMasteryAfter(updatedMastery);
-        telemetry.setAnsweredAt(Instant.now());
         telemetryRepository.save(telemetry);
 
         List<AssessmentItemTelemetryEntity> runItems = telemetryRepository.findByRunIdOrderByIdAsc(runId);
@@ -760,20 +703,83 @@ public class AdaptiveAiAssessmentService {
         runRepository.save(run);
 
         return new SubmitItemResponse(
-                isCorrect,
+                telemetry.isCorrect(),
                 question.correctIndex(),
                 question.explanation(),
                 question.remediationTip(),
-                behaviorFlag,
-                errorTag,
-                round2(thetaBefore),
-                round2(updatedTheta),
-                (int) Math.round(updatedMastery * 100.0),
+                telemetry.getBehaviorFlag(),
+                telemetry.getDetectedErrorTag(),
+                round2(telemetry.getThetaBefore()),
+                round2(telemetry.getThetaAfter()),
+                (int) Math.round(telemetry.getMasteryAfter() * 100.0),
                 toRunDto(run)
         );
     }
 
-    // ==================== Psicometria IRT 2PL + BKT + Regras de Progressão ====================
+    AssessmentItemTelemetryEntity scoreAnswer(
+            AssessmentRunEntity run,
+            GeneratedQuestionItem question,
+            SubmitAssessmentItemRequest request,
+            List<AbilityEstimator.Observation> priorTopicEvidence,
+            double priorMastery
+    ) {
+        boolean correct = request.selectedOption() == question.correctIndex();
+        long responseTimeMs = Math.clamp(request.responseTimeMs(), 250L, 300_000L);
+        int switches = Math.max(0, request.optionSwitches());
+        String confidence = normalizeConfidence(request.confidenceLevel());
+        String behavior = classifyQuestionBehavior(correct, responseTimeMs, switches, confidence);
+        var evidence = new ArrayList<>(priorTopicEvidence);
+        evidence.add(AssessmentAbilityHistory.observation(question, correct));
+
+        var telemetry = new AssessmentItemTelemetryEntity();
+        telemetry.setRunId(run.getId());
+        telemetry.setSessionId(run.getSessionId());
+        telemetry.setQuestionId(question.id());
+        telemetry.setConceptId(question.conceptId());
+        telemetry.setDifficultyLevel(question.difficultyLevel());
+        telemetry.setSelectedOption(request.selectedOption());
+        telemetry.setCorrectIndex(question.correctIndex());
+        telemetry.setCorrect(correct);
+        telemetry.setResponseTimeMs(responseTimeMs);
+        telemetry.setOptionSwitches(switches);
+        telemetry.setConfidenceLevel(confidence);
+        telemetry.setDetectedErrorTag(correct ? null : extractErrorTag(question, request.selectedOption()));
+        telemetry.setBehaviorFlag(behavior);
+        telemetry.setThetaBefore(AbilityEstimator.estimate(priorTopicEvidence).theta());
+        telemetry.setThetaAfter(AbilityEstimator.estimate(evidence).theta());
+        telemetry.setMasteryAfter(updateBktMastery(priorMastery, correct, behavior));
+        telemetry.setAnsweredAt(Instant.now());
+        return telemetry;
+    }
+
+    void applyAnswerToMastery(LearnerConceptMasteryEntity mastery, AssessmentItemTelemetryEntity answer) {
+        String behavior = answer.getBehaviorFlag();
+        double probability = updateBktMastery(mastery.getMasteryProb(), answer.isCorrect(), behavior);
+        int previousAttempts = mastery.getAttemptsCount();
+        int attempts = previousAttempts + 1;
+        mastery.setAttemptsCount(attempts);
+        mastery.setAvgResponseTimeMs(Math.round(
+                (mastery.getAvgResponseTimeMs() * (double) previousAttempts + answer.getResponseTimeMs()) / attempts));
+        mastery.setAvgOptionSwitches(
+                (mastery.getAvgOptionSwitches() * previousAttempts + answer.getOptionSwitches()) / attempts);
+        mastery.setTheta(answer.getThetaAfter());
+        mastery.setMasteryProb(probability);
+        if (answer.isCorrect()) {
+            mastery.setCorrectCount(mastery.getCorrectCount() + 1);
+            mastery.setCurrentStreak(mastery.getCurrentStreak() + 1);
+            if (mastery.getCurrentStreak() >= 2) {
+                mastery.setDominantErrorTag(null);
+            }
+        } else {
+            mastery.setCurrentStreak(0);
+            if (answer.getDetectedErrorTag() != null) mastery.setDominantErrorTag(answer.getDetectedErrorTag());
+        }
+        mastery.setLastBehaviorProfile(behavior);
+        mastery.setUnlockedLevel(AbilityEstimator.unlockedLevel(answer.getThetaAfter(), probability, mastery.getUnlockedLevel()));
+        mastery.setUpdatedAt(Instant.now());
+    }
+
+    // ==================== BKT e regras de progressão ====================
 
     private String classifyQuestionBehavior(
             boolean isCorrect,
@@ -803,27 +809,6 @@ public class AdaptiveAiAssessmentService {
         }
     }
 
-    private double updateIrtTheta(
-            double theta,
-            double a,
-            double b,
-            boolean isCorrect,
-            String behaviorFlag
-    ) {
-        double p = 1.0 / (1.0 + Math.exp(-a * (theta - b)));
-        double y = isCorrect ? 1.0 : 0.0;
-        double weight = switch (behaviorFlag) {
-            case "MAESTRIA_FLUIDA" -> 1.15;
-            case "ACERTO_INCERTO" -> 0.65;
-            case "CHUTE_IMPULSIVO" -> 0.85;
-            case "CONCEPCAO_EQUIVOCADA" -> 1.20;
-            default -> 1.0;
-        };
-        double fisherInfo = a * a * p * (1.0 - p);
-        double step = (0.58 * weight * a * (y - p)) / (1.0 + 0.25 * fisherInfo);
-        return Math.max(-3.0, Math.min(3.0, theta + step));
-    }
-
     private double updateBktMastery(double priorL, boolean isCorrect, String behaviorFlag) {
         double pGuess = switch (behaviorFlag) {
             case "ACERTO_INCERTO" -> 0.35;
@@ -849,14 +834,6 @@ public class AdaptiveAiAssessmentService {
         }
         double next = posterior + (1.0 - posterior) * pTransit;
         return Math.max(0.05, Math.min(0.98, next));
-    }
-
-    private int computeConceptUnlockedLevel(double theta, double masteryProb) {
-        if (theta >= 1.45 && masteryProb >= 0.84) return 5;
-        if (theta >= 0.80 && masteryProb >= 0.73) return 4;
-        if (theta >= 0.10 && masteryProb >= 0.58) return 3;
-        if (theta >= -0.65 && masteryProb >= 0.42) return 2;
-        return 1;
     }
 
     private int computeGlobalLevel(
@@ -1235,9 +1212,13 @@ public class AdaptiveAiAssessmentService {
     // ==================== Narrativa Analítica de IA (+ Conector Gemini Opcional) ====================
 
     record AnonymousAssessmentScores(int scorePercent, int levelBefore, int levelAfter) {}
-    record AssessmentNarrative(String ptBr, String en) {}
+    public record AssessmentNarrative(String ptBr, String en) {}
 
-    private String writeAssessmentNarrative(AssessmentNarrative narrative) {
+    Optional<AssessmentNarrative> summarizeScores(AnonymousAssessmentScores scores) {
+        return geminiAnalysis.summarize(scores);
+    }
+
+    String writeAssessmentNarrative(AssessmentNarrative narrative) {
         try {
             return BILINGUAL_DIAGNOSIS + objectMapper.writeValueAsString(narrative);
         } catch (JsonProcessingException exception) {
@@ -1268,7 +1249,6 @@ public class AdaptiveAiAssessmentService {
     }
 
     static final class GeminiAnalysis {
-        private static final String DEFAULT_MODEL = "gemini-2.5-flash";
         private static final String INSTRUCTIONS = """
                 Escreva até três frases por idioma para uma plataforma de aprendizagem de blockchain.
                 Explique a pontuação e a evolução de nível calculada pelo sistema e sugira um próximo passo geral.
@@ -1276,68 +1256,22 @@ public class AdaptiveAiAssessmentService {
                 Responda com um objeto JSON com dois campos de texto simples: ptBr (português brasileiro) e en (inglês).
                 """;
 
-        private final String apiKey;
-        private final ObjectMapper json;
-        private final Duration timeout;
-        private final URI endpoint;
-        private final HttpClient httpClient;
+        private final GeminiJsonClient client;
 
         GeminiAnalysis(String apiKey, String model, ObjectMapper json, URI modelBase, Duration timeout) {
-            this.apiKey = apiKey.strip();
-            this.json = json;
-            this.timeout = timeout;
-            String selectedModel = model.isBlank() ? DEFAULT_MODEL : model.strip();
-            this.endpoint = selectedModel.matches("[a-zA-Z0-9][a-zA-Z0-9._-]*")
-                    ? modelBase.resolve("./" + selectedModel + ":generateContent") : null;
-            this.httpClient = this.apiKey.isEmpty() || endpoint == null
-                    ? null : HttpClient.newBuilder().connectTimeout(timeout).build();
+            this.client = new GeminiJsonClient(apiKey, model, json, modelBase, timeout);
         }
 
         Optional<AssessmentNarrative> summarize(AnonymousAssessmentScores scores) {
-            if (httpClient == null) return Optional.empty();
-            CompletableFuture<HttpResponse<String>> pending = null;
-            try {
-                Map<String, Object> body = Map.of(
-                        "systemInstruction", Map.of("parts", List.of(Map.of("text", INSTRUCTIONS))),
-                        "contents", List.of(Map.of("parts", List.of(Map.of("text", json.writeValueAsString(scores))))),
-                        "generationConfig", Map.of("responseMimeType", "application/json")
-                );
-                HttpRequest request = HttpRequest.newBuilder(endpoint)
-                        .timeout(timeout)
-                        .header("x-goog-api-key", apiKey)
-                        .header("Content-Type", "application/json")
-                        .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)))
-                        .build();
-                pending = httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString());
-                HttpResponse<String> response = pending.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
-                if (response.statusCode() != 200) return Optional.empty();
-
-                JsonNode root = json.readTree(response.body());
-                if (root == null) return Optional.empty();
-                JsonNode candidate = root.path("candidates").path(0);
-                String finishReason = candidate.path("finishReason").asText("STOP");
-                if (!"STOP".equals(finishReason)) return Optional.empty();
-                List<String> parts = new ArrayList<>();
-                for (JsonNode part : candidate.path("content").path("parts")) {
-                    JsonNode text = part.path("text");
-                    if (text.isTextual() && !part.path("thought").asBoolean()) parts.add(text.asText().strip());
+            return client.request(INSTRUCTIONS, scores).flatMap(summary -> {
+                if (!summary.path("ptBr").isTextual() || !summary.path("en").isTextual()) return Optional.empty();
+                String ptBr = summary.path("ptBr").asText().strip();
+                String en = summary.path("en").asText().strip();
+                if (ptBr.isEmpty() || en.isEmpty() || ptBr.length() > 1_500 || en.length() > 1_500) {
+                    return Optional.empty();
                 }
-                JsonNode summary = json.readTree(String.join(" ", parts));
-                if (summary != null && summary.path("ptBr").isTextual() && summary.path("en").isTextual()) {
-                    String ptBr = summary.path("ptBr").asText().strip();
-                    String en = summary.path("en").asText().strip();
-                    if (!ptBr.isEmpty() && !en.isEmpty() && ptBr.length() <= 1_500 && en.length() <= 1_500) {
-                        return Optional.of(new AssessmentNarrative(ptBr, en));
-                    }
-                }
-            } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-            } catch (IOException | ExecutionException | TimeoutException | IllegalArgumentException ignored) {
-                // Fall back without logging provider responses or configuration secrets.
-            } finally {
-                if (pending != null && !pending.isDone()) pending.cancel(true);
-            }
-            return Optional.empty();
+                return Optional.of(new AssessmentNarrative(ptBr, en));
+            });
         }
     }
 
@@ -1476,7 +1410,7 @@ public class AdaptiveAiAssessmentService {
         };
     }
 
-    private void ensureSessionAndMasteryInitialized(UUID sessionId) {
+    void ensureSessionAndMasteryInitialized(UUID sessionId) {
         if (!sessionRepository.existsById(sessionId)) {
             sessionRepository.save(new LearnerSessionEntity(sessionId, Instant.now()));
         }
@@ -1490,7 +1424,7 @@ public class AdaptiveAiAssessmentService {
                 LearnerConceptMasteryEntity m = new LearnerConceptMasteryEntity();
                 m.setSessionId(sessionId);
                 m.setConceptId(concept.getId());
-                m.setTheta(-0.5);
+                m.setTheta(0.0);
                 m.setMasteryProb(0.25);
                 m.setUnlockedLevel(1);
                 m.setUpdatedAt(Instant.now());
@@ -1522,13 +1456,18 @@ public class AdaptiveAiAssessmentService {
         return null;
     }
 
-    private GeneratedQuestionItem fromEntity(AdaptiveQuestionEntity e) {
+    GeneratedQuestionItem fromEntity(AdaptiveQuestionEntity e) {
         List<String> tags = List.of(
                 e.getErrorTagForOption(0) != null ? e.getErrorTagForOption(0) : "",
                 e.getErrorTagForOption(1) != null ? e.getErrorTagForOption(1) : "",
                 e.getErrorTagForOption(2) != null ? e.getErrorTagForOption(2) : "",
                 e.getErrorTagForOption(3) != null ? e.getErrorTagForOption(3) : ""
         );
+        List<String> optionsEn = e.getOptionsEn();
+        QuestionCopy english = e.getPromptEn() != null && !optionsEn.isEmpty()
+                && e.getExplanationEn() != null && e.getRemediationTipEn() != null
+                ? new QuestionCopy(e.getPromptEn(), optionsEn, e.getExplanationEn(), e.getRemediationTipEn())
+                : ENGLISH_BANK.get(e.getId());
         return new GeneratedQuestionItem(
                 e.getId(),
                 e.getConceptId(),
@@ -1540,7 +1479,9 @@ public class AdaptiveAiAssessmentService {
                 e.getCorrectIndex(),
                 tags,
                 e.getExplanation(),
-                e.getRemediationTip()
+                e.getRemediationTip(),
+                english,
+                e.getGuessingC()
         );
     }
 
@@ -1599,7 +1540,7 @@ public class AdaptiveAiAssessmentService {
         return new QuestionCopy(translated.prompt(), translated.options(), null, null);
     }
 
-    private String writeQuestionsJson(List<GeneratedQuestionItem> items) {
+    String writeQuestionsJson(List<GeneratedQuestionItem> items) {
         try {
             return objectMapper.writeValueAsString(items);
         } catch (JsonProcessingException ex) {
@@ -1607,7 +1548,7 @@ public class AdaptiveAiAssessmentService {
         }
     }
 
-    private List<GeneratedQuestionItem> readQuestionsJson(String json) {
+    List<GeneratedQuestionItem> readQuestionsJson(String json) {
         try {
             return objectMapper.readValue(json, new TypeReference<List<GeneratedQuestionItem>>() {});
         } catch (JsonProcessingException ex) {
@@ -1633,19 +1574,24 @@ public class AdaptiveAiAssessmentService {
             List<String> errorTags,
             String explanation,
             String remediationTip,
-            QuestionCopy english
+            QuestionCopy english,
+            Double guessingC
     ) {
+        public GeneratedQuestionItem {
+            if (guessingC == null) guessingC = AbilityEstimator.DEFAULT_GUESSING;
+        }
+
         private GeneratedQuestionItem(
                 String id, String conceptId, int difficultyLevel, double discriminationA, double difficultyB,
                 String prompt, List<String> options, int correctIndex, List<String> errorTags, String explanation, String remediationTip
         ) {
             this(id, conceptId, difficultyLevel, discriminationA, difficultyB, prompt, options, correctIndex, errorTags,
-                    explanation, remediationTip, null);
+                    explanation, remediationTip, null, AbilityEstimator.DEFAULT_GUESSING);
         }
 
         private GeneratedQuestionItem withEnglish(QuestionCopy translated) {
             return new GeneratedQuestionItem(id, conceptId, difficultyLevel, discriminationA, difficultyB, prompt,
-                    options, correctIndex, errorTags, explanation, remediationTip, translated);
+                    options, correctIndex, errorTags, explanation, remediationTip, translated, guessingC);
         }
     }
 
@@ -1666,6 +1612,7 @@ public class AdaptiveAiAssessmentService {
             String conceptId,
             String title,
             double theta,
+            double thetaStandardError,
             int masteryPercent,
             int unlockedLevel,
             int attemptsCount,
@@ -1758,6 +1705,7 @@ public class AdaptiveAiAssessmentService {
             String globalLevelTitle,
             int overallMasteryPercent,
             double overallTheta,
+            double overallThetaStandardError,
             long avgResponseTimeMs,
             double hesitationRate,
             int calibrationScore,

@@ -31,6 +31,7 @@ import {
 } from './progress.js';
 import { countLearningEvent } from './analytics.js';
 import { renderDiagnosticLanding, renderKnowledgeDiagnostic, resetDiagnosticAttempt } from './diagnostic.js';
+import { loadFirstDiagnostic, renderFirstDiagnostic } from './first-diagnostic.js';
 import { renderHome } from './home.js';
 import { renderPrivacy, renderSettings } from './privacy.js';
 import {
@@ -147,6 +148,8 @@ let pendingAccountLink = null;
 let previousRoute = null;
 let cleanupHome;
 let cleanupLabTour;
+let cleanupFirstDiagnostic;
+let firstDiagnostic = null;
 let accountDeleted = false;
 
 function captureAccountLink() {
@@ -164,16 +167,18 @@ function captureAccountLink() {
 async function onVerified({ token, user }) {
   pendingAccountLink = null;
   dashboard = null;
+  firstDiagnostic = null;
   syncStatus = 'pending';
   accountDeleted = false;
   clearSavePromptDismissal();
   resetOnboardingDraft();
   resetDiagnosticAttempt();
   setAuthSession(token, user);
-  await initializeAccountProgress(user.id);
+  await Promise.all([initializeAccountProgress(user.id), refreshFirstDiagnostic()]);
   if (!isAuthenticated()) return;
+  setMenu(false);
   void refreshDashboard();
-  history.replaceState(null, '', '#inicio');
+  history.replaceState(null, '', firstDiagnostic?.status === 'not_started' ? '#primeiro-diagnostico' : '#inicio');
   await render(true);
 }
 
@@ -186,6 +191,7 @@ async function onPasswordReset(completed) {
   if (completed && isAuthenticated() && !await verifyStoredSession()) {
     stopAccountProgress();
     dashboard = null;
+    firstDiagnostic = null;
     updateChrome();
   }
 }
@@ -200,6 +206,7 @@ function finishAccountDeletion() {
   resetOnboardingDraft();
   resetDiagnosticAttempt();
   dashboard = null;
+  firstDiagnostic = null;
   accountDeleted = true;
   history.replaceState(null, '', '#inicio');
   void render(true);
@@ -207,6 +214,7 @@ function finishAccountDeletion() {
 
 onUnauthorized(() => {
   dashboard = null;
+  firstDiagnostic = null;
   stopAccountProgress();
   resetOnboardingDraft();
   resetDiagnosticAttempt();
@@ -220,6 +228,21 @@ function currentRouteId() {
 function setMenu(open) {
   siteHeader.classList.toggle('is-open', open);
   menuToggle.setAttribute('aria-expanded', String(open));
+}
+
+function rememberFirstDiagnostic(state) {
+  const { status, answeredCount, totalQuestions } = state;
+  firstDiagnostic = { status, answeredCount, totalQuestions, recommendedConceptId: state.report?.recommendedConceptId };
+}
+
+async function refreshFirstDiagnostic() {
+  const token = getAuthToken();
+  try {
+    const state = await loadFirstDiagnostic();
+    if (token === getAuthToken()) rememberFirstDiagnostic(state);
+  } catch {
+    // The diagnostic route can retry when the learner opens it.
+  }
 }
 
 async function refreshDashboard() {
@@ -285,6 +308,7 @@ function renderTopbarAuth() {
     resetOnboardingDraft();
     resetDiagnosticAttempt();
     dashboard = null;
+    firstDiagnostic = null;
     history.replaceState(null, '', '#inicio');
     await render(true);
   });
@@ -335,6 +359,8 @@ function updateChrome() {
         <span class="progress-title">${icon('brain')} ${message('adaptiveUI.level', { level })} · ${levelName}</span>
         <progress max="100" value="${masteryPct}" aria-label="${message('globalMastery')}"></progress>
         <span class="progress-count">${message('mastery')} <strong>${masteryPct}%</strong> · ${message('missions')} <strong>${doneMissions}/${totalMissions}</strong></span>
+        ${firstDiagnostic && firstDiagnostic.status !== 'completed' && active !== 'primeiro-diagnostico'
+          ? `<a class="button button-secondary topbar-diagnostic" href="#primeiro-diagnostico">${message('firstDiagnostic.resume')}</a>` : ''}
         <button class="reset-button" id="reset-progress" type="button">${icon('reset')} ${message('resetProgress')}</button>
       </div>
     `;
@@ -343,6 +369,7 @@ function updateChrome() {
   const routeTitles = {
     'aula-1': 'lesson',
     'diagnostico-inicial': 'knowledgeDiagnostic',
+    'primeiro-diagnostico': 'firstDiagnostic.title',
     avaliacoes: 'assessments',
     entrar: 'signIn',
     'confirmar-email': 'auth.confirmEmail',
@@ -415,6 +442,8 @@ function laboratoryCard({ route, id = route, label, glyph, concept = '', difficu
         <h3>${label}</h3>
         <p>${message(`labHome.purposes.${id}`)}</p>
         <span class="lab-home-card-badges">
+          ${concept && firstDiagnostic?.recommendedConceptId === concept
+            ? `<span class="lab-home-diagnostic-recommendation">${message('firstDiagnostic.report.recommendationBadge')}</span>` : ''}
           <span class="lab-home-difficulty" data-difficulty="${difficulty}">${message(`labHome.difficulty.${difficulty}`)}</span>
           <span class="section-progress" data-lab-progress="${id}" data-concept="${concept}"></span>
           ${concept ? `<span class="lab-home-missions" data-lab-missions="${concept}" hidden></span>` : ''}
@@ -509,6 +538,8 @@ async function render(focusMain = false) {
   cleanupHome = undefined;
   cleanupLabTour?.();
   cleanupLabTour = undefined;
+  cleanupFirstDiagnostic?.();
+  cleanupFirstDiagnostic = undefined;
   if (routeChanged && previousRoute === 'comecar') resetOnboardingDraft();
   previousRoute = requestedRoute;
   main.classList.toggle('home-main', requestedRoute === 'inicio');
@@ -517,7 +548,7 @@ async function render(focusMain = false) {
   updateChrome();
 
   if (requestedRoute === 'inicio') {
-    cleanupHome = renderHome(main, LAB_ROUTES);
+    cleanupHome = renderHome(main, LAB_ROUTES, firstDiagnostic);
   } else if (requestedRoute === 'comecar') {
     renderOnboardingQuiz(main, () => { location.hash = '#inicio'; });
   } else if (requestedRoute === 'aula-1') {
@@ -539,9 +570,19 @@ async function render(focusMain = false) {
       main.querySelector('#new-password')?.dispatchEvent(new Event('input', { bubbles: true }));
     });
   } else if (requestedRoute === 'diagnostico') {
-    renderDiagnosticLanding(main, loggedIn);
+    renderDiagnosticLanding(main, loggedIn, firstDiagnostic);
   } else if (requestedRoute === 'diagnostico-inicial') {
     renderKnowledgeDiagnostic(main);
+  } else if (requestedRoute === 'primeiro-diagnostico') {
+    cleanupFirstDiagnostic = renderFirstDiagnostic(main, {
+      signedIn: loggedIn,
+      onState: (state) => {
+        const completedNow = state.status === 'completed' && firstDiagnostic?.status !== 'completed';
+        rememberFirstDiagnostic(state);
+        updateChrome();
+        if (completedNow) void refreshDashboard();
+      },
+    });
   } else if (requestedRoute === 'laboratorio') {
     renderLaboratoryLanding();
   } else if (requestedRoute === 'avaliacoes' || requestedRoute === 'diagnostico-adaptativo') {
@@ -612,7 +653,7 @@ accountProgress.addEventListener('click', async (event) => {
   const user = getCurrentUser();
   if (!window.confirm(message('resetConfirmation'))) return;
   await apiFetch(`/api/sessions/${user.learnerSessionId}`, { method: 'DELETE' });
-  await refreshDashboard();
+  await Promise.all([refreshDashboard(), refreshFirstDiagnostic()]);
   setMenu(false);
   location.hash = 'inicio';
   render(true);
@@ -702,7 +743,7 @@ window.addEventListener('progress-sync', (event) => {
   await verifyStoredSession();
   preferences.innerHTML = renderPreferences();
   if (isAuthenticated()) {
-    await initializeAccountProgress(getCurrentUser().id);
+    await Promise.all([initializeAccountProgress(getCurrentUser().id), refreshFirstDiagnostic()]);
     void refreshDashboard();
   }
   ready = true;

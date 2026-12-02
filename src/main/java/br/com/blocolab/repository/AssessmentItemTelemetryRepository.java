@@ -10,6 +10,7 @@ import java.util.UUID;
 public interface AssessmentItemTelemetryRepository extends JpaRepository<AssessmentItemTelemetryEntity, Long> {
     List<AssessmentItemTelemetryEntity> findByRunIdOrderByIdAsc(UUID runId);
     List<AssessmentItemTelemetryEntity> findBySessionIdOrderByAnsweredAtDesc(UUID sessionId);
+    List<AssessmentItemTelemetryEntity> findBySessionIdAndConceptId(UUID sessionId, String conceptId);
     Optional<AssessmentItemTelemetryEntity> findByRunIdAndQuestionId(UUID runId, String questionId);
     void deleteBySessionId(UUID sessionId);
 }

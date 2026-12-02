@@ -9,4 +9,5 @@ public interface AdaptiveQuestionRepository extends JpaRepository<AdaptiveQuesti
     List<AdaptiveQuestionEntity> findByDiagnosticTrueOrderByConceptIdAsc();
     List<AdaptiveQuestionEntity> findByConceptIdOrderByDifficultyLevelAsc(String conceptId);
     List<AdaptiveQuestionEntity> findAllByOrderByDifficultyLevelAscConceptIdAsc();
+    List<AdaptiveQuestionEntity> findByStatus(String status);
 }

@@ -122,6 +122,10 @@
   font-size: clamp(1.25rem, 2.15vw, 1.75rem);
 }
 
+.home-continue-card + .home-recommended-workshop {
+  margin-top: .75rem;
+}
+
 .home-continue-activity {
   margin-block: .4rem .85rem;
   color: var(--muted);

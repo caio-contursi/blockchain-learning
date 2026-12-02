@@ -27,7 +27,13 @@
 | 5 | Remember tutorial and tour completion in the browser, offer replay, and clear the markers on local data clearing or account deletion. | Learners can revisit guidance without sending tutorial history to the server. |
 | 5 | Let learners create, edit and remove or restore data in each workshop. Preserve a way to undo removal or restore the reference example where applicable. | Learners can observe the effect of a change and return to a known state. |
 | 5 | Keep the browser checks in `src/test/e2e/` and write screenshots to the ignored `target/e2e/` directory. | The checks survive a clean build and can be rerun for future lab changes. |
+| 6 | Seed 120 bilingual questions across six topics and five levels, with four items per topic and level. Give each item an explanation and tag misconceptions in distractors. | The diagnostic can adapt in either language and explain mistakes in the final review. |
+| 6 | Estimate ability per topic with IRT 3PL and track mastery with BKT. Select informative, unseen items and give every topic six to eight questions in the 40-item run. | The questions follow the learner's answers while covering every topic. The guessing parameter accounts for chance success on multiple-choice items. |
+| 6 | Persist the signed-in learner's current question and precompute candidates while they answer. Reveal the answer key in the final report. | Learners can resume at the same question after signing out and normally advance immediately. |
+| 6 | Let optional Gemini advice choose among up to five eligible candidates using de-identified signals. Use the statistical selector and a local report summary when Gemini is unavailable. | The diagnostic works without an API key and keeps item eligibility under application control. |
+| 6 | Save a report with topic levels, strengths, practice gaps, a recommended workshop and explanations for the answers. Surface the recommendation on Home and in the Laboratory. | Learners can review their results and find the workshop that addresses a gap. |
+| 6 | Explain telemetry before the diagnostic begins. Recalibrate using per-item aggregates and delete account-linked runs, responses and selection decisions on account deletion. | Learners know which data the diagnostic uses, and item statistics can support calibration after individual records are deleted. |
 
 ## Open questions for the operator
 
-No open questions for Goals 3, 4 and 5.
+No open questions for Goals 3 through 6.

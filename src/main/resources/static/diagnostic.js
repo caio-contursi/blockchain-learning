@@ -19,7 +19,7 @@ export function resetDiagnosticAttempt() {
   attempt = undefined;
 }
 
-export function renderDiagnosticLanding(container, signedIn) {
+export function renderDiagnosticLanding(container, signedIn, firstDiagnostic) {
   const { onboarding } = readProgress();
   const score = readDiagnosticScore();
   const answers = onboarding ? ['level', 'goal', 'time', 'style'].filter((name) => onboarding[name]) : [];
@@ -42,6 +42,9 @@ export function renderDiagnosticLanding(container, signedIn) {
         ${score ? `<p class="learning-note" id="diagnostic-score">${message('diagnosticBestScore', score)}</p>` : ''}
         <div class="learning-actions">
           <a class="button button-primary" href="#diagnostico-inicial">${message(startLabel)}</a>
+          ${signedIn ? `<a class="button button-secondary" href="#primeiro-diagnostico">${message(
+            firstDiagnostic?.status === 'completed' ? 'firstDiagnostic.results' : 'firstDiagnostic.title'
+          )}</a>` : ''}
           ${signedIn ? `<a class="button button-secondary" href="#diagnostico-adaptativo">${message('detailedDiagnostic')}</a>` : ''}
         </div>
       </section>

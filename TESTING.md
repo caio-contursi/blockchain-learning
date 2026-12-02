@@ -132,3 +132,23 @@ node src/test/e2e/run-all.cjs
 ```
 
 As capturas ficam em `target/e2e/`. Os passos manuais acima cobrem também a leitura com tecnologia assistiva.
+
+## 9. Primeiro diagnóstico adaptativo
+
+Use uma conta descartável, confirme o e-mail pelo Mailpit e entre. Para a verificação local, a aplicação pode funcionar com `GEMINI_API_KEY` vazio.
+
+1. Confira as boas-vindas com 40 perguntas, cerca de 15 minutos e o aviso sobre respostas, temporização, trocas de alternativa, confiança, IA opcional e estatísticas agregadas. Abra a página de privacidade e confira o mesmo aviso. Repita em PT-BR e EN.
+2. Escolha **Iniciar diagnóstico**. Selecione uma opção com as teclas 1–4 ou por toque, troque de alternativa, ajuste a confiança e confirme. O indicador avança sem recarregar a página. O gabarito fica disponível após a conclusão.
+3. Na pergunta 10, anote o enunciado e use **Pausar**. Na página inicial, **Continuar diagnóstico** aparece no cartão e no cabeçalho. Saia da conta, entre novamente e confira que os dois caminhos retomam a mesma pergunta 10.
+4. Termine as 40 perguntas. Confira seis barras de nível e suas indicações de precisão, dois pontos fortes, dois tópicos para praticar e o link da bancada recomendada. Abra um item em **Revise suas respostas** e confira o gabarito e a explicação. Recarregue a página e confirme que o relatório ainda abre.
+5. No Início e no Laboratório, confira a indicação da mesma bancada. Repita em janela de 375 px e 1440 px, nos dois idiomas e temas, com teclado e toque. Com a IA desativada, veja o resumo local.
+6. Antes de excluir a conta de teste, obtenha o `run_id` e o `question_id` em um banco de teste. Se a calibração já rodou, anote também a contagem agregada dessa questão. Em **Configurações da conta**, confirme a exclusão e consulte o banco novamente. Os três primeiros resultados devem ser zero e uma estatística que já existia mantém seu total.
+
+```sql
+SELECT count(*) FROM assessment_runs WHERE id = '<run_id>';
+SELECT count(*) FROM assessment_item_telemetry WHERE run_id = '<run_id>';
+SELECT count(*) FROM ai_item_decisions WHERE run_id = '<run_id>';
+SELECT responses FROM item_statistics WHERE question_id = '<question_id>';
+```
+
+`mvn test` cobre o fluxo autenticado de 40 questões, a retomada, o relatório, a eliminação das linhas da conta e a retenção dos agregados. `FirstDiagnosticSimulationTest` executa 200 alunos sintéticos com valores conhecidos de θ e mostra o erro absoluto médio por tópico.

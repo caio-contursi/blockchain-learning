@@ -33,6 +33,9 @@ public class AssessmentRunEntity {
     @Column(name = "questions_json", nullable = false, columnDefinition = "TEXT")
     private String questionsJson;
 
+    @Column(name = "per_topic_results_json", columnDefinition = "TEXT")
+    private String perTopicResultsJson;
+
     @Column(name = "total_questions", nullable = false)
     private int totalQuestions;
 
@@ -123,6 +126,14 @@ public class AssessmentRunEntity {
 
     public void setQuestionsJson(String questionsJson) {
         this.questionsJson = questionsJson;
+    }
+
+    public String getPerTopicResultsJson() {
+        return perTopicResultsJson;
+    }
+
+    public void setPerTopicResultsJson(String perTopicResultsJson) {
+        this.perTopicResultsJson = perTopicResultsJson;
     }
 
     public int getTotalQuestions() {

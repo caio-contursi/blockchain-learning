@@ -6,9 +6,24 @@ let activeLab = 0;
 let carouselPaused = false;
 let factIndex = 0;
 
-export function renderHome(container, labRoutes) {
+export function renderHome(container, labRoutes, firstDiagnostic) {
   const progress = readProgress();
-  const resume = getResume(progress, labRoutes);
+  const diagnosticPending = firstDiagnostic && firstDiagnostic.status !== 'completed';
+  const resume = diagnosticPending ? {
+    route: 'primeiro-diagnostico',
+    pathTitle: message('firstDiagnostic.title'),
+    activityTitle: '',
+    statusKey: firstDiagnostic.status === 'not_started' ? 'firstDiagnostic.overview' : 'firstDiagnostic.paused',
+    progressKey: 'firstDiagnostic.answered',
+    actionKey: 'firstDiagnostic.resume',
+    completed: firstDiagnostic.answeredCount,
+    total: firstDiagnostic.totalQuestions,
+  } : getResume(progress, labRoutes);
+  const recommendedRoute = `lab-${firstDiagnostic?.recommendedConceptId}`;
+  const recommendation = labRoutes.includes(recommendedRoute) ? {
+    route: recommendedRoute,
+    title: message('labNames')[labRoutes.indexOf(recommendedRoute)],
+  } : null;
   container.innerHTML = `
     <section class="home-hero" aria-labelledby="home-title">
       <svg class="home-hero-art" width="1600" height="720" viewBox="0 0 1600 720"
@@ -41,9 +56,10 @@ export function renderHome(container, labRoutes) {
       ${section('demo', 'hash')}
     </div>
   `;
-  if (resume) renderContinue(container.querySelector('#home-continue'), resume);
-  const stopCarousel = renderLabCarousel(container.querySelector('#home-labs'), labRoutes, resume?.route);
-  renderTeasers(container.querySelector('#home-teasers'), resume?.route);
+  if (resume || recommendation) renderContinue(container.querySelector('#home-continue'), resume, recommendation);
+  const continuedRoutes = new Set([resume?.route, recommendation?.route]);
+  const stopCarousel = renderLabCarousel(container.querySelector('#home-labs'), labRoutes, continuedRoutes);
+  renderTeasers(container.querySelector('#home-teasers'), continuedRoutes);
   renderHashDemo(container.querySelector('#home-demo'));
   const stopIllustrations = observeIllustrations(container);
   return () => {
@@ -82,24 +98,36 @@ function getResume(progress, labRoutes) {
   };
 }
 
-function renderContinue(section, resume) {
+function renderContinue(section, resume, recommendation) {
+  const sameWorkshop = recommendation && resume?.route === recommendation.route;
   section.querySelector('#home-continue-body').innerHTML = `
-    <div class="home-continue-card">
+    ${resume ? `<div class="home-continue-card">
       <div>
         <h3 id="path-title">${resume.pathTitle}</h3>
         <p class="home-continue-activity">${message(resume.statusKey, { name: resume.activityTitle })}</p>
-        <label for="home-learning-progress">${message('homePage.learningProgress', resume)}</label>
+        ${sameWorkshop ? `<p class="home-continue-activity">${message('firstDiagnostic.report.recommendationBadge')}</p>` : ''}
+        <label for="home-learning-progress">${message(resume.progressKey ?? 'homePage.learningProgress', resume)}</label>
         <progress id="home-learning-progress" max="${resume.total}" value="${resume.completed}"></progress>
       </div>
       <a class="button button-primary" href="#${resume.route}">
-        ${message('homePage.resume')} ${icon('separator')}
+        ${message(resume.actionKey ?? 'homePage.resume')} ${icon('separator')}
       </a>
-    </div>
+    </div>` : ''}
+    ${recommendation && !sameWorkshop ? `
+      <div class="home-continue-card home-recommended-workshop">
+        <div>
+          <h3>${recommendation.title}</h3>
+          <p class="home-continue-activity">${message('firstDiagnostic.report.recommendationBadge')}</p>
+        </div>
+        <a class="button button-primary" href="#${recommendation.route}">
+          ${message('firstDiagnostic.report.openLab', { lab: recommendation.title })} ${icon('separator')}
+        </a>
+      </div>` : ''}
   `;
   section.hidden = false;
 }
 
-function renderLabCarousel(section, routes, resumedRoute) {
+function renderLabCarousel(section, routes, continuedRoutes) {
   const names = message('labNames');
   const descriptions = message('labDescriptions');
   const label = (key, options) => message('homePage.carousel.' + key, options);
@@ -117,7 +145,7 @@ function renderLabCarousel(section, routes, resumedRoute) {
             <p class="home-lab-position" aria-hidden="true">${position(index)}</p>
             <h3>${names[index]}</h3>
             <p>${descriptions[index]}</p>
-            ${route === resumedRoute ? '' : `<a class="button button-primary" href="#${route}">
+            ${continuedRoutes.has(route) ? '' : `<a class="button button-primary" href="#${route}">
               ${label('open', { name: names[index] })} ${icon('separator')}
             </a>`}
           </div>
@@ -250,7 +278,7 @@ function renderLabCarousel(section, routes, resumedRoute) {
   };
 }
 
-function renderTeasers(section, resumedRoute) {
+function renderTeasers(section, continuedRoutes) {
   const facts = message('homePage.facts');
   const teasers = [
     ['aula-1', 'book', 'lesson'],
@@ -260,7 +288,7 @@ function renderTeasers(section, resumedRoute) {
   section.querySelector('#home-teasers-body').innerHTML = `
     <div class="home-teaser-grid">
       ${teasers.map(([route, iconName, key]) => {
-        const linked = route !== resumedRoute;
+        const linked = !continuedRoutes.has(route);
         const tag = linked ? 'a' : 'div';
         return `<${tag} class="home-teaser-card"${linked ? ` href="#${route}"` : ''}>
           <div class="home-teaser-icons">

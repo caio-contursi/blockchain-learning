@@ -16,6 +16,10 @@ import br.com.blocolab.service.AdaptiveAiAssessmentService.SubmitAssessmentItemR
 import br.com.blocolab.service.AdaptiveAiAssessmentService.SubmitItemResponse;
 import br.com.blocolab.service.AuthService.AuthResponse;
 import br.com.blocolab.service.BlockchainService;
+import br.com.blocolab.service.FirstDiagnosticService.Answer;
+import br.com.blocolab.service.FirstDiagnosticService.DiagnosticState;
+import br.com.blocolab.service.FirstDiagnosticReport;
+import br.com.blocolab.service.ItemRecalibrationJob;
 import br.com.blocolab.service.LearningSessionService;
 import br.com.blocolab.service.ReaBlockchainService;
 import br.com.blocolab.service.ReaBlockchainService.CoinbaseItem;
@@ -29,6 +33,7 @@ import br.com.blocolab.service.UserProgressService.Progress;
 import br.com.blocolab.service.UserProgressService.Score;
 import br.com.blocolab.service.UserProgressService.Streak;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,6 +41,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -44,22 +50,29 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.HexFormat;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.hasItems;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.timeout;
@@ -97,6 +110,9 @@ class BlocoLabIntegrationTest {
 
     @Autowired
     private ReaBlockchainService reaBlockchainService;
+
+    @Autowired
+    private ItemRecalibrationJob itemRecalibration;
 
     @Autowired
     private LearningSessionService learningSessionService;
@@ -566,6 +582,323 @@ class BlocoLabIntegrationTest {
     }
 
     @Test
+    @Transactional
+    void shouldAggregateRecalibrateAndPreserveAnonymousStatistics() {
+        UUID session = UUID.randomUUID();
+        installCalibrationSession(session);
+        seedCalibrationItem(session, "cal-good", 40, i -> i < 20 ? i < 5 : i < 38, i -> i % 3 + 1);
+        seedCalibrationItem(session, "cal-weak", 40, i -> i % 2 == 0, i -> i % 3 + 1);
+        seedCalibrationItem(session, "cal-dominant", 40, i -> i >= 28, i -> i < 19 ? 1 : 2 + i % 2);
+        seedCalibrationItem(session, "cal-unused", 100, i -> i >= 50, i -> i % 2 + 1);
+        seedCalibrationItem(session, "cal-small", 29, i -> i >= 20, i -> 1);
+
+        itemRecalibration.recalibrate();
+        assertThat(jdbc.queryForObject("select responses from item_statistics where question_id = 'cal-good'", Long.class))
+                .isEqualTo(40);
+        assertThat(jdbc.queryForObject("select percent_correct from item_statistics_rates where question_id = 'cal-good'",
+                Double.class)).isEqualTo(57.5);
+        assertThat(jdbc.queryForObject("select pick_0_rate from item_statistics_rates where question_id = 'cal-good'",
+                Double.class)).isEqualTo(0.575);
+        assertThat(jdbc.queryForObject("select avg_response_ms from item_statistics where question_id = 'cal-good'",
+                Double.class)).isEqualTo(5019.5);
+        assertThat(jdbc.queryForObject("select point_biserial from item_statistics where question_id = 'cal-good'",
+                Double.class)).isGreaterThan(0.15);
+        assertThat(jdbc.queryForObject("select discrimination_a from adaptive_questions where id = 'cal-good'", Double.class))
+                .isBetween(0.3, 2.5).isNotEqualTo(1.0);
+        assertThat(jdbc.queryForObject("select difficulty_b from adaptive_questions where id = 'cal-good'", Double.class))
+                .isBetween(-3.0, 3.0).isNotEqualTo(0.0);
+        assertThat(jdbc.queryForObject("select calibrated_at from adaptive_questions where id = 'cal-good'", OffsetDateTime.class))
+                .isNotNull();
+        assertThat(jdbc.queryForList("select id from adaptive_questions where status = 'FLAGGED' and id like 'cal-%'", String.class))
+                .containsExactlyInAnyOrder("cal-weak", "cal-dominant", "cal-unused");
+        assertThat(jdbc.queryForObject("select calibrated_at from adaptive_questions where id = 'cal-small'", OffsetDateTime.class))
+                .isNull();
+
+        itemRecalibration.recalibrate();
+        assertThat(jdbc.queryForObject("select responses from item_statistics where question_id = 'cal-good'", Long.class))
+                .isEqualTo(40);
+        jdbc.update("delete from learner_sessions where id = ?", session);
+        assertThat(countRows("assessment_item_telemetry", "session_id", session)).isZero();
+        itemRecalibration.recalibrate();
+        assertThat(jdbc.queryForObject("select responses from item_statistics where question_id = 'cal-good'", Long.class))
+                .isEqualTo(40);
+        UUID laterSession = UUID.randomUUID();
+        installCalibrationSession(laterSession);
+        insertCalibrationAnswers(laterSession, "cal-good", 2, i -> i == 1, i -> 1);
+        itemRecalibration.recalibrate();
+        assertThat(jdbc.queryForObject("select responses from item_statistics where question_id = 'cal-good'", Long.class))
+                .isEqualTo(42);
+    }
+
+    private void installCalibrationSession(UUID session) {
+        jdbc.update("insert into learner_sessions (id, created_at, updated_at) values (?, current_timestamp, current_timestamp)",
+                session);
+    }
+
+    private void seedCalibrationItem(UUID session, String item, int count,
+                                     java.util.function.IntPredicate correctAnswer, java.util.function.IntUnaryOperator wrongOption) {
+        insertSyntheticBankItem(item);
+        insertCalibrationAnswers(session, item, count, correctAnswer, wrongOption);
+    }
+
+    private void insertSyntheticBankItem(String item) {
+        jdbc.update("""
+                insert into adaptive_questions (id, concept_id, difficulty_level, discrimination_a, difficulty_b, is_diagnostic,
+                    prompt, option_0, option_1, option_2, option_3, correct_index, explanation, remediation_tip)
+                values (?, 'hash', 3, 1.0, 0.0, false, ?, 'A', 'B', 'C', 'D', 0, 'Synthetic explanation', 'Synthetic tip')
+                """, item, item);
+    }
+
+    private void insertCalibrationAnswers(UUID session, String item, int count,
+                                          java.util.function.IntPredicate correctAnswer, java.util.function.IntUnaryOperator wrongOption) {
+        List<Object[]> runs = new ArrayList<>();
+        List<Object[]> answers = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            UUID run = UUID.randomUUID();
+            boolean correct = correctAnswer.test(i);
+            double theta = i < count / 2 ? -1.8 : 1.25;
+            runs.add(new Object[] {run, session});
+            answers.add(new Object[] {run, session, item, correct ? 0 : wrongOption.applyAsInt(i), correct, 5_000 + i, theta});
+        }
+        jdbc.batchUpdate("""
+                insert into assessment_runs (id, session_id, assessment_type, target_level, status, questions_json,
+                    total_questions, answered_count, correct_count, score_percent, level_before, level_after, created_at)
+                values (?, ?, 'DIAGNOSTIC', 3, 'COMPLETED', '[]', 1, 1, 0, 0, 1, 1, current_timestamp)
+                """, runs);
+        jdbc.batchUpdate("""
+                insert into assessment_item_telemetry (run_id, session_id, question_id, concept_id, difficulty_level,
+                    selected_option, correct_index, is_correct, response_time_ms, confidence_level, behavior_flag,
+                    theta_before, theta_after, mastery_after)
+                values (?, ?, ?, 'hash', 3, ?, 0, ?, ?, 'MEDIUM', 'EM_DIAGNOSTICO', ?, 0.0, 0.25)
+                """, answers);
+    }
+
+    @Test
+    void shouldResumeAndCompleteTheFirstDiagnosticThroughAuthenticatedApi() throws Exception {
+        String base = "/api/assessments/first-diagnostic";
+        String email = "first-diagnostic-" + UUID.randomUUID() + "@example.test";
+        AuthResponse owner = registerAndConfirm(email);
+        UUID session = owner.user().learnerSessionId();
+        mockMvc.perform(post(base)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(base + "/current").header(HttpHeaders.AUTHORIZATION, bearer(owner)))
+                .andExpect(status().isNotFound());
+
+        DiagnosticState state = diagnosticState(mockMvc.perform(post(base).locale(Locale.ENGLISH)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner)))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store")));
+        UUID runId = state.runId();
+        assertThat(state.question().difficultyLevel()).isBetween(2, 3);
+        String englishPrompt = jdbc.queryForObject("select prompt_en from adaptive_questions where id = ?",
+                String.class, state.question().id());
+        assertThat(state.question().prompt()).isEqualTo(englishPrompt);
+        assertThat(diagnosticState(mockMvc.perform(post(base).locale(Locale.ENGLISH)
+                .header(HttpHeaders.AUTHORIZATION, bearer(owner))))).isEqualTo(state);
+        assertThat(countRows("assessment_runs", "session_id", session)).isEqualTo(1);
+
+        var seen = new HashSet<String>();
+        var counts = new HashMap<String, Integer>();
+        String lastRequest = null;
+        AuthResponse login = owner;
+        for (int index = 0; index < 40; index++) {
+            var item = state.question();
+            assertThat(state.status()).isEqualTo("in_progress");
+            assertThat(state.answeredCount()).isEqualTo(index);
+            assertThat(state.totalQuestions()).isEqualTo(40);
+            assertThat(state.review()).isNull();
+            assertThat(seen.add(item.id())).isTrue();
+            counts.merge(item.conceptId(), 1, Integer::sum);
+            int correct = jdbc.queryForObject("select correct_index from adaptive_questions where id = ?",
+                    Integer.class, item.id());
+            int selected = index % 2 == 0 ? correct : (correct + 1) % 4;
+            lastRequest = json.writeValueAsString(new Answer(item.id(), selected, 7500L, 1, "HIGH"));
+            var response = mockMvc.perform(post(base + "/answer").locale(Locale.ENGLISH)
+                    .header(HttpHeaders.AUTHORIZATION, bearer(login)).contentType(MediaType.APPLICATION_JSON)
+                    .content(lastRequest));
+            if (index < 39) {
+                response.andExpect(jsonPath("$.question.correctIndex").doesNotExist())
+                        .andExpect(jsonPath("$.question.explanation").doesNotExist())
+                        .andExpect(jsonPath("$.review").doesNotExist())
+                        .andExpect(jsonPath("$.report").doesNotExist());
+            }
+            state = diagnosticState(response);
+
+            if (index == 8) {
+                String originalAuth = bearer(login);
+                mockMvc.perform(post(base + "/answer").header(HttpHeaders.AUTHORIZATION, originalAuth)
+                                .contentType(MediaType.APPLICATION_JSON).content(lastRequest))
+                        .andExpect(status().isConflict());
+                mockMvc.perform(post("/api/assessments/sessions/" + session + "/runs/" + runId + "/answer")
+                                .header(HttpHeaders.AUTHORIZATION, originalAuth)
+                                .contentType(MediaType.APPLICATION_JSON).content(lastRequest))
+                        .andExpect(status().isBadRequest());
+                mockMvc.perform(get("/api/assessments/sessions/" + session + "/dashboard")
+                                .header(HttpHeaders.AUTHORIZATION, originalAuth))
+                        .andExpect(status().isOk()).andExpect(jsonPath("$.recentTelemetry").isEmpty())
+                        .andExpect(jsonPath("$.activeRun").doesNotExist());
+                mockMvc.perform(post("/api/assessments/sessions/" + session + "/start")
+                                .header(HttpHeaders.AUTHORIZATION, originalAuth)
+                                .contentType(MediaType.APPLICATION_JSON).content("{\"assessmentType\":\"DIAGNOSTIC\"}"))
+                        .andExpect(status().isOk());
+                mockMvc.perform(post("/api/auth/logout").header(HttpHeaders.AUTHORIZATION, originalAuth))
+                        .andExpect(status().isNoContent());
+                mockMvc.perform(get(base + "/current").header(HttpHeaders.AUTHORIZATION, originalAuth))
+                        .andExpect(status().isUnauthorized());
+                login = loginTestAccount(email);
+                var resumed = diagnosticState(mockMvc.perform(get(base + "/current").locale(Locale.ENGLISH)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(login))));
+                assertThat(resumed).isEqualTo(state);
+                var translated = diagnosticState(mockMvc.perform(get(base + "/current").locale(Locale.forLanguageTag("pt-BR"))
+                        .header(HttpHeaders.AUTHORIZATION, bearer(login))));
+                assertThat(translated.question().id()).isEqualTo(state.question().id());
+                assertThat(translated.question().prompt()).isNotEqualTo(state.question().prompt());
+            }
+        }
+        assertThat(state.runId()).isEqualTo(runId);
+        assertThat(state.status()).isEqualTo("completed");
+        assertThat(state.answeredCount()).isEqualTo(40);
+        assertThat(state.question()).isNull();
+        assertThat(state.report().topics()).hasSize(6).allSatisfy(topic -> {
+            assertThat(topic.level()).isBetween(1, 5);
+            assertThat(topic.standardError()).isPositive();
+        });
+        assertThat(state.report().strengths()).hasSize(2).doesNotContainAnyElementsOf(state.report().gaps());
+        assertThat(state.report().gaps()).hasSize(2).startsWith(state.report().recommendedConceptId());
+        assertThat(state.report().misconceptions()).hasSizeBetween(1, 3);
+        assertThat(state.report().narrative().en()).contains("20 of 40");
+        assertThat(state.report().narrative().ptBr()).contains("20 de 40");
+        var storedReport = jdbc.queryForObject("select per_topic_results_json from assessment_runs where id = ?",
+                String.class, runId);
+        assertThat(json.readValue(storedReport, FirstDiagnosticReport.class)).isEqualTo(state.report());
+        assertThat(state.review()).hasSize(40).allSatisfy(item -> {
+            assertThat(item.correctIndex()).isBetween(0, 3);
+            assertThat(item.explanation()).isNotBlank();
+        });
+        assertThat(counts).hasSize(6).allSatisfy((topic, count) -> assertThat(count).isBetween(6, 8));
+        assertThat(diagnosticState(mockMvc.perform(post(base).locale(Locale.ENGLISH)
+                .header(HttpHeaders.AUTHORIZATION, bearer(login))))).isEqualTo(state);
+        mockMvc.perform(post(base + "/answer").header(HttpHeaders.AUTHORIZATION, bearer(login))
+                        .contentType(MediaType.APPLICATION_JSON).content(lastRequest))
+                .andExpect(status().isConflict());
+        assertThat(countRows("assessment_item_telemetry", "run_id", runId)).isEqualTo(40);
+        assertThat(jdbc.queryForObject("select count(*) from ai_item_decisions where run_id = ? and chosen_by = 'STATS'",
+                Integer.class, runId)).isEqualTo(40);
+        assertThat(jdbc.queryForList("select chosen_id from ai_item_decisions where run_id = ? order by position",
+                String.class, runId)).containsExactlyElementsOf(
+                        state.review().stream().map(item -> item.question().id()).toList());
+        assertThat(jdbc.queryForObject("select sum(correct_count) from learner_concept_mastery where session_id = ?",
+                Integer.class, session)).isEqualTo(20);
+
+        itemRecalibration.recalibrate();
+        String firstItem = state.review().getFirst().question().id();
+        long retained = jdbc.queryForObject("select responses from item_statistics where question_id = ?", Long.class, firstItem);
+        assertThat(retained).isPositive();
+        mockMvc.perform(delete("/api/account").header(HttpHeaders.AUTHORIZATION, bearer(login)))
+                .andExpect(status().isNoContent());
+        assertThat(countRows("assessment_runs", "session_id", session)).isZero();
+        assertThat(countRows("assessment_item_telemetry", "session_id", session)).isZero();
+        assertThat(countRows("ai_item_decisions", "run_id", runId)).isZero();
+        assertThat(jdbc.queryForObject("select responses from item_statistics where question_id = ?", Long.class, firstItem))
+                .isEqualTo(retained);
+    }
+
+    private DiagnosticState diagnosticState(ResultActions response) throws Exception {
+        return json.readValue(response.andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString(StandardCharsets.UTF_8), DiagnosticState.class);
+    }
+
+    @Test
+    void shouldSeedBilingualQuestionsAtEveryDifficulty() throws Exception {
+        var catalogue = Pattern.compile("(?m)^\\| `([A-Z0-9_]+)` \\|")
+                .matcher(Files.readString(Path.of("docs/misconceptions.md")))
+                .results().map(match -> match.group(1)).collect(Collectors.toSet());
+        var labs = Map.of("hash", List.of("Hash SHA-256", "SHA-256 Hash"),
+                "block", List.of("Bloco e mineração", "Block and Mining"),
+                "chain", List.of("Blockchain", "Blockchain"),
+                "distributed", List.of("Rede distribuída", "Distributed Network"),
+                "tokens", List.of("Tokens", "Tokens"),
+                "coinbase", List.of("Coinbase e saldos", "Coinbase and Balances"));
+        var prompts = new HashSet<String>();
+        var translations = new HashSet<String>();
+        Map<String, Map<Integer, Integer>> counts = new HashMap<>();
+
+        jdbc.query("select * from adaptive_questions where status = 'ACTIVE'", row -> {
+            String id = row.getString("id");
+            String topic = row.getString("concept_id");
+            int level = row.getInt("difficulty_level");
+            assertThat(level).as(id).isBetween(1, 5);
+            counts.computeIfAbsent(topic, key -> new HashMap<>()).merge(level, 1, Integer::sum);
+            String prompt = row.getString("prompt");
+            String translated = row.getString("prompt_en");
+            assertThat(prompt).as(id).isNotBlank();
+            assertThat(translated).as(id).isNotBlank();
+            assertThat(prompts.add(prompt.strip().toLowerCase(Locale.ROOT))).as(id).isTrue();
+            assertThat(translations.add(translated.strip().toLowerCase(Locale.ROOT))).as(id).isTrue();
+            assertThat(row.getDouble("discrimination_a")).as(id).isEqualTo(1.0);
+            assertThat(row.getDouble("difficulty_b")).as(id).isEqualTo(level - 3.0);
+            assertThat(row.getDouble("guessing_c")).as(id).isEqualTo(0.25);
+            var options = new HashSet<String>();
+            var optionsEn = new HashSet<String>();
+            for (int i = 0; i < 4; i++) {
+                String option = row.getString("option_" + i);
+                String optionEn = row.getString("option_" + i + "_en");
+                assertThat(option).as(id).isNotBlank();
+                assertThat(optionEn).as(id).isNotBlank();
+                assertThat(options.add(option)).as(id).isTrue();
+                assertThat(optionsEn.add(optionEn)).as(id).isTrue();
+                String tag = row.getString("error_tag_" + i);
+                if (i == row.getInt("correct_index")) {
+                    assertThat(tag).as(id).isNull();
+                } else {
+                    assertThat(tag).as(id).isIn(catalogue);
+                }
+            }
+            assertThat(row.getString("explanation")).as(id).isNotBlank();
+            assertThat(row.getString("explanation_en")).as(id).isNotBlank();
+            assertThat(row.getString("remediation_tip")).as(id).contains(labs.get(topic).getFirst());
+            assertThat(row.getString("remediation_tip_en")).as(id).contains(labs.get(topic).getLast());
+        });
+
+        assertThat(counts).containsOnlyKeys(labs.keySet());
+        for (var levels : counts.values()) {
+            assertThat(levels).containsOnlyKeys(1, 2, 3, 4, 5);
+            assertThat(levels.values()).allSatisfy(count -> assertThat(count).isGreaterThanOrEqualTo(4));
+        }
+    }
+
+    @Test
+    void shouldMigrateQuestionBankSchemaForTheFirstDiagnostic() throws Exception {
+        UUID sessionId = registerAndConfirm("schema-" + UUID.randomUUID() + "@example.test").user().learnerSessionId();
+        AssessmentRunDto run = adaptiveService.startOrResumeAssessment(sessionId, new StartAssessmentRequest("DIAGNOSTIC", null, null));
+        String questionId = run.questions().getFirst().id();
+
+        assertThat(jdbc.queryForObject("select guessing_c from adaptive_questions where id = ?", Double.class, questionId)).isEqualTo(0.25);
+        assertThat(jdbc.queryForObject("select status from adaptive_questions where id = ?", String.class, questionId)).isEqualTo("ACTIVE");
+        assertThatThrownBy(() -> jdbc.update("update adaptive_questions set status = 'DRAFT' where id = ?", questionId))
+                .isInstanceOf(DataIntegrityViolationException.class);
+
+        jdbc.update("update assessment_runs set assessment_type = 'FIRST_DIAGNOSTIC', per_topic_results_json = '{\"hash\":0.5}' where id = ?", run.runId());
+        assertThatThrownBy(() -> jdbc.update("update assessment_runs set assessment_type = 'OTHER' where id = ?", run.runId()))
+                .isInstanceOf(DataIntegrityViolationException.class);
+
+        String statsFixture = "fixture-item-stat-default";
+        insertSyntheticBankItem(statsFixture);
+        jdbc.update("insert into item_statistics (question_id, responses, correct, pick_0) values (?, 1, 1, 1)", statsFixture);
+        assertThat(jdbc.queryForObject("select avg_response_ms from item_statistics where question_id = ?", Double.class, statsFixture)).isZero();
+        jdbc.update("delete from adaptive_questions where id = ?", statsFixture);
+        jdbc.update("""
+                insert into ai_item_decisions (run_id, position, candidates, chosen_id, chosen_by, reason, latency_ms)
+                values (?, 0, ?, ?, 'STATS', 'fallback', 12)
+                """, run.runId(), "[\"" + questionId + "\"]", questionId);
+        assertThatThrownBy(() -> jdbc.update("""
+                insert into ai_item_decisions (run_id, position, candidates, chosen_id, chosen_by)
+                values (?, 1, '[]', ?, 'HUMAN')
+                """, run.runId(), questionId)).isInstanceOf(DataIntegrityViolationException.class);
+
+        jdbc.update("delete from assessment_runs where id = ?", run.runId());
+        assertThat(countRows("ai_item_decisions", "run_id", run.runId())).isZero();
+    }
+
+    @Test
     void shouldPersistOptInAndCascadeAccountDeletionWithoutAffectingAnotherAccount() throws Exception {
         String email = "delete@blocklab.test";
         AuthResponse login = registerAndConfirm(email);
@@ -720,7 +1053,7 @@ class BlocoLabIntegrationTest {
     }
 
     @Test
-    void shouldTrackBehavioralTelemetryAndProgressGraduallyAcrossLevels() {
+    void shouldTrackBehavioralTelemetryAndProgressGraduallyAcrossLevels() throws Exception {
         CurriculumResponse curriculum = learningSessionService.getCurriculum();
         assertThat(curriculum.concepts()).hasSize(6);
 
@@ -729,6 +1062,8 @@ class BlocoLabIntegrationTest {
         assertThat(initial.globalLevel()).isEqualTo(1);
         assertThat(initial.diagnosticCompleted()).isFalse();
         assertThat(initial.totalMissionsCount()).isEqualTo(18);
+        assertThat(initial.overallTheta()).isZero();
+        assertThat(initial.overallThetaStandardError()).isEqualTo(1.0);
 
         AdaptiveDashboardResponse afterMission = adaptiveService.completeLabMission(sessionId, "hash-empty");
         assertThat(afterMission.completedMissionsCount()).isEqualTo(1);
@@ -743,6 +1078,13 @@ class BlocoLabIntegrationTest {
             assertThat(question.english().explanation()).isNull();
             assertThat(question.correctIndex()).isNull();
         });
+
+        String storedQuestions = jdbc.queryForObject(
+                "select questions_json from assessment_runs where id = ?", String.class, diagRun.runId());
+        var legacyQuestions = json.readTree(storedQuestions);
+        legacyQuestions.forEach(question -> ((ObjectNode) question).remove("guessingC"));
+        jdbc.update("update assessment_runs set questions_json = ? where id = ?",
+                json.writeValueAsString(legacyQuestions), diagRun.runId());
 
         SubmitItemResponse lastResp = null;
         for (int i = 0; i < diagRun.questions().size(); i++) {
@@ -768,6 +1110,15 @@ class BlocoLabIntegrationTest {
             assertThat(question.english().remediationTip()).isNotBlank();
         });
 
+        AdaptiveDashboardResponse afterDiagnostic = adaptiveService.getDashboard(sessionId);
+        assertThat(afterDiagnostic.overallThetaStandardError()).isLessThan(initial.overallThetaStandardError());
+        assertThat(afterDiagnostic.conceptMastery()).filteredOn(topic -> topic.conceptId().equals("hash"))
+                .singleElement().satisfies(topic -> {
+                    assertThat(topic.theta()).isPositive();
+                    assertThat(topic.thetaStandardError()).isBetween(0.0, 1.0);
+                    assertThat(topic.unlockedLevel()).isBetween(1, 2);
+                });
+
         AssessmentRunDto level2Run = adaptiveService.startOrResumeAssessment(
                 sessionId, new StartAssessmentRequest("LEVEL_PROGRESSION", 2, null)
         );
@@ -780,6 +1131,18 @@ class BlocoLabIntegrationTest {
                     assertThat(question.english().options()).hasSize(4);
                     assertThat(question.english().explanation()).isNull();
                 });
+
+        String levelQuestions = jdbc.queryForObject(
+                "select questions_json from assessment_runs where id = ?", String.class, level2Run.runId());
+        for (var question : json.readTree(levelQuestions)) {
+            var request = new SubmitAssessmentItemRequest(question.get("id").asText(),
+                    question.get("correctIndex").asInt(), 8500L, 0, "HIGH");
+            lastResp = adaptiveService.submitAssessmentItem(sessionId, level2Run.runId(), request);
+            assertThat(adaptiveService.submitAssessmentItem(sessionId, level2Run.runId(), request))
+                    .isEqualTo(lastResp);
+        }
+        assertThat(lastResp.run().status()).isEqualTo("COMPLETED");
+        assertThat(lastResp.run().levelAfter()).isEqualTo(3);
     }
 
     @Test

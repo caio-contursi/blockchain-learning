@@ -12,6 +12,8 @@ test('recognizes the four section routes and preserves standalone pages', () => 
   }
   assert.equal(section('#diagnostico-inicial'), 'diagnostico');
   assert.equal(section('#diagnostico-adaptativo'), 'diagnostico');
+  assert.equal(route('#primeiro-diagnostico'), 'primeiro-diagnostico');
+  assert.equal(section('#primeiro-diagnostico'), 'diagnostico');
   assert.equal(section('#comecar'), 'inicio');
 });
 

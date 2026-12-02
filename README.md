@@ -5,7 +5,7 @@ Plataforma educacional interativa em **Java 21, Spring Boot 3.4, PostgreSQL 16 e
 1. **Aprendizado sem conta**. O questionário inicial, a aula 1 e os seis simuladores ficam abertos a visitantes. O progresso é salvo no navegador.
 2. **Conta com e-mail e senha**. Cadastre nome completo, apelido e uma senha forte. Confirme o e-mail antes de entrar. O cabeçalho exibe o apelido, e o progresso do visitante é mesclado com o progresso da conta. As avaliações adaptativas usam a sessão autenticada.
 3. **Laboratório REA (6 Bancadas + 18 Testes Práticos)**: adaptação aberta (licença MIT) de *Blockchain Demo* de **Anders Brownworth** (`Hash SHA-256`, `Bloco & Mineração PoW`, `Blockchain 5 Blocos`, `Rede Distribuída Peers A/B/C`, `Tokens` e `Coinbase & Saldos`).
-4. **Avaliações & Progressão Adaptativa com IA**: motor psicométrico **IRT 2PL + Bayesian Knowledge Tracing (BKT)** ponderado por telemetria comportamental (tempo de resposta, trocas de alternativa, grau de segurança e taxonomia de erros), promovendo o usuário gradualmente do **Nível 1 ao Nível 5**.
+4. **Avaliações e progressão adaptativa com IA**. O modelo **IRT 3PL** estima a habilidade a partir dos acertos e erros. As avaliações usam **Bayesian Knowledge Tracing (BKT)** e sinais de tempo, trocas de alternativa e confiança para acompanhar o domínio do conteúdo e orientar a progressão do nível 1 ao 5.
 
 ## Subindo com Docker Compose
 
@@ -43,3 +43,19 @@ Veja o [guia de configuração de e-mail](SETUP-EMAIL.md) e o [roteiro de testes
 | Autenticado | `PATCH` | `/api/account/profile` | Atualiza `fullName` e `nickname` do titular |
 | Autenticado | `POST` | `/api/account/password` | Valida `currentPassword`, salva `newPassword` e revoga as outras sessões |
 | Autenticado | `GET/POST` | `/api/assessments/**` | Diagnóstico, Avaliações Adaptativas (Níveis 1–5) e Telemetria IRT/BKT |
+
+## Primeiro diagnóstico
+
+Na primeira entrada, o aluno pode iniciar um diagnóstico de 40 perguntas em PT-BR ou EN, com duração aproximada de 15 minutos. Pode pausar e retomar a mesma pergunta, inclusive depois de sair e entrar novamente. A seleção varia com as respostas e mantém entre seis e oito itens por tópico. O relatório final mostra os níveis, os pontos fortes, os tópicos para praticar e os gabaritos explicados.
+
+Os endpoints usam o token de sessão da conta. Envie `Accept-Language: pt-BR` ou `en` para escolher o idioma.
+
+| Método | Rota | Resposta |
+| --- | --- | --- |
+| `POST` | `/api/assessments/first-diagnostic` | Cria ou retoma o primeiro diagnóstico. Uma execução concluída retorna o relatório salvo. |
+| `GET` | `/api/assessments/first-diagnostic/current` | Retorna a pergunta atual ou o relatório. Responde `404` antes de iniciar. |
+| `POST` | `/api/assessments/first-diagnostic/answer` | Recebe `questionId`, `selectedOption` de 0 a 3, `responseTimeMs`, `optionSwitches` e `confidence` (`LOW`, `MEDIUM` ou `HIGH`). Retorna a próxima pergunta ou o relatório. Uma resposta repetida ou fora da ordem recebe `409`. |
+
+O estado `in_progress` inclui somente a pergunta atual. `completed` inclui o relatório e a revisão das 40 respostas. As respostas, os tempos, as trocas e a confiança são usados para estimar a habilidade e melhorar o banco. A exclusão da conta apaga as respostas e as decisões de seleção ligadas à sua sessão. As estatísticas já agregadas por questão permanecem.
+
+O orientador Gemini é opcional. Defina `GEMINI_API_KEY` e, se desejar, `GEMINI_MODEL` no ambiente da aplicação. O orientador usa estimativas por tópico, sinais anonimizados das respostas mais recentes e uma lista de até cinco candidatas. O seletor estatístico escolhe a pergunta se a IA estiver desativada, atrasada ou devolver uma opção fora da lista. O resumo final usa pontuação e níveis gerais, com um texto local quando o provedor fica indisponível. Consulte os critérios de autoria e a calibração noturna no [guia de questões](docs/question-guide.md).

@@ -310,3 +310,12 @@
     transform: scale(1.15);
   }
 }
+.lab-home-diagnostic-recommendation {
+  padding: .2rem .55rem;
+  border: 1px solid var(--control-border);
+  border-radius: .5rem;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: .8rem;
+  font-weight: 650;
+}
