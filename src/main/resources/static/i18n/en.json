@@ -628,6 +628,8 @@
   "auth": {
     "accountTitle": "Your BlockLab account",
     "entryOptions": "Account options",
+    "continueWithGitHub": "Continue with GitHub",
+    "githubSignInError": "GitHub sign-in couldn't be completed. Try again and check that your primary email on GitHub is verified.",
     "signInDescription": "Enter your email and password, or create a BlockLab account.",
     "createAccount": "Create account",
     "fullName": "Full name",
@@ -720,7 +722,7 @@
   "homePage": {
     "eyebrow": "Interactive blockchain lab",
     "title": "Learn blockchain by doing.",
-    "description": "Change a message, mine a block, and see how a network keeps a shared record.",
+    "description": "Edit a message, mine a block, and watch a network agree.",
     "continue": "Continue where you left off",
     "resume": "Continue",
     "retakeProfile": "Retake my profile quiz",
@@ -758,6 +760,43 @@
         "description": "Sign in for a detailed assessment that adapts to your answers."
       }
     },
+    "tools": {
+      "openHash": "Open the full hash lab",
+      "openMine": "Open the full block lab",
+      "openChain": "Open the full chain lab",
+      "hash": {
+        "title": "Hash a message",
+        "hint": "Edit one character and compare the SHA-256 digest.",
+        "input": "Message",
+        "output": "SHA-256 digest",
+        "ready": "Type to see the digest.",
+        "changed": "{count} hex digits changed since the last input."
+      },
+      "mine": {
+        "title": "Mine a mini block",
+        "hint": "Choose a target and search for a matching hash.",
+        "input": "Block data",
+        "difficulty": "Leading zeroes",
+        "output": "Mining result",
+        "zeros": "{count} leading zeroes",
+        "action": "Mine",
+        "ready": "Choose a difficulty and mine.",
+        "searching": "Searching for proof of work…",
+        "result": "Nonce {nonce} · {attempts} attempts · {hash}",
+        "mined": "Proof found.",
+        "noResult": "No proof found within the search limit. Try again."
+      },
+      "chain": {
+        "title": "Check for tampering",
+        "hint": "Change a block; its links and following blocks break.",
+        "block": "Block {number}",
+        "samples": ["First record", "Second record", "Third record"],
+        "valid": "Valid",
+        "tampered": "Broken link",
+        "allValid": "All three links match.",
+        "someInvalid": "The edited block and following links do not match."
+      }
+    },
     "factTitle": "Did you know?",
     "nextFact": "Next fact",
     "facts": [
@@ -775,6 +814,11 @@
       "output": "SHA-256 digest",
       "unavailable": "Open BlockLab using HTTPS or localhost to calculate a hash here."
     }
+  },
+  "footer": {
+    "privacyTitle": "Privacy",
+    "menuTitle": "Main menu",
+    "moreTitle": "More"
   },
   "privacyContactPrefix": "For privacy requests, email {controller} at",
   "privacyContactFallback": "For privacy requests, contact the organization that operates this copy of BlockLab.",

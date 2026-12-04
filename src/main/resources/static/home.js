@@ -7,6 +7,7 @@ let carouselPaused = false;
 let factIndex = 0;
 
 export function renderHome(container, labRoutes, firstDiagnostic) {
+  renderFooter();
   const progress = readProgress();
   const diagnosticPending = firstDiagnostic && firstDiagnostic.status !== 'completed';
   const resume = diagnosticPending ? {
@@ -51,22 +52,45 @@ export function renderHome(container, labRoutes, firstDiagnostic) {
     </section>
     <div class="home-content">
       ${section('continue', 'play')}
-      ${section('labs', 'layers')}
       ${section('teasers', 'bulb')}
-      ${section('demo', 'hash')}
+      ${section('labs', 'layers')}
     </div>
   `;
   if (resume || recommendation) renderContinue(container.querySelector('#home-continue'), resume, recommendation);
   const continuedRoutes = new Set([resume?.route, recommendation?.route]);
   const stopCarousel = renderLabCarousel(container.querySelector('#home-labs'), labRoutes, continuedRoutes);
-  renderTeasers(container.querySelector('#home-teasers'), continuedRoutes);
-  renderHashDemo(container.querySelector('#home-demo'));
+  renderTeasers(container.querySelector('#home-teasers'));
   const stopIllustrations = observeIllustrations(container);
   return () => {
     stopCarousel();
     stopIllustrations?.();
   };
 }
+
+function renderFooter() {
+  const footer = document.querySelector('#site-footer');
+  if (!footer) return;
+  footer.innerHTML = `
+    <section class="footer-group" aria-labelledby="footer-privacy-title">
+      <h2 id="footer-privacy-title">${message('footer.privacyTitle')}</h2>
+      <a id="privacy-link" href="#privacidade">${message('privacy')}</a>
+    </section>
+    <nav class="footer-group footer-menu" aria-labelledby="footer-menu-title">
+      <h2 id="footer-menu-title">${message('footer.menuTitle')}</h2>
+      <a href="#inicio">${message('menuHome')}</a>
+      <a href="#diagnostico">${message('menuDiagnostic')}</a>
+      <a href="#laboratorio">${message('menuLaboratory')}</a>
+      <a href="#avaliacoes">${message('menuAssessments')}</a>
+    </nav>
+    <nav class="footer-group" aria-labelledby="footer-more-title">
+      <h2 id="footer-more-title">${message('footer.moreTitle')}</h2>
+      <a href="#configuracoes">${message('settings')}</a>
+    </nav>
+  `;
+}
+
+const footerLanguageObserver = new MutationObserver(renderFooter);
+footerLanguageObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
 
 function section(name, iconName) {
   return `
@@ -153,8 +177,8 @@ function renderLabCarousel(section, routes, continuedRoutes) {
     </div>
     <div class="home-carousel-toolbar" role="group" aria-label="${label('controls')}">
       <div class="home-carousel-controls">
-        <button class="button button-secondary home-carousel-prev" type="button" aria-label="${label('previous')}">${icon('separator')}</button>
-        <button class="button button-secondary home-carousel-next" type="button" aria-label="${label('next')}">${icon('separator')}</button>
+        <button class="button button-secondary home-carousel-prev" type="button" aria-label="${label('previous')}">${icon('chevron-left')}</button>
+        <button class="button button-secondary home-carousel-next" type="button" aria-label="${label('next')}">${icon('chevron-right')}</button>
         <button class="button button-secondary home-carousel-toggle" type="button"></button>
       </div>
       <div class="home-carousel-dots">
@@ -217,7 +241,9 @@ function renderLabCarousel(section, routes, continuedRoutes) {
   function updateToggle() {
     toggle.disabled = motion.matches;
     const action = motion.matches ? 'motionOff' : carouselPaused ? 'play' : 'pause';
-    toggle.innerHTML = `${icon(carouselPaused ? 'play' : 'pause')} ${label(action)}`;
+    toggle.setAttribute('aria-label', label(action));
+    toggle.title = label(action);
+    toggle.innerHTML = icon(motion.matches || carouselPaused ? 'play' : 'pause');
     schedule();
   }
 
@@ -278,27 +304,47 @@ function renderLabCarousel(section, routes, continuedRoutes) {
   };
 }
 
-function renderTeasers(section, continuedRoutes) {
+function renderTeasers(section) {
   const facts = message('homePage.facts');
-  const teasers = [
-    ['aula-1', 'book', 'lesson'],
-    ['diagnostico-inicial', 'clipboard', 'knowledge'],
-    ['diagnostico-adaptativo', 'brain', 'adaptive'],
-  ];
   section.querySelector('#home-teasers-body').innerHTML = `
-    <div class="home-teaser-grid">
-      ${teasers.map(([route, iconName, key]) => {
-        const linked = !continuedRoutes.has(route);
-        const tag = linked ? 'a' : 'div';
-        return `<${tag} class="home-teaser-card"${linked ? ` href="#${route}"` : ''}>
-          <div class="home-teaser-icons">
-            ${icon(iconName, 'home-teaser-icon')}
-            ${linked ? icon('separator') : ''}
-          </div>
-          <h3>${message('homePage.cards.' + key + '.title')}</h3>
-          <p>${message('homePage.cards.' + key + '.description')}</p>
-        </${tag}>`;
-      }).join('')}
+    <div class="home-tool-grid" data-home-tools
+      data-copy-ready="${message('homePage.tools.hash.ready')}"
+      data-copy-count="${message('homePage.tools.hash.changed')}"
+      data-copy-searching="${message('homePage.tools.mine.searching')}"
+      data-copy-result="${message('homePage.tools.mine.result')}"
+      data-copy-mined="${message('homePage.tools.mine.mined')}"
+      data-copy-no-result="${message('homePage.tools.mine.noResult')}"
+      data-copy-valid="${message('homePage.tools.chain.valid')}"
+      data-copy-tampered="${message('homePage.tools.chain.tampered')}"
+      data-copy-chain-valid="${message('homePage.tools.chain.allValid')}"
+      data-copy-chain-tampered="${message('homePage.tools.chain.someInvalid')}">
+      <article class="home-tool-card" aria-labelledby="home-tool-hash-title">
+        <div class="home-tool-heading">${icon('hash', 'home-tool-icon')}<div><h3 id="home-tool-hash-title">${message('homePage.tools.hash.title')}</h3><p>${message('homePage.tools.hash.hint')}</p></div></div>
+        <label for="home-tool-hash-input">${message('homePage.tools.hash.input')}</label>
+        <input class="lab-field" id="home-tool-hash-input" data-tool-hash-input type="text" value="BlockLab" maxlength="256" autocomplete="off" spellcheck="false">
+        <code class="home-tool-hash" data-tool-hash-output aria-label="${message('homePage.tools.hash.output')}"></code>
+        <p class="home-tool-status" data-tool-hash-status role="status" aria-live="polite"></p>
+        <a href="#lab-hash">${message('homePage.tools.openHash')} ${icon('separator')}</a>
+      </article>
+      <article class="home-tool-card" aria-labelledby="home-tool-mine-title">
+        <div class="home-tool-heading">${icon('block', 'home-tool-icon')}<div><h3 id="home-tool-mine-title">${message('homePage.tools.mine.title')}</h3><p>${message('homePage.tools.mine.hint')}</p></div></div>
+        <label for="home-tool-mine-data">${message('homePage.tools.mine.input')}</label>
+        <input class="lab-field" id="home-tool-mine-data" data-tool-mine-data type="text" value="BlockLab" maxlength="100" autocomplete="off">
+        <label for="home-tool-mine-difficulty">${message('homePage.tools.mine.difficulty')}</label>
+        <select class="lab-field" id="home-tool-mine-difficulty" data-tool-mine-difficulty>
+          ${[1, 2, 3, 4].map((level) => `<option value="${level}">${message('homePage.tools.mine.zeros', { count: level })}</option>`).join('')}
+        </select>
+        <button class="button button-primary" type="button" data-tool-mine>${message('homePage.tools.mine.action')}</button>
+        <p class="home-tool-status" data-tool-mine-status role="status" aria-live="polite">${message('homePage.tools.mine.ready')}</p>
+        <code class="home-tool-hash" data-tool-mine-output aria-label="${message('homePage.tools.mine.output')}" aria-live="off"></code>
+        <a href="#lab-block">${message('homePage.tools.openMine')} ${icon('separator')}</a>
+      </article>
+      <article class="home-tool-card" aria-labelledby="home-tool-chain-title">
+        <div class="home-tool-heading">${icon('chain', 'home-tool-icon')}<div><h3 id="home-tool-chain-title">${message('homePage.tools.chain.title')}</h3><p>${message('homePage.tools.chain.hint')}</p></div></div>
+        ${[0, 1, 2].map((index) => `<div class="home-chain-block" data-tool-chain-item><label class="home-chain-label" for="home-tool-chain-${index}">${message('homePage.tools.chain.block', { number: index + 1 })}</label><input class="lab-field home-chain-input" id="home-tool-chain-${index}" data-tool-chain-input="${index}" type="text" value="${message('homePage.tools.chain.samples')[index]}" maxlength="40" autocomplete="off"><span class="home-chain-valid" data-tool-chain-valid></span></div>`).join('')}
+        <p class="home-tool-status" data-tool-chain-status role="status" aria-live="polite"></p>
+        <a href="#lab-chain">${message('homePage.tools.openChain')} ${icon('separator')}</a>
+      </article>
     </div>
     <div class="home-fact">
       <div>
@@ -316,49 +362,6 @@ function renderTeasers(section, continuedRoutes) {
     factIndex = (factIndex + 1) % facts.length;
     text.textContent = facts[factIndex];
   });
-}
-
-function renderHashDemo(section) {
-  section.querySelector('#home-demo-body').innerHTML = `
-    <div class="home-hash-panel">
-      <p id="home-hash-hint">${message('homePage.hash.hint')}</p>
-      <div class="home-hash-fields">
-        <div>
-          <label for="home-hash-text">${message('homePage.hash.input')}</label>
-          <input class="lab-field" type="text" id="home-hash-text" value="BlockLab" spellcheck="false"
-                 autocomplete="off" aria-describedby="home-hash-hint">
-        </div>
-        <div>
-          <span id="home-hash-label">${message('homePage.hash.output')}</span>
-          <output id="home-hash-output" for="home-hash-text" aria-labelledby="home-hash-label"
-                  aria-live="off"></output>
-        </div>
-      </div>
-    </div>
-  `;
-  section.hidden = false;
-  const input = section.querySelector('#home-hash-text');
-  const output = section.querySelector('#home-hash-output');
-  if (!globalThis.crypto?.subtle) {
-    input.disabled = true;
-    output.textContent = message('homePage.hash.unavailable');
-    return;
-  }
-  const encoder = new TextEncoder();
-  let revision = 0;
-  async function updateHash() {
-    const request = ++revision;
-    try {
-      const digest = await crypto.subtle.digest('SHA-256', encoder.encode(input.value));
-      if (request === revision && output.isConnected) {
-        output.textContent = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
-      }
-    } catch {
-      if (request === revision && output.isConnected) output.textContent = message('homePage.hash.unavailable');
-    }
-  }
-  input.addEventListener('input', updateHash);
-  void updateHash();
 }
 
 function observeIllustrations(container) {

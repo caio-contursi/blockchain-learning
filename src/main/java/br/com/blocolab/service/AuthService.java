@@ -6,6 +6,8 @@ import br.com.blocolab.domain.LearnerSessionEntity;
 import br.com.blocolab.repository.AppUserRepository;
 import br.com.blocolab.repository.AuthTokenRepository;
 import br.com.blocolab.repository.LearnerSessionRepository;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -23,16 +25,15 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import java.util.Map;
 
 import static br.com.blocolab.service.AccountTokenService.Purpose.RESET_PASSWORD;
 import static br.com.blocolab.service.AccountTokenService.hash;
 import static br.com.blocolab.service.AccountTokenService.randomToken;
-import static br.com.blocolab.service.AccountTokenService.validToken;
 
 @Service
 public class AuthService {
 
-    private static final Duration SESSION_TTL = Duration.ofDays(7);
     private static final String EMAIL_ATOM = "[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+";
     private static final String DNS_LABEL = "[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?";
     private static final Pattern EMAIL_LOCAL = Pattern.compile(EMAIL_ATOM + "(?:\\." + EMAIL_ATOM + ")*");
@@ -43,6 +44,8 @@ public class AuthService {
     private final JdbcTemplate jdbc;
     private final AccountMailer mailer;
     private final AccountTokenService accountTokens;
+    private final JwtService jwtService;
+    private final ActivityLogService activity;
     private final NicknamePolicy nicknamePolicy;
     private final BCryptPasswordEncoder passwords = new BCryptPasswordEncoder(12);
     private final String dummyPasswordHash = passwords.encode(randomToken());
@@ -53,13 +56,16 @@ public class AuthService {
 
     public AuthService(AppUserRepository userRepository, AuthTokenRepository tokenRepository,
                        LearnerSessionRepository sessionRepository, JdbcTemplate jdbc, AccountMailer mailer,
-                       AccountTokenService accountTokens, NicknamePolicy nicknamePolicy) {
+                       AccountTokenService accountTokens, NicknamePolicy nicknamePolicy, JwtService jwtService,
+                       ActivityLogService activity) {
         this.userRepository = userRepository;
         this.tokenRepository = tokenRepository;
         this.sessionRepository = sessionRepository;
         this.jdbc = jdbc;
         this.mailer = mailer;
         this.accountTokens = accountTokens;
+        this.jwtService = jwtService;
+        this.activity = activity;
         this.nicknamePolicy = nicknamePolicy;
     }
 
@@ -92,18 +98,21 @@ public class AuthService {
         }
 
         AppUserEntity user = createUserWithLearningSession(email, now);
-        String nicknameLower = NicknamePolicy.normalize(request.nickname());
+        if (!insertUser(user, name, request.nickname(), encodedPassword, now)) {
+            sessionRepository.deleteById(user.getLearnerSessionId());
+        }
+        return Optional.empty();
+    }
+
+    private boolean insertUser(AppUserEntity user, String name, String nickname, String passwordHash, Instant now) {
         int inserted = jdbc.update("""
                 insert into app_users (id, learner_session_id, email, email_lower, full_name,
                                        nickname, nickname_lower, password_hash, created_at, email_verified_at)
                 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 on conflict do nothing
-                """, user.getId(), user.getLearnerSessionId(), email, email, name,
-                request.nickname(), nicknameLower, encodedPassword, Timestamp.from(now), Timestamp.from(now));
-        if (inserted != 1) {
-            sessionRepository.deleteById(user.getLearnerSessionId());
-        }
-        return Optional.empty();
+                """, user.getId(), user.getLearnerSessionId(), user.getEmail(), user.getEmailLower(), name,
+                nickname, NicknamePolicy.normalize(nickname), passwordHash, Timestamp.from(now), Timestamp.from(now));
+        return inserted == 1;
     }
 
     public Optional<NicknameAvailability> nicknameAvailability(String nickname, String remoteAddress) {
@@ -143,6 +152,43 @@ public class AuthService {
         } finally {
             loginRateLimiter.finish(admission.key(), outcome, Instant.now());
         }
+    }
+
+    @Transactional
+    public AuthResponse loginWithGitHub(String verifiedEmail, String login, String fullName) {
+        String email = normalizeEmail(verifiedEmail);
+        if (!validEmail(email)) {
+            throw unauthorized();
+        }
+        Instant now = Instant.now();
+        var existing = userRepository.findLockedByEmailLower(email);
+        if (existing.isPresent()) {
+            return startSession(existing.get(), now);
+        }
+
+        AppUserEntity candidate = createUserWithLearningSession(email, now);
+        String fallbackName = login == null || login.isBlank() ? "GitHub" : login.strip();
+        String name = fullName == null || fullName.isBlank() ? fallbackName : fullName.strip();
+        if (validateFullName(name).isPresent()) {
+            name = validateFullName(fallbackName).isEmpty() ? fallbackName : "GitHub";
+        }
+        String nickname = fallbackName.substring(0, Math.min(fallbackName.length(), 20));
+        for (int attempt = 0; attempt < 3; attempt++) {
+            if (!NicknamePolicy.validateFormat(nickname).isEmpty()) {
+                nickname = "gh_" + randomToken().substring(0, 12);
+            }
+            if (insertUser(candidate, name, nickname, null, now)) {
+                AppUserEntity created = userRepository.findLockedById(candidate.getId()).orElseThrow();
+                return startSession(created, now);
+            }
+            existing = userRepository.findLockedByEmailLower(email);
+            if (existing.isPresent()) {
+                sessionRepository.deleteById(candidate.getLearnerSessionId());
+                return startSession(existing.get(), now);
+            }
+            nickname = "gh_" + randomToken().substring(0, 12);
+        }
+        throw new IllegalStateException("Could not allocate a GitHub account nickname");
     }
 
     @Scheduled(fixedDelayString = "PT1H")
@@ -217,7 +263,7 @@ public class AuthService {
 
         user.setPasswordHash(passwords.encode(newPassword));
         accountTokens.invalidateOutstanding(userId, RESET_PASSWORD, Instant.now());
-        String currentTokenHash = extractBearerToken(authorization).map(AccountTokenService::hash).orElseThrow(AuthService::unauthorized);
+        String currentTokenHash = hash(requireBearerClaims(authorization).getId());
         jdbc.update("delete from auth_tokens where user_id = ? and token <> ?", userId, currentTokenHash);
         return Optional.empty();
     }
@@ -241,7 +287,9 @@ public class AuthService {
     private AuthResponse startSession(AppUserEntity user, Instant now) {
         user.setLastLoginAt(now);
         userRepository.save(user);
-        return new AuthResponse(issueToken(user.getId(), now), toProfileDto(user));
+        String token = issueToken(user);
+        activity.record("AUTH_LOGIN", user.getId(), null, null, Map.of());
+        return new AuthResponse(token, toProfileDto(user));
     }
 
     private AppUserEntity createUserWithLearningSession(String email, Instant now) {
@@ -258,20 +306,23 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public AppUserEntity requireAuthenticatedUser(String rawAuthorizationHeader) {
-        String token = extractBearerToken(rawAuthorizationHeader).orElseThrow(AuthService::unauthorized);
-        AuthTokenEntity tokenEntity = tokenRepository.findById(hash(token))
+        Claims claims = requireBearerClaims(rawAuthorizationHeader);
+        AuthTokenEntity tokenEntity = tokenRepository.findById(hash(claims.getId()))
                 .orElseThrow(AuthService::unauthorized);
 
-        if (!tokenEntity.getExpiresAt().isAfter(Instant.now())) {
+        if (!tokenEntity.getExpiresAt().isAfter(Instant.now())
+                || !tokenEntity.getUserId().toString().equals(claims.getSubject())) {
             throw unauthorized();
         }
 
-        return userRepository.findById(tokenEntity.getUserId()).orElseThrow(AuthService::unauthorized);
+        return userRepository.findById(tokenEntity.getUserId())
+                .filter(user -> user.getLearnerSessionId().toString().equals(claims.get("sid")))
+                .orElseThrow(AuthService::unauthorized);
     }
 
     @Transactional
     public void logout(String rawAuthorizationHeader) {
-        extractBearerToken(rawAuthorizationHeader).map(AccountTokenService::hash).ifPresent(tokenRepository::deleteById);
+        tokenRepository.deleteById(hash(requireBearerClaims(rawAuthorizationHeader).getId()));
     }
 
     public UserProfileDto toProfileDto(AppUserEntity user) {
@@ -279,13 +330,14 @@ public class AuthService {
                 user.getLearnerSessionId());
     }
 
-    private String issueToken(UUID userId, Instant now) {
-        String rawToken = randomToken();
+    private String issueToken(AppUserEntity user) {
+        String rawToken = jwtService.issue(user);
+        Claims claims = jwtService.parse(rawToken);
         AuthTokenEntity entity = new AuthTokenEntity();
-        entity.setToken(hash(rawToken));
-        entity.setUserId(userId);
-        entity.setCreatedAt(now);
-        entity.setExpiresAt(now.plus(SESSION_TTL));
+        entity.setToken(hash(claims.getId()));
+        entity.setUserId(user.getId());
+        entity.setCreatedAt(claims.getIssuedAt().toInstant());
+        entity.setExpiresAt(claims.getExpiration().toInstant());
         tokenRepository.save(entity);
         return rawToken;
     }
@@ -301,12 +353,20 @@ public class AuthService {
                 && EMAIL_DOMAIN.matcher(email.substring(separator + 1)).matches();
     }
 
-    private static Optional<String> extractBearerToken(String header) {
-        if (header == null || !header.startsWith("Bearer ")) {
-            return Optional.empty();
+    private Claims requireBearerClaims(String header) {
+        if (header == null || !header.regionMatches(true, 0, "Bearer ", 0, 7)) {
+            throw unauthorized();
         }
-        String token = header.substring(7).trim();
-        return validToken(token) ? Optional.of(token) : Optional.empty();
+        try {
+            Claims claims = jwtService.parse(header.substring(7).trim());
+            if (claims.getId() == null || claims.getSubject() == null
+                    || claims.getIssuedAt() == null || claims.getExpiration() == null) {
+                throw unauthorized();
+            }
+            return claims;
+        } catch (JwtException | IllegalArgumentException invalidToken) {
+            throw unauthorized();
+        }
     }
 
     private static ResponseStatusException unauthorized() {

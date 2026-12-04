@@ -60,10 +60,20 @@ management:
       show-details: always
 
 blocolab:
+  trust-proxy: false
+  activity:
+    retention-days: 365
+  jwt:
+    secret: ${BLOCKLAB_JWT_SECRET}
+    ttl: 7d
   privacy:
     controller: ${PRIVACY_CONTROLLER:BlockLab}
     email: ${PRIVACY_EMAIL:blocklab@gmail.com}
   auth:
+    github:
+      client-id: ${GITHUB_CLIENT_ID:}
+      client-secret: ${GITHUB_CLIENT_SECRET:}
+      redirect-uri: ${GITHUB_REDIRECT_URI:}
     public-url: ${PUBLIC_URL:http://localhost:8080}
     mail-from: ${SMTP_FROM:login@blocklab.test}
 

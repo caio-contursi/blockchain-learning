@@ -8,6 +8,7 @@ import br.com.blocolab.dto.ApiDtos.InspectedBlockDto;
 import br.com.blocolab.dto.ApiDtos.QuizAnswerRequest;
 import br.com.blocolab.dto.ApiDtos.SessionStateResponse;
 import br.com.blocolab.service.AdaptiveAiAssessmentService;
+import br.com.blocolab.service.ActivityLogService;
 import br.com.blocolab.service.AdaptiveAiAssessmentService.AdaptiveDashboardResponse;
 import br.com.blocolab.service.AdaptiveAiAssessmentService.AssessmentQuestionClientDto;
 import br.com.blocolab.service.AdaptiveAiAssessmentService.AssessmentRunDto;
@@ -88,7 +89,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = "GEMINI_API_KEY=")
+@SpringBootTest(properties = {"GEMINI_API_KEY=", "blocolab.jwt.secret=" + JwtServiceTest.TEST_SECRET})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class BlocoLabIntegrationTest {
@@ -121,6 +122,46 @@ class BlocoLabIntegrationTest {
 
     @Autowired
     private AdaptiveAiAssessmentService adaptiveService;
+
+    @Test
+    void shouldReadOnlyTheOwnersActivityAndTolerateLogWriteFailures() throws Exception {
+        AuthResponse owner = registerAndConfirm("activity-owner@example.test");
+        AuthResponse other = registerAndConfirm("activity-other@example.test");
+
+        activityLog.record("LAB_HASH", owner.user().id(), "lab", "hash", Map.of("attempts", 1));
+        activityLog.record("LAB_BLOCK_MINE", owner.user().id(), "lab", "block", Map.of());
+        activityLog.record("AUTH_LOGIN", other.user().id(), null, null, Map.of());
+        // A missing account triggers a database constraint failure in the isolated write.
+        activityLog.record("AUTH_LOGIN", UUID.randomUUID(), null, null, Map.of());
+        activityLog.record("AUTH_LOGIN_FAILED", null, null, null, Map.of());
+
+        mockMvc.perform(get("/api/account/activity")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/account/activity").param("limit", "1")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].action").value("LAB_BLOCK_MINE"))
+                .andExpect(jsonPath("$.hasNext").value(true));
+        mockMvc.perform(get("/api/account/activity").param("limit", "1").param("page", "1")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].action").value("LAB_HASH"))
+                .andExpect(jsonPath("$.items[0].details.attempts").value(1))
+                .andExpect(jsonPath("$.hasNext").value(true));
+        mockMvc.perform(get("/api/account/activity").param("limit", "1").param("page", "2")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].action").value("AUTH_LOGIN"))
+                .andExpect(jsonPath("$.hasNext").value(false));
+        mockMvc.perform(get("/api/account/activity")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(other)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[0].action").value("AUTH_LOGIN"));
+    }
+
+    @Autowired
+    private ActivityLogService activityLog;
 
     @Test
     void shouldSignInRightAfterSignUpWithoutEmailAndRateLimitGenericFailures() throws Exception {
@@ -166,6 +207,7 @@ class BlocoLabIntegrationTest {
         AuthResponse signedIn = json.readValue(loginResponse, AuthResponse.class);
         assertThat(signedIn.user().id()).isEqualTo(confirmed.user().id());
         assertThat(signedIn.token()).isNotEqualTo(confirmed.token());
+        assertThat(signedIn.token().split("\\.")).hasSize(3);
         mockMvc.perform(get("/api/auth/me").header(HttpHeaders.AUTHORIZATION, bearer(signedIn)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value(email))
@@ -336,7 +378,7 @@ class BlocoLabIntegrationTest {
                 .andExpect(status().isUnauthorized());
         AuthResponse byEmail = registerAndConfirm("CAIO@blocklab.test");
         assertThat(byEmail.user().email()).isEqualTo("caio@blocklab.test");
-        assertThat(byEmail.token()).hasSize(64);
+        assertThat(byEmail.token().split("\\.")).hasSize(3);
 
         // Acesso autenticado libera rotas protegidas (200) e bloqueia sessão alheia (403)
         mockMvc.perform(get("/api/rea/block/default")

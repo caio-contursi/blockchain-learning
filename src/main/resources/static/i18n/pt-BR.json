@@ -628,6 +628,8 @@
   "auth": {
     "accountTitle": "Sua conta BlockLab",
     "entryOptions": "Opções da conta",
+    "continueWithGitHub": "Continuar com GitHub",
+    "githubSignInError": "Não foi possível entrar pelo GitHub. Tente de novo e confira se seu e-mail principal no GitHub está verificado.",
     "signInDescription": "Informe seu e-mail e senha ou crie uma conta no BlockLab.",
     "createAccount": "Criar conta",
     "fullName": "Nome completo",
@@ -720,7 +722,7 @@
   "homePage": {
     "eyebrow": "Laboratório interativo de blockchain",
     "title": "Entenda blockchain na prática.",
-    "description": "Mude uma mensagem, minere um bloco e veja como uma rede mantém um registro compartilhado.",
+    "description": "Edite mensagens, minere blocos e veja a rede chegar a um acordo.",
     "continue": "Continue de onde parou",
     "resume": "Continuar",
     "retakeProfile": "Refazer meu perfil",
@@ -758,6 +760,43 @@
         "description": "Entre para fazer uma avaliação detalhada que se adapta às suas respostas."
       }
     },
+    "tools": {
+      "openHash": "Abrir laboratório de hash",
+      "openMine": "Abrir laboratório de blocos",
+      "openChain": "Abrir laboratório de cadeia",
+      "hash": {
+        "title": "Calcule o hash de uma mensagem",
+        "hint": "Edite um caractere e compare o digest SHA-256.",
+        "input": "Mensagem",
+        "output": "Digest SHA-256",
+        "ready": "Digite para ver o digest.",
+        "changed": "{count} caracteres hexadecimais mudaram desde a última edição."
+      },
+      "mine": {
+        "title": "Minere um bloco pequeno",
+        "hint": "Escolha uma meta e procure um hash correspondente.",
+        "input": "Dados do bloco",
+        "difficulty": "Zeros iniciais",
+        "output": "Resultado da mineração",
+        "zeros": "{count} zeros iniciais",
+        "action": "Minerar",
+        "ready": "Escolha a dificuldade e minere.",
+        "searching": "Procurando uma prova de trabalho…",
+        "result": "Nonce {nonce} · {attempts} tentativas · {hash}",
+        "mined": "Prova encontrada.",
+        "noResult": "Nenhuma prova encontrada no limite de busca. Tente novamente."
+      },
+      "chain": {
+        "title": "Verifique alterações",
+        "hint": "Edite um bloco e veja os vínculos seguintes se romperem.",
+        "block": "Bloco {number}",
+        "samples": ["Primeiro registro", "Segundo registro", "Terceiro registro"],
+        "valid": "Válido",
+        "tampered": "Vínculo quebrado",
+        "allValid": "Os três vínculos conferem.",
+        "someInvalid": "O bloco editado e os vínculos seguintes não conferem."
+      }
+    },
     "factTitle": "Você sabia?",
     "nextFact": "Próximo fato",
     "facts": [
@@ -775,6 +814,11 @@
       "output": "Hash SHA-256",
       "unavailable": "Abra o BlockLab por HTTPS ou localhost para calcular um hash aqui."
     }
+  },
+  "footer": {
+    "privacyTitle": "Privacidade",
+    "menuTitle": "Menu principal",
+    "moreTitle": "Mais"
   },
   "privacyContactPrefix": "Para solicitações de privacidade, envie um e-mail a {controller} em",
   "privacyContactFallback": "Para solicitações de privacidade, procure a organização responsável por esta cópia do BlockLab.",

@@ -174,6 +174,11 @@ export function bindNickname(form, { dialog, ownNickname = () => '' } = {}) {
 }
 
 function signInPanels() {
+  const github = `<div data-github-sign-in hidden>
+    <div class="learning-actions">
+      <a class="button button-secondary" href="/api/auth/github">${auth('continueWithGitHub')}</a>
+    </div>
+  </div>`;
   return `<div data-auth-entry>
     <div class="auth-tabs" role="tablist" aria-label="${auth('entryOptions')}">
       <button type="button" class="auth-tab" role="tab" id="signin-tab" aria-controls="signin-panel">${message('signIn')}</button>
@@ -189,6 +194,7 @@ function signInPanels() {
           <button class="button button-secondary" type="button" data-forgot>${auth('forgotPassword')}</button>
         </div>
       </form>
+      ${github}
     </section>
     <section role="tabpanel" id="signup-panel" aria-labelledby="signup-tab">
       <form class="auth-form" id="signup-form">
@@ -203,11 +209,12 @@ function signInPanels() {
         <p class="auth-error" role="alert"></p>
         <div class="learning-actions"><button class="button button-primary" type="submit">${auth('createAccount')}</button></div>
       </form>
+      ${github}
     </section>
   </div>`;
 }
 
-export function openSignIn({ view = 'signin', email = '' } = {}) {
+export function openSignIn({ view = 'signin', email = '', githubFailed = false } = {}) {
   if (document.querySelector('dialog.auth-modal[open]')) return;
   const opener = document.activeElement;
   const dialog = document.createElement('dialog');
@@ -342,8 +349,23 @@ export function openSignIn({ view = 'signin', email = '' } = {}) {
   login.elements.email.value = email;
   select(tabs[view === 'signup' ? 1 : 0]);
   dialog.showModal();
+  void fetch('/api/auth/github/status', { cache: 'no-store' })
+    .then((response) => response.ok ? response.json() : null)
+    .then((status) => {
+      if (dialog.open && status?.enabled) {
+        dialog.querySelectorAll('[data-github-sign-in]').forEach((element) => { element.hidden = false; });
+      }
+    })
+    .catch(() => {});
+  if (githubFailed) formError(login, auth('githubSignInError'));
   if (view === 'forgot') showForgot(email);
   else (view === 'signup' ? signup.elements.fullName : login.elements.email).focus();
+}
+
+export async function redeemGitHubSession() {
+  const response = await postAccount('github/session', undefined, { 'X-BlockLab-OAuth': 'github' });
+  if (!response.ok) throw new Error('GitHub sign-in did not complete');
+  return response.json();
 }
 
 

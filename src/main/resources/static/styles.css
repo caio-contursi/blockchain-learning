@@ -122,6 +122,27 @@ main:focus, [tabindex="-1"]:focus {
   color: var(--accent);
 }
 
+/* Compact visual language selector; each option remains a 44px keyboard/touch target. */
+.lang-switch {
+  height: 26px;
+  padding: 1px;
+}
+
+.lang-switch::before {
+  inset: 2px auto 2px 2px;
+  width: calc(50% - 2px);
+}
+
+.lang-option {
+  min-width: 44px;
+  min-height: 44px;
+  height: 44px;
+  margin-block: -10px;
+  padding-inline: .5rem;
+  font-size: .67rem;
+  letter-spacing: .035em;
+}
+
 .mobile-menu {
   display: none;
 }
@@ -322,14 +343,49 @@ progress::-moz-progress-bar {
 }
 
 .footer {
-  display: flex;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 1.5rem;
   width: 100%;
   max-width: var(--content-width);
   margin-inline: auto;
-  padding: 0 44px 20px;
+  padding: 28px 44px 24px;
   font-size: .79rem;
   color: var(--muted);
+}
+
+.footer-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  align-items: center;
+  gap: .5rem 1rem;
+  min-width: 0;
+}
+
+.footer-group h2 {
+  flex: 0 0 100%;
+  margin-bottom: .15rem;
+  color: var(--ink);
+  font-size: .78rem;
+  font-weight: 700;
+}
+
+.footer-group a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  color: var(--muted);
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: .2em;
+}
+
+.footer-group a:hover,
+.footer-group a:focus-visible {
+  color: var(--accent-ink);
+  text-decoration-color: currentColor;
 }
 
 .eyebrow {
@@ -974,7 +1030,8 @@ progress::-moz-progress-bar {
 
 @media (max-width: 470px) {
   .footer {
-    flex-wrap: wrap;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
   }
   .perception-items {
     grid-template-columns: 1fr;

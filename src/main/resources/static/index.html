@@ -37,10 +37,25 @@
       <div class="account-progress" id="account-progress"></div>
     </header>
     <main id="main" class="main" tabindex="-1"></main>
-    <footer class="footer">
-      <a id="privacy-link" href="#privacidade"></a>
+    <footer class="footer" id="site-footer">
+      <section class="footer-group" aria-labelledby="footer-privacy-title">
+        <h2 id="footer-privacy-title">Privacidade</h2>
+        <a id="privacy-link" href="#privacidade">Aviso de privacidade</a>
+      </section>
+      <nav class="footer-group footer-menu" aria-labelledby="footer-menu-title">
+        <h2 id="footer-menu-title">Menu principal</h2>
+        <a href="#inicio">Início</a>
+        <a href="#diagnostico">Diagnóstico</a>
+        <a href="#laboratorio">Laboratório</a>
+        <a href="#avaliacoes">Avaliações</a>
+      </nav>
+      <nav class="footer-group" aria-labelledby="footer-more-title">
+        <h2 id="footer-more-title">Mais</h2>
+        <a href="#configuracoes">Configurações da conta</a>
+      </nav>
     </footer>
   </div>
   <script type="module" src="./app.js?v=30"></script>
+  <script type="module" src="./home-tools.js?v=1"></script>
 </body>
 </html>

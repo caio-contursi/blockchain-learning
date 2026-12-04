@@ -16,6 +16,7 @@ import {
   clearSavePromptDismissal,
   onSignIn,
   openSignIn,
+  redeemGitHubSession,
   renderPasswordReset,
   renderSignInLanding,
   showSavePrompt,
@@ -723,6 +724,9 @@ window.addEventListener('progress-sync', (event) => {
 });
 
 (async function init() {
+  const githubReturn = location.hash === '#github-sign-in';
+  let githubFailed = location.hash === '#github-sign-in-error';
+  if (githubReturn || githubFailed) history.replaceState(null, '', '#entrar');
   captureAccountLink();
   main.setAttribute('aria-busy', 'true');
   try {
@@ -736,8 +740,22 @@ window.addEventListener('progress-sync', (event) => {
     main.removeAttribute('aria-busy');
     return;
   }
-  await verifyStoredSession();
   preferences.innerHTML = renderPreferences();
+  let githubSession;
+  if (githubReturn) {
+    try {
+      githubSession = await redeemGitHubSession();
+    } catch {
+      githubFailed = true;
+    }
+  }
+  if (githubSession) {
+    ready = true;
+    await onVerified(githubSession);
+    main.removeAttribute('aria-busy');
+    return;
+  }
+  await verifyStoredSession();
   if (isAuthenticated()) {
     await Promise.all([initializeAccountProgress(getCurrentUser().id), refreshFirstDiagnostic()]);
     void refreshDashboard();
@@ -745,4 +763,5 @@ window.addEventListener('progress-sync', (event) => {
   ready = true;
   await render();
   main.removeAttribute('aria-busy');
+  if (githubFailed) openSignIn({ githubFailed: true });
 })();

@@ -1,5 +1,6 @@
 package br.com.blocolab.controller;
 
+import br.com.blocolab.domain.AppUserEntity;
 import br.com.blocolab.service.AuthService;
 import br.com.blocolab.service.AuthService.AuthResponse;
 import br.com.blocolab.service.AuthService.NicknameAvailability;
@@ -10,6 +11,7 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -91,9 +93,8 @@ public class AuthController {
 
     @GetMapping("/me")
     public ResponseEntity<UserProfileDto> me(
-            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader
+            @AuthenticationPrincipal AppUserEntity user
     ) {
-        var user = authService.requireAuthenticatedUser(authHeader);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(authService.toProfileDto(user));
     }
 

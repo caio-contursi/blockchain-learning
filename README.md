@@ -9,6 +9,8 @@ Plataforma educacional interativa em **Java 21, Spring Boot 3.4, PostgreSQL 16 e
 
 ## Subindo com Docker Compose
 
+Defina `BLOCKLAB_JWT_SECRET` com um segredo aleatório de pelo menos 32 bytes no ambiente ou no arquivo local `.env`, ignorado pelo Git.
+
 ```bash
 docker compose up -d --build
 ```
@@ -21,6 +23,16 @@ docker compose up -d --build
 **Nomes internos / Internal names.** Os identificadores de build e de armazenamento permanecem os mesmos, incluindo os pacotes Java, as credenciais padrão `blocolab` e o volume `postgres_data`.
 
 Veja o [guia de configuração de e-mail](SETUP-EMAIL.md) e o [roteiro de testes](TESTING.md).
+
+## Entrar com GitHub
+
+1. No GitHub, abra **Settings → Developer settings → OAuth Apps → New OAuth App**. Em **Homepage URL**, use a URL pública do BlockLab.
+2. Em **Authorization callback URL**, cadastre `https://SEU-SITE/api/auth/github/callback`. Para desenvolvimento local, use `http://localhost:8080/api/auth/github/callback`.
+3. Copie o **Client ID**, selecione **Generate a new client secret** e defina `GITHUB_CLIENT_ID` e `GITHUB_CLIENT_SECRET` no ambiente da aplicação ou no arquivo local `.env`. Mantenha o segredo fora do Git.
+4. Configure `PUBLIC_URL` com a URL pública da instalação. A aplicação acrescenta `/api/auth/github/callback` a esse valor. Se precisar substituir a URL completa, defina `GITHUB_REDIRECT_URI` com o valor exato registrado no GitHub.
+5. Reinicie a aplicação. **Continuar com GitHub** aparece nas abas de login e cadastro quando as duas credenciais estão configuradas. O e-mail primário verificado no GitHub identifica a conta existente ou cria uma nova. O login por e-mail e senha continua disponível.
+
+Consulte a [documentação do GitHub para criar um OAuth App](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app).
 
 ## Principais Endpoints REST
 

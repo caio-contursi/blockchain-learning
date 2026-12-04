@@ -17,17 +17,8 @@ public class WebAuthConfig implements WebMvcConfigurer {
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(apiAuthInterceptor)
                 .addPathPatterns(
-                        "/api/assessments/**",
-                        "/api/progress/**",
-                        "/api/account",
-                        "/api/account/**",
-                        "/api/sessions/**",
-                        "/api/blockchain/**",
-                        "/api/curriculum"
-                )
-                .excludePathPatterns(
-                        "/api/auth/**",
-                        "/api/status"
+                        "/api/assessments/sessions/**",
+                        "/api/sessions/**"
                 );
     }
 }
