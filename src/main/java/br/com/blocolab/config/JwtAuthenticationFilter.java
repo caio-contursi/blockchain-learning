@@ -1,6 +1,7 @@
 package br.com.blocolab.config;
 
 import br.com.blocolab.domain.AppUserEntity;
+import br.com.blocolab.service.AdminAccess;
 import br.com.blocolab.service.AuthService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -9,6 +10,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.server.ResponseStatusException;
@@ -18,9 +20,11 @@ import java.util.List;
 
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final AuthService authService;
+    private final AdminAccess adminAccess;
 
-    public JwtAuthenticationFilter(AuthService authService) {
+    public JwtAuthenticationFilter(AuthService authService, AdminAccess adminAccess) {
         this.authService = authService;
+        this.adminAccess = adminAccess;
     }
 
     @Override
@@ -44,7 +48,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
         var context = SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(user, null, List.of()));
+        var authorities = adminAccess.isAdmin(user) ? List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))
+                : List.<SimpleGrantedAuthority>of();
+        context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(user, null, authorities));
         SecurityContextHolder.setContext(context);
         request.setAttribute("authenticatedUser", user);
     }

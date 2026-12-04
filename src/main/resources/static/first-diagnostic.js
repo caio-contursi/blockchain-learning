@@ -28,26 +28,28 @@ export function renderFirstDiagnostic(container, { signedIn, onState }) {
   const { signal } = lifetime;
   if (!signedIn) {
     container.innerHTML = panel(copy('title'), `
-      <p>${copy('signInRequired')}</p>
-      <div class="learning-actions"><a class="button button-primary" href="#entrar">${message('signIn')}</a></div>
+      <p>${copy('howItWorks')}</p>
+      <p>${copy('why')}</p>
+      <div class="learning-actions"><a class="button button-primary" href="#entrar">${copy('loginToStart')}</a></div>
     `);
     return () => lifetime.abort();
   }
 
-  function show(state) {
+  function show(state, moveFocus = false) {
     if (signal.aborted) return;
     onState(state);
-    if (state.status === 'not_started') showWelcome();
+    if (state.status === 'not_started') showWelcome(moveFocus);
     else if (state.status === 'completed') {
       renderFirstDiagnosticReport(container, state);
-      focusHeading(container);
+      if (moveFocus) focusHeading(container);
     }
-    else showQuestion(state);
+    else showQuestion(state, moveFocus);
   }
 
-  function showWelcome() {
+  function showWelcome(moveFocus = false) {
     container.innerHTML = panel(copy('welcome'), `
-      <p>${copy('overview')}</p>
+      <p>${copy('howItWorks')}</p>
+      <p>${copy('why')}</p>
       <div class="first-diagnostic-notice">
         <p>${copy('consent')}</p>
         <a href="#privacidade">${message('privacy')}</a>
@@ -64,7 +66,7 @@ export function renderFirstDiagnostic(container, { signedIn, onState }) {
       start.disabled = true;
       alert.textContent = '';
       try {
-        show(await readState(await request('', { method: 'POST', signal })));
+        show(await readState(await request('', { method: 'POST', signal })), true);
       } catch {
         if (!signal.aborted) {
           start.disabled = false;
@@ -72,10 +74,10 @@ export function renderFirstDiagnostic(container, { signedIn, onState }) {
         }
       }
     });
-    focusHeading(container);
+    if (moveFocus) focusHeading(container);
   }
 
-  function showQuestion(state) {
+  function showQuestion(state, moveFocus = false) {
     const question = state.question;
     const answered = state.answeredCount;
     const total = state.totalQuestions;
@@ -125,7 +127,7 @@ export function renderFirstDiagnostic(container, { signedIn, onState }) {
       button.querySelector('.quiz-choice-label').textContent = question.options[index];
       button.addEventListener('click', () => select(index));
     });
-    focusHeading(container);
+    if (moveFocus) focusHeading(container);
 
     let selected = null;
     let switches = 0;
@@ -169,7 +171,7 @@ export function renderFirstDiagnostic(container, { signedIn, onState }) {
       form.setAttribute('aria-busy', 'true');
       try {
         const response = await request('/answer', { method: 'POST', signal, body });
-        show(response.status === 409 ? await loadFirstDiagnostic(signal) : await readState(response));
+        show(response.status === 409 ? await loadFirstDiagnostic(signal) : await readState(response), true);
       } catch {
         if (!signal.aborted) {
           saving = false;
@@ -212,6 +214,5 @@ function panel(title, content) {
 }
 
 function focusHeading(container) {
-  window.scrollTo(0, 0);
   container.querySelector('#first-diagnostic-title').focus({ preventScroll: true });
 }

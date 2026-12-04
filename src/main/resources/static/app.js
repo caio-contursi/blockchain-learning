@@ -1,6 +1,6 @@
 import { icon } from './icons.js';
-import { explainedButton, initExplanations } from './explain.js';
-import { resolveRoute, resolveSection } from './routes.js';
+import { initExplanations } from './explain.js';
+import { afterLoginHash, requiresFirstDiagnostic, requiresLogin, resolveRoute, resolveSection } from './routes.js';
 import {
   apiFetch,
   clearAuthSession,
@@ -19,27 +19,31 @@ import {
   redeemGitHubSession,
   renderPasswordReset,
   renderSignInLanding,
-  showSavePrompt,
 } from './auth-ui.js';
 import {
   clearDeviceProgress,
   initializeAccountProgress,
   readProgress,
   recordLabActivity,
+  recordLessonActivity,
   retryAccountProgress,
   stopAccountProgress,
 } from './progress.js';
 import { countLearningEvent } from './analytics.js';
-import { renderDiagnosticLanding, renderKnowledgeDiagnostic, resetDiagnosticAttempt } from './diagnostic.js';
-import { loadFirstDiagnostic, renderFirstDiagnostic } from './first-diagnostic.js';
+import { renderKnowledgeDiagnostic, resetDiagnosticAttempt } from './diagnostic.js';
+import { loadFirstDiagnostic } from './first-diagnostic.js';
 import { renderHome } from './home.js';
+import { CLASS_ROUTES, labClassId, loadFinishedClasses, renderLabClass } from './lab-class.js';
+import { classStepsFor } from './lab-class-curriculum.js';
+import { renderLessonWorkshop } from './lab-lesson.js';
+import { highlightElement, jumpToElement, prefersCalm } from './anchors.js';
+import { renderAdminProgress } from './admin-progress.js';
 import { renderPrivacy, renderSettings } from './privacy.js';
 import {
   changeLanguage,
   clearLearningPreferences,
   initOnboarding,
   message,
-  renderFirstLesson,
   renderOnboardingQuiz,
   renderPreferences,
   resetOnboardingDraft,
@@ -134,7 +138,6 @@ const LAB_MENUS = [
 
 const SECTION_MENUS = [
   { id: 'inicio', label: 'menuHome', icon: 'house' },
-  { id: 'diagnostico', label: 'menuDiagnostic', icon: 'clipboard' },
   { id: 'laboratorio', label: 'menuLaboratory', icon: 'layers' },
   { id: 'avaliacoes', label: 'menuAssessments', icon: 'brain' },
 ];
@@ -147,7 +150,9 @@ let syncStatus = 'pending';
 let pendingAccountLink = null;
 let previousRoute = null;
 let cleanupHome;
-let cleanupLabTour;
+let cleanupClass;
+let finishedClasses = [];
+let renderVersion = 0;
 let cleanupFirstDiagnostic;
 let firstDiagnostic = null;
 let accountDeleted = false;
@@ -164,6 +169,26 @@ function captureAccountLink() {
   history.replaceState(null, '', '#' + route);
 }
 
+const RETURN_KEY = 'bloco-lab-return-route';
+
+function rememberReturnRoute(route) {
+  try {
+    sessionStorage.setItem(RETURN_KEY, route);
+  } catch {
+    // The redirect back is a convenience; the page still works without it.
+  }
+}
+
+function takeReturnRoute() {
+  try {
+    const route = sessionStorage.getItem(RETURN_KEY);
+    sessionStorage.removeItem(RETURN_KEY);
+    return route;
+  } catch {
+    return null;
+  }
+}
+
 async function onVerified({ token, user }) {
   pendingAccountLink = null;
   dashboard = null;
@@ -178,7 +203,7 @@ async function onVerified({ token, user }) {
   if (!isAuthenticated()) return;
   setMenu(false);
   void refreshDashboard();
-  history.replaceState(null, '', firstDiagnostic?.status === 'not_started' ? '#primeiro-diagnostico' : '#inicio');
+  history.replaceState(null, '', afterLoginHash(takeReturnRoute(), firstDiagnostic?.status));
   await render(true);
 }
 
@@ -375,6 +400,7 @@ function updateChrome() {
     'redefinir-senha': 'auth.resetTitle',
     privacidade: 'privacy',
     configuracoes: 'settings',
+    painel: 'adminProgress.title',
   };
   const section = SECTION_MENUS.find((menu) => menu.id === activeSection);
   const currentTitle = labNames[LAB_MENUS.findIndex((x) => x.id === active)]
@@ -400,11 +426,9 @@ function pageHeader(eyebrow, title, description, glyph) {
 
 function laboratoryActivityStatus(id, concept, lessons) {
   const missions = dashboard?.labMissionsByConcept?.[concept] ?? [];
-  const status = lessons[id] ?? 'notStarted';
-  const completed = missions.filter((mission) => mission.completed).length;
-  if (missions.length && completed === missions.length) return 'complete';
-  if (completed > 0 && status === 'notStarted') return 'started';
-  return status;
+  const classId = id === 'lesson-1' ? 'lesson1' : labClassId(id);
+  if (finishedClasses.includes(classId)) return 'complete';
+  return lessons[id] || missions.some((mission) => mission.completed) ? 'started' : 'notStarted';
 }
 
 function updateLaboratoryProgress() {
@@ -424,12 +448,6 @@ function updateLaboratoryProgress() {
         total: missions.length,
       });
     }
-  }
-  const button = main.querySelector('#complete-lab');
-  if (button) {
-    const done = laboratoryActivityStatus(button.dataset.lab, button.dataset.concept, lessons) === 'complete';
-    button.setAttribute('aria-disabled', String(done));
-    button.textContent = message(done ? 'activityStatus.complete' : 'completeLab');
   }
 }
 
@@ -482,6 +500,38 @@ function renderLaboratoryLanding() {
   updateLaboratoryProgress();
 }
 
+function renderLoginWall() {
+  main.innerHTML = `
+    <section class="learning-panel" aria-labelledby="section-title">
+      <h1 id="section-title">${message('loginWall.title')}</h1>
+      <p>${message('loginWall.body')}</p>
+      <div class="learning-actions">
+        <button class="button button-primary" type="button" id="wall-login">${message('signIn')}</button>
+        <a class="button button-secondary" href="#inicio">${message('home')}</a>
+      </div>
+    </section>
+  `;
+  main.querySelector('#wall-login').addEventListener('click', () => openSignIn({ view: 'signin' }));
+  void openSignIn({ view: 'signin' });
+}
+
+function renderDiagnosticLock() {
+  main.innerHTML = `
+    <dialog class="diagnostic-lock-dialog" role="alertdialog" aria-modal="true"
+            aria-labelledby="diagnostic-lock-title" aria-describedby="diagnostic-lock-body">
+      <h1 id="diagnostic-lock-title">${message('diagnosticGate.title')}</h1>
+      <p id="diagnostic-lock-body">${message('diagnosticGate.body')}</p>
+      <div class="learning-actions">
+        <button class="button button-primary" id="diagnostic-lock-home" type="button">${message('diagnosticGate.action')}</button>
+      </div>
+    </dialog>
+  `;
+  const dialog = main.querySelector('dialog');
+  dialog.addEventListener('cancel', (event) => event.preventDefault());
+  dialog.showModal();
+  dialog.querySelector('button').addEventListener('click', () => { location.hash = '#diagnostico'; });
+}
+
 async function renderAssessmentRoute(diagnostic, loggedIn) {
   const title = diagnostic ? message('evalNames')[0] : message('assessments');
   if (!loggedIn) {
@@ -531,33 +581,76 @@ async function renderAssessmentRoute(diagnostic, loggedIn) {
 }
 
 async function render(focusMain = false) {
+  const version = ++renderVersion;
   const requestedRoute = currentRouteId();
+  const diagnosticHomeRoute = requestedRoute === 'diagnostico' || requestedRoute === 'primeiro-diagnostico';
+  const homeRoute = requestedRoute === 'inicio' || diagnosticHomeRoute;
   const routeChanged = requestedRoute !== previousRoute;
   cleanupHome?.();
   cleanupHome = undefined;
-  cleanupLabTour?.();
-  cleanupLabTour = undefined;
+  cleanupClass?.();
+  cleanupClass = undefined;
   cleanupFirstDiagnostic?.();
   cleanupFirstDiagnostic = undefined;
   if (routeChanged && previousRoute === 'comecar') resetOnboardingDraft();
   previousRoute = requestedRoute;
-  main.classList.toggle('home-main', requestedRoute === 'inicio');
+  main.classList.toggle('home-main', homeRoute);
   const loggedIn = isAuthenticated();
-  let workshopMount;
   updateChrome();
+  const loginGated = !loggedIn && requiresLogin(requestedRoute, LAB_ROUTES);
+  const diagnosticGatedRoute = loggedIn && !loginGated && requiresFirstDiagnostic(requestedRoute, LAB_ROUTES);
+  if (diagnosticGatedRoute) {
+    await refreshFirstDiagnostic();
+    if (version !== renderVersion) return;
+    updateChrome();
+  }
+  const diagnosticLocked = diagnosticGatedRoute && firstDiagnostic?.status !== 'completed';
+  let classCompletions = null;
+  if (loggedIn && !diagnosticLocked && firstDiagnostic?.status === 'completed'
+      && (homeRoute || ['laboratorio', ...CLASS_ROUTES].includes(requestedRoute))) {
+    classCompletions = await loadFinishedClasses();
+    if (version !== renderVersion) return;
+  }
+  finishedClasses = classCompletions ?? [];
 
-  if (requestedRoute === 'inicio') {
-    cleanupHome = renderHome(main, LAB_ROUTES, firstDiagnostic);
+  if (!loginGated) takeReturnRoute();
+  if (loginGated) {
+    rememberReturnRoute(requestedRoute);
+    renderLoginWall();
+  } else if (diagnosticLocked) {
+    renderDiagnosticLock();
+  } else if (homeRoute) {
+    cleanupHome = renderHome(main, LAB_ROUTES, firstDiagnostic, classCompletions, {
+      signedIn: loggedIn,
+      onState: (state) => {
+        const completedNow = state.status === 'completed' && firstDiagnostic?.status !== 'completed';
+        rememberFirstDiagnostic(state);
+        updateChrome();
+        if (completedNow) {
+          void retryAccountProgress();
+          void refreshDashboard();
+        }
+      },
+    });
   } else if (requestedRoute === 'comecar') {
     renderOnboardingQuiz(main, () => { location.hash = '#inicio'; });
   } else if (requestedRoute === 'aula-1') {
-    renderFirstLesson(main, (prompt) => {
-      if (!isAuthenticated()) showSavePrompt(prompt);
+    if (routeChanged) recordLessonActivity('lesson-1');
+    cleanupClass = renderLabClass(main, {
+      route: requestedRoute,
+      header: pageHeader(message('lesson'), message('lessonTitle'), message('lessonIntro'), 'play'),
+      steps: classStepsFor('lesson1'),
+      completed: finishedClasses.includes('lesson1'),
+      mountWorkshop: renderLessonWorkshop,
+      tourMarkup: renderLabTour(),
+      bindTour: (workshop) => bindLabTour(workshop, requestedRoute),
     });
   } else if (requestedRoute === 'entrar') {
     renderSignInLanding(main);
   } else if (requestedRoute === 'redefinir-senha') {
     renderPasswordReset(main, pendingAccountLink?.token, onPasswordReset, pendingAccountLink?.completed);
+  } else if (requestedRoute === 'painel') {
+    void renderAdminProgress(main);
   } else if (requestedRoute === 'privacidade') {
     void renderPrivacy(main);
   } else if (requestedRoute === 'configuracoes') {
@@ -566,20 +659,8 @@ async function render(focusMain = false) {
       renderTopbarAuth();
       main.querySelector('#new-password')?.dispatchEvent(new Event('input', { bubbles: true }));
     });
-  } else if (requestedRoute === 'diagnostico') {
-    renderDiagnosticLanding(main, loggedIn, firstDiagnostic);
   } else if (requestedRoute === 'diagnostico-inicial') {
     renderKnowledgeDiagnostic(main);
-  } else if (requestedRoute === 'primeiro-diagnostico') {
-    cleanupFirstDiagnostic = renderFirstDiagnostic(main, {
-      signedIn: loggedIn,
-      onState: (state) => {
-        const completedNow = state.status === 'completed' && firstDiagnostic?.status !== 'completed';
-        rememberFirstDiagnostic(state);
-        updateChrome();
-        if (completedNow) void refreshDashboard();
-      },
-    });
   } else if (requestedRoute === 'laboratorio') {
     renderLaboratoryLanding();
   } else if (requestedRoute === 'avaliacoes' || requestedRoute === 'diagnostico-adaptativo') {
@@ -591,50 +672,33 @@ async function render(focusMain = false) {
       const labMenu = LAB_MENUS[index];
       recordLabActivity(labMenu.id, 'started');
       const names = message('labNames');
-      const nextIdx = (index + 1) % LAB_MENUS.length;
-      const nextLab = LAB_MENUS[nextIdx];
-      main.innerHTML = `
-        ${pageHeader(message('menuLaboratory'), names[index], message('labDescriptions')[index], labMenu.icon)}
-        ${renderLabTour()}
-        <p class="lab-safety-hint">${message('sampleData')}</p>
-        <div id="lab-mount" lang="pt-BR"></div>
-        <section class="activity-next">
-          <div>
-            <h2>${message('continueTitle')}</h2>
-            <p>${message('continueText')}</p>
-          </div>
-          <div class="form-actions">
-            ${explainedButton('workshopComplete', (description) => `<button class="button button-secondary"
-              type="button" id="complete-lab" aria-describedby="${description}"
-              data-lab="${labMenu.id}" data-concept="${labMenu.conceptId}"></button>`)}
-            ${loggedIn ? `<a class="button button-secondary" href="#avaliacoes">${icon('brain')} ${message('assessments')}</a>` : ''}
-            <a class="button button-primary" href="#${nextLab.id}">${message('nextLab')} · ${names[nextIdx]}</a>
-          </div>
-        </section>
-      `;
-      updateLaboratoryProgress();
-      const completeLab = main.querySelector('#complete-lab');
-      completeLab.addEventListener('click', () => {
-        if (completeLab.getAttribute('aria-disabled') === 'true') return;
-        recordLabActivity(labMenu.id, 'complete');
-        updateLaboratoryProgress();
-      });
-      workshopMount = main.querySelector('#lab-mount');
-      await labMenu.renderFn(workshopMount, {
-        dashboard,
-        onCompleteMission: completeMissionCallback,
+      const introduction = message('labDescriptions')[index];
+      cleanupClass = renderLabClass(main, {
+        route: requestedRoute,
+        header: pageHeader(message('menuLaboratory'), names[index], introduction, labMenu.icon),
+        completed: finishedClasses.includes(labMenu.conceptId),
+        steps: classStepsFor(labMenu.conceptId),
+        tourMarkup: renderLabTour(),
+        bindTour: (workshop) => bindLabTour(workshop, requestedRoute),
+        mountWorkshop: (mount) => labMenu.renderFn(mount, { dashboard, onCompleteMission: completeMissionCallback }),
       });
     }
   }
 
-  if (focusMain && requestedRoute === currentRouteId()) {
-    window.scrollTo(0, 0);
-    main.focus();
-  }
-  if (workshopMount?.isConnected && requestedRoute === currentRouteId()) {
-    cleanupLabTour = bindLabTour(main, requestedRoute);
+  if (diagnosticHomeRoute && requestedRoute === currentRouteId()) {
+    jumpToElement(main.querySelector('#home-diagnostic'));
+  } else if (focusMain && requestedRoute === currentRouteId()) {
+    const calm = prefersCalm();
+    window.scrollTo({ top: 0, left: 0, behavior: calm ? 'auto' : 'smooth' });
+    main.focus({ preventScroll: true });
+    highlightElement(main.firstElementChild);
   }
 }
+
+main.addEventListener('lab-class-finished', ({ detail: classId }) => {
+  finishedClasses = [classId, ...finishedClasses.filter(id => id !== classId)];
+  if (classId === 'lesson1') countLearningEvent('lesson_1_completed');
+});
 
 document.querySelector('#brand-mark').innerHTML = icon('layers');
 menuToggle.insertAdjacentHTML('beforeend', icon('menu', 'menu-open-icon') + icon('close', 'menu-close-icon'));
@@ -642,7 +706,7 @@ menuToggle.addEventListener('click', () => setMenu(menuToggle.getAttribute('aria
 
 document.querySelector('.skip-link').addEventListener('click', (event) => {
   event.preventDefault();
-  main.focus();
+  jumpToElement(main);
 });
 
 accountProgress.addEventListener('click', async (event) => {
@@ -660,7 +724,6 @@ navigation.addEventListener('click', (event) => {
   const link = event.target.closest('a');
   if (!link) return;
   setMenu(false);
-  if (link.hash === location.hash) main.focus();
 });
 
 siteHeader.addEventListener('keydown', (event) => {

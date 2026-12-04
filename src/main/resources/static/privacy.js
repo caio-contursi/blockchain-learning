@@ -1,5 +1,5 @@
 import { apiFetch, getAuthToken, getCurrentUser, isAuthenticated } from './auth.js';
-import { bindForm, bindNickname, bindPassword, formError, openSignIn, passwordField, reportFieldError, ruleText } from './auth-ui.js';
+import { bindForm, bindNickname, bindPassword, formError, loadAuthConfig, openSignIn, passwordField, reportFieldError, ruleText } from './auth-ui.js';
 import { message } from './onboarding.js';
 import { validatePassword } from './validation.js';
 
@@ -69,7 +69,7 @@ export async function renderSettings(container, onDeleted, onProfileSaved) {
         <h2 id="profile-title">${account('profile')}</h2>
         <form class="auth-form settings-form" id="profile-form">
           <label for="profile-name">${auth('fullName')}</label>
-          <input class="lab-field" id="profile-name" name="fullName" autocomplete="name" maxlength="100" required>
+          <input class="lab-field" id="profile-name" name="fullName" autocomplete="name" maxlength="100">
           <label for="profile-nickname">${auth('nickname')}</label>
           <input class="lab-field" id="profile-nickname" name="nickname" autocomplete="nickname" minlength="3"
             maxlength="20" autocapitalize="none" spellcheck="false" aria-describedby="profile-nickname-feedback" required>
@@ -165,7 +165,7 @@ function bindProfileSettings(form, onProfileSaved) {
     if (!response.ok) throw new Error('Profile update failed');
     const user = await response.json();
     if (getAuthToken() !== token) return;
-    if (form.elements.fullName.value === values.get('fullName')) form.elements.fullName.value = user.fullName;
+    if (form.elements.fullName.value === values.get('fullName')) form.elements.fullName.value = user.fullName ?? "";
     if (form.elements.nickname.value === submittedNickname) form.elements.nickname.value = user.nickname;
     form.querySelector('[data-form-status]').textContent = account('profileSaved');
     onProfileSaved(user);
@@ -174,7 +174,11 @@ function bindProfileSettings(form, onProfileSaved) {
 
 function bindPasswordSettings(form) {
   bindPassword(form, () => getCurrentUser() ?? {});
-  form.querySelector('[data-reset-password]').addEventListener('click', () => {
+  const reset = form.querySelector('[data-reset-password]');
+  // Password recovery by email exists only while the email switch is on.
+  reset.hidden = true;
+  void loadAuthConfig().then((config) => { if (config.emailLoginEnabled) reset.hidden = false; else reset.remove(); });
+  reset.addEventListener('click', () => {
     openSignIn({ view: 'forgot', email: getCurrentUser()?.email ?? '' });
   });
   bindForm(form, async (values) => {

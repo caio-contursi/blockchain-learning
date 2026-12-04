@@ -9,6 +9,7 @@ import br.com.blocolab.service.AdaptiveAiAssessmentService.StartAssessmentReques
 import br.com.blocolab.service.AdaptiveAiAssessmentService.SubmitAssessmentItemRequest;
 import br.com.blocolab.service.AdaptiveAiAssessmentService.SubmitItemResponse;
 import br.com.blocolab.service.FirstDiagnosticService;
+import br.com.blocolab.service.FirstDiagnosticAccess;
 import br.com.blocolab.service.FirstDiagnosticService.Answer;
 import br.com.blocolab.service.FirstDiagnosticService.DiagnosticState;
 import jakarta.validation.Valid;
@@ -34,12 +35,14 @@ public class AdaptiveAssessmentController {
     private final AdaptiveAiAssessmentService assessmentService;
     private final AccountService accounts;
     private final FirstDiagnosticService firstDiagnostic;
+    private final FirstDiagnosticAccess diagnosticAccess;
 
     public AdaptiveAssessmentController(AdaptiveAiAssessmentService assessmentService, AccountService accounts,
-                                        FirstDiagnosticService firstDiagnostic) {
+                                        FirstDiagnosticService firstDiagnostic, FirstDiagnosticAccess diagnosticAccess) {
         this.assessmentService = assessmentService;
         this.accounts = accounts;
         this.firstDiagnostic = firstDiagnostic;
+        this.diagnosticAccess = diagnosticAccess;
     }
 
     @PostMapping("/first-diagnostic")
@@ -65,6 +68,7 @@ public class AdaptiveAssessmentController {
 
     @GetMapping("/sessions/{sessionId}/dashboard")
     public AdaptiveDashboardResponse getDashboard(@PathVariable UUID sessionId) {
+        diagnosticAccess.requireComplete(sessionId);
         return assessmentService.getDashboard(accounts.lockLearningSession(sessionId));
     }
 
@@ -73,6 +77,7 @@ public class AdaptiveAssessmentController {
             @PathVariable UUID sessionId,
             @PathVariable String missionId
     ) {
+        diagnosticAccess.requireComplete(sessionId);
         return assessmentService.completeLabMission(accounts.lockLearningSession(sessionId), missionId);
     }
 
@@ -81,6 +86,7 @@ public class AdaptiveAssessmentController {
             @PathVariable UUID sessionId,
             @RequestBody(required = false) StartAssessmentRequest request
     ) {
+        diagnosticAccess.requireComplete(sessionId);
         return assessmentService.startOrResumeAssessment(accounts.lockLearningSession(sessionId), request);
     }
 
@@ -90,6 +96,7 @@ public class AdaptiveAssessmentController {
             @PathVariable UUID runId,
             @RequestBody SubmitAssessmentItemRequest request
     ) {
+        diagnosticAccess.requireComplete(sessionId);
         return assessmentService.submitAssessmentItem(accounts.lockLearningSession(sessionId), runId, request);
     }
 

@@ -36,12 +36,21 @@ public final class AbilityEstimator {
         return new Profile(Map.copyOf(topics), estimate(answers));
     }
 
+    /** Same estimate, but starting from a known ability (for example the diagnostic result) instead of N(0, 1). */
+    public static Estimate estimate(List<Observation> answers, double priorMean, double priorSd) {
+        return estimateWithPrior(answers, priorMean, priorSd);
+    }
+
     public static Estimate estimate(List<Observation> answers) {
+        return estimateWithPrior(answers, 0.0, 1.0);
+    }
+
+    private static Estimate estimateWithPrior(List<Observation> answers, double priorMean, double priorSd) {
         double[] logPosterior = new double[GRID_POINTS];
         double max = Double.NEGATIVE_INFINITY;
         for (int i = 0; i < GRID_POINTS; i++) {
             double theta = thetaAt(i);
-            double logWeight = -theta * theta / 2.0;
+            double logWeight = -(theta - priorMean) * (theta - priorMean) / (2.0 * priorSd * priorSd);
             for (Observation answer : answers) {
                 double logit = answer.discrimination() * (theta - answer.difficulty());
                 if (answer.correct()) {

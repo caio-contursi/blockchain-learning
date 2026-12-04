@@ -97,7 +97,28 @@ public class AdaptiveQuestionEntity {
     @Column(name = "remediation_tip_en", columnDefinition = "TEXT")
     private String remediationTipEn;
 
+    @Column(name = "lab_class", length = 16)
+    private String labClass;
+
+    @Column(name = "class_step", length = 40)
+    private String classStep;
+
+    @Column(name = "class_test", nullable = false)
+    private boolean classTest;
+
     public AdaptiveQuestionEntity() {
+    }
+
+    public String getLabClass() {
+        return labClass;
+    }
+
+    public String getClassStep() {
+        return classStep;
+    }
+
+    public boolean isClassTest() {
+        return classTest;
     }
 
     public List<String> getOptions() {

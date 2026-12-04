@@ -17,6 +17,13 @@ public interface AppUserRepository extends JpaRepository<AppUserEntity, UUID> {
 
     Optional<AppUserEntity> findByNicknameLower(String nicknameLower);
 
+    @Query("select user.passwordHash from AppUserEntity user where user.nicknameLower = :nicknameLower")
+    Optional<String> findPasswordHashByNicknameLower(String nicknameLower);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select user from AppUserEntity user where user.nicknameLower = :nicknameLower")
+    Optional<AppUserEntity> findLockedByNicknameLower(String nicknameLower);
+
     boolean existsByNicknameLower(String nicknameLower);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

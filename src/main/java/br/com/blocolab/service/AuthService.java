@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.sql.Timestamp;
+import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -34,6 +35,9 @@ import static br.com.blocolab.service.AccountTokenService.randomToken;
 @Service
 public class AuthService {
 
+    private static final SecureRandom PASSWORD_RANDOM = new SecureRandom();
+    private static final String TEMPORARY_PASSWORD_ALPHABET =
+            "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!#@%";
     private static final String EMAIL_ATOM = "[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+";
     private static final String DNS_LABEL = "[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?";
     private static final Pattern EMAIL_LOCAL = Pattern.compile(EMAIL_ATOM + "(?:\\." + EMAIL_ATOM + ")*");
@@ -47,6 +51,8 @@ public class AuthService {
     private final JwtService jwtService;
     private final ActivityLogService activity;
     private final NicknamePolicy nicknamePolicy;
+    private final AuthFeatures features;
+    private final AdminAccess adminAccess;
     private final BCryptPasswordEncoder passwords = new BCryptPasswordEncoder(12);
     private final String dummyPasswordHash = passwords.encode(randomToken());
     private final AuthRequestRateLimiter registrationRateLimiter = AuthRequestRateLimiter.forEmailRequests();
@@ -57,7 +63,7 @@ public class AuthService {
     public AuthService(AppUserRepository userRepository, AuthTokenRepository tokenRepository,
                        LearnerSessionRepository sessionRepository, JdbcTemplate jdbc, AccountMailer mailer,
                        AccountTokenService accountTokens, NicknamePolicy nicknamePolicy, JwtService jwtService,
-                       ActivityLogService activity) {
+                       ActivityLogService activity, AuthFeatures features, AdminAccess adminAccess) {
         this.userRepository = userRepository;
         this.tokenRepository = tokenRepository;
         this.sessionRepository = sessionRepository;
@@ -67,10 +73,18 @@ public class AuthService {
         this.jwtService = jwtService;
         this.activity = activity;
         this.nicknamePolicy = nicknamePolicy;
+        this.features = features;
+        this.adminAccess = adminAccess;
     }
 
     @Transactional
     public Optional<FieldError> register(RegistrationRequest request, String remoteAddress) {
+        if (request.email() == null || request.email().isBlank()) {
+            return registerWithNickname(request, remoteAddress);
+        }
+        if (!features.emailLoginEnabled()) {
+            return Optional.of(new FieldError("email", List.of("email.disabled")));
+        }
         String name = Objects.requireNonNullElse(request.fullName(), "").strip();
         Optional<FieldError> nameError = validateFullName(name);
         if (nameError.isPresent()) return nameError;
@@ -78,7 +92,7 @@ public class AuthService {
         if (!validEmail(email)) {
             return Optional.of(new FieldError("email", List.of("email.invalid")));
         }
-        List<String> nicknameProblems = NicknamePolicy.validateFormat(request.nickname());
+        List<String> nicknameProblems = validateNewNickname(request.nickname());
         if (!nicknameProblems.isEmpty()) {
             return Optional.of(new FieldError("nickname", nicknameProblems));
         }
@@ -104,6 +118,31 @@ public class AuthService {
         return Optional.empty();
     }
 
+    /** Creates an account from a nickname and a password only; the learner can sign in right away. */
+    private Optional<FieldError> registerWithNickname(RegistrationRequest request, String remoteAddress) {
+        String nickname = Objects.requireNonNullElse(request.nickname(), "");
+        List<String> nicknameProblems = validateAvailableNickname(nickname);
+        if (!nicknameProblems.isEmpty()) {
+            return Optional.of(new FieldError("nickname", nicknameProblems));
+        }
+        List<String> passwordProblems = PasswordPolicy.validate(request.password(), null, nickname);
+        if (!passwordProblems.isEmpty()) {
+            return Optional.of(new FieldError("password", passwordProblems));
+        }
+        Instant now = Instant.now();
+        if (!registrationRateLimiter.allow(hash(NicknamePolicy.normalize(nickname)), remoteAddress, now)) {
+            return Optional.of(new FieldError("nickname", List.of("nickname.rateLimited")));
+        }
+        String encodedPassword = passwords.encode(request.password());
+        AppUserEntity user = createUserWithLearningSession(null, now);
+        if (!insertUser(user, null, nickname, encodedPassword, now)) {
+            sessionRepository.deleteById(user.getLearnerSessionId());
+            return Optional.of(new FieldError("nickname", List.of("nickname.taken")));
+        }
+        activity.record("AUTH_REGISTER", user.getId(), null, null, Map.of());
+        return Optional.empty();
+    }
+
     private boolean insertUser(AppUserEntity user, String name, String nickname, String passwordHash, Instant now) {
         int inserted = jdbc.update("""
                 insert into app_users (id, learner_session_id, email, email_lower, full_name,
@@ -119,21 +158,37 @@ public class AuthService {
         if (!nicknameRateLimiter.allow(null, remoteAddress, Instant.now())) {
             return Optional.empty();
         }
-        List<String> problems = nicknamePolicy.validate(nickname);
+        List<String> problems = validateAvailableNickname(nickname);
         return Optional.of(new NicknameAvailability(problems.isEmpty(), problems));
     }
 
+    private List<String> validateNewNickname(String nickname) {
+        List<String> problems = NicknamePolicy.validateFormat(nickname);
+        return problems.isEmpty() && adminAccess.nicknames().contains(NicknamePolicy.normalize(nickname))
+                ? List.of("nickname.reserved") : problems;
+    }
+
+    private List<String> validateAvailableNickname(String nickname) {
+        List<String> problems = validateNewNickname(nickname);
+        return problems.isEmpty() ? nicknamePolicy.validate(nickname) : problems;
+    }
+
+    /** Signs in with nickname + password; the e-mail form works only while the e-mail switch is on. */
     @Transactional
-    public LoginResult login(String submittedEmail, String password, String remoteAddress) {
-        String email = normalizeEmail(submittedEmail);
-        boolean validAddress = validEmail(email);
-        LoginRateLimiter.Admission admission = loginRateLimiter.begin(hash(validAddress ? email : ""), remoteAddress, Instant.now());
+    public LoginResult login(String submittedNickname, String submittedEmail, String password, String remoteAddress) {
+        boolean byNickname = submittedNickname != null && !submittedNickname.isBlank();
+        String identifier = byNickname ? NicknamePolicy.normalize(submittedNickname.strip()) : normalizeEmail(submittedEmail);
+        boolean usable = byNickname ? NicknamePolicy.validateFormat(identifier).isEmpty()
+                : features.emailLoginEnabled() && validEmail(identifier);
+        LoginRateLimiter.Admission admission = loginRateLimiter.begin(hash(usable ? identifier : ""), remoteAddress, Instant.now());
         if (admission.key() == null) {
             return new LoginResult(null, LoginFailure.RATE_LIMITED, admission.retryAfterSeconds());
         }
         LoginRateLimiter.Outcome outcome = LoginRateLimiter.Outcome.INCOMPLETE;
         try {
-            String storedHash = validAddress ? userRepository.findPasswordHashByEmailLower(email).orElse(null) : null;
+            String storedHash = !usable ? null : (byNickname
+                    ? userRepository.findPasswordHashByNicknameLower(identifier)
+                    : userRepository.findPasswordHashByEmailLower(identifier)).orElse(null);
             boolean fits = PasswordPolicy.fitsBcrypt(password);
             boolean matches = passwords.matches(fits ? password : "", Objects.requireNonNullElse(storedHash, dummyPasswordHash));
             if (!fits || !matches || storedHash == null) {
@@ -142,7 +197,9 @@ public class AuthService {
             }
 
             // Lock only after BCrypt and reject the result if the stored password changed while it ran.
-            AppUserEntity user = userRepository.findLockedByEmailLower(email).orElse(null);
+            AppUserEntity user = (byNickname
+                    ? userRepository.findLockedByNicknameLower(identifier)
+                    : userRepository.findLockedByEmailLower(identifier)).orElse(null);
             if (user == null || !storedHash.equals(user.getPasswordHash())) {
                 outcome = LoginRateLimiter.Outcome.INCORRECT_CREDENTIALS;
                 return new LoginResult(null, LoginFailure.INCORRECT_CREDENTIALS, 0);
@@ -156,6 +213,7 @@ public class AuthService {
 
     @Transactional
     public AuthResponse loginWithGitHub(String verifiedEmail, String login, String fullName) {
+        features.requireGitHub();
         String email = normalizeEmail(verifiedEmail);
         if (!validEmail(email)) {
             throw unauthorized();
@@ -174,7 +232,7 @@ public class AuthService {
         }
         String nickname = fallbackName.substring(0, Math.min(fallbackName.length(), 20));
         for (int attempt = 0; attempt < 3; attempt++) {
-            if (!NicknamePolicy.validateFormat(nickname).isEmpty()) {
+            if (!validateNewNickname(nickname).isEmpty()) {
                 nickname = "gh_" + randomToken().substring(0, 12);
             }
             if (insertUser(candidate, name, nickname, null, now)) {
@@ -200,6 +258,7 @@ public class AuthService {
 
     @Transactional
     public void requestPasswordReset(String submittedEmail, String remoteAddress, boolean portuguese) {
+        features.requireEmailLogin();
         String email = normalizeEmail(submittedEmail);
         Instant now = Instant.now();
         if (!validEmail(email) || !passwordResetRateLimiter.allow(hash(email), remoteAddress, now)) {
@@ -213,6 +272,7 @@ public class AuthService {
 
     @Transactional
     public Optional<FieldError> resetPassword(String token, String newPassword) {
+        features.requireEmailLogin();
         UUID userId = accountTokens.findActiveOwner(token, RESET_PASSWORD, Instant.now())
                 .orElseThrow(AuthService::unauthorized);
         AppUserEntity user = userRepository.findLockedById(userId).orElseThrow(AuthService::unauthorized);
@@ -236,18 +296,45 @@ public class AuthService {
     }
 
     @Transactional
+    public String adminResetPassword(AppUserEntity actor, String nickname) {
+        adminAccess.require(actor);
+        AppUserEntity target = userRepository.findLockedByNicknameLower(NicknamePolicy.normalize(nickname.strip()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        String password;
+        do {
+            StringBuilder candidate = new StringBuilder(20);
+            for (int i = 0; i < 20; i++) {
+                candidate.append(TEMPORARY_PASSWORD_ALPHABET.charAt(
+                        PASSWORD_RANDOM.nextInt(TEMPORARY_PASSWORD_ALPHABET.length())));
+            }
+            password = candidate.toString();
+        } while (!PasswordPolicy.validate(password, target.getEmail(), target.getNickname()).isEmpty());
+
+        target.setPasswordHash(passwords.encode(password));
+        accountTokens.invalidateOutstanding(target.getId(), RESET_PASSWORD, Instant.now());
+        jdbc.update("delete from auth_tokens where user_id = ?", target.getId());
+        activity.record("AUTH_ADMIN_PASSWORD_RESET", actor.getId(), "account", target.getId().toString(), Map.of());
+        return password;
+    }
+
+    @Transactional
     public ProfileUpdate updateProfile(UUID userId, String authorization, String fullName, String nickname) {
         String name = Objects.requireNonNullElse(fullName, "").strip();
-        Optional<FieldError> nameError = validateFullName(name);
+        Optional<FieldError> nameError = name.isEmpty() ? Optional.empty() : validateFullName(name);
         if (nameError.isPresent()) return new ProfileUpdate(null, nameError.get());
         List<String> problems = NicknamePolicy.validateFormat(nickname);
         if (!problems.isEmpty()) return new ProfileUpdate(null, new FieldError("nickname", problems));
 
         AppUserEntity user = lockAccountSession(userId, authorization);
+        String nicknameLower = NicknamePolicy.normalize(nickname);
+        if (!nicknameLower.equals(user.getNicknameLower()) && adminAccess.nicknames().contains(nicknameLower)) {
+            return new ProfileUpdate(null, new FieldError("nickname", List.of("nickname.reserved")));
+        }
         // The unique index arbitrates concurrent claims, including new registrations.
         jdbc.update("update app_users set full_name = ?, nickname = ?, nickname_lower = ? where id = ?",
-                name, nickname, NicknamePolicy.normalize(nickname), userId);
-        return new ProfileUpdate(new UserProfileDto(userId, user.getEmail(), name, nickname,
+                name.isEmpty() ? null : name, nickname, nicknameLower, userId);
+        return new ProfileUpdate(new UserProfileDto(userId, user.getEmail(), name.isEmpty() ? null : name, nickname,
                 user.getLearnerSessionId()), null);
     }
 

@@ -70,6 +70,9 @@ blocolab:
     controller: ${PRIVACY_CONTROLLER:BlockLab}
     email: ${PRIVACY_EMAIL:blocklab@gmail.com}
   auth:
+    # Nickname + password is the only sign-in method until these are switched on.
+    email-login-enabled: ${BLOCKLAB_EMAIL_LOGIN_ENABLED:false}
+    github-enabled: ${BLOCKLAB_GITHUB_LOGIN_ENABLED:false}
     github:
       client-id: ${GITHUB_CLIENT_ID:}
       client-secret: ${GITHUB_CLIENT_SECRET:}

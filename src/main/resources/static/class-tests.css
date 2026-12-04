@@ -1,0 +1,19 @@
+.class-test-grid { list-style: none; margin: 0 0 1.5rem; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr)); gap: 0.9rem; }
+.class-test-card { padding: 1rem; border: 1px solid var(--line); border-radius: 0.8rem; background: var(--surface); color: var(--ink); min-width: 0; }
+.class-test-card h3 { margin: 0 0 0.35rem; }
+.class-test-card.is-locked { background: var(--canvas); }
+.class-test-reason, .class-test-status { color: var(--muted); margin: 0.25rem 0; }
+.class-test-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin-top: 0.75rem; }
+.class-test-panel { min-width: 0; margin-bottom: 1.5rem; }
+.class-test-panel progress { width: 100%; }
+.class-test-score { font-size: 2rem; font-weight: 700; margin: 0.25rem 0 1rem; }
+.class-test-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); gap: 1rem; }
+.class-test-steps { margin: 0; padding-left: 1.2rem; }
+.class-test-steps.is-mastered li::marker { content: "✓ "; color: #1a7f45; }
+.class-test-steps.is-review li::marker { content: "↻ "; color: #b25b00; }
+.class-test-review li { margin-bottom: 1rem; overflow-wrap: anywhere; }
+.class-test-right { color: #1a7f45; font-weight: 600; }
+.class-test-wrong { color: #b3261e; font-weight: 600; }
+:root[data-theme="dark"] .class-test-right, :root[data-theme="dark"] .class-test-steps.is-mastered li::marker { color: #6fd39a; }
+:root[data-theme="dark"] .class-test-wrong { color: #ff9a92; }
+:root[data-theme="dark"] .class-test-steps.is-review li::marker { color: #ffb86b; }

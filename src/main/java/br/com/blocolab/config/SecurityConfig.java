@@ -1,9 +1,11 @@
 package br.com.blocolab.config;
 
 import br.com.blocolab.service.AuthService;
+import br.com.blocolab.service.AdminAccess;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
@@ -19,9 +21,10 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 @Configuration
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 public class SecurityConfig {
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, AuthService authService,
+    SecurityFilterChain securityFilterChain(HttpSecurity http, AuthService authService, AdminAccess adminAccess,
                                             ObjectMapper mapper) throws Exception {
         return http
                 .csrf(AbstractHttpConfigurer::disable)
@@ -40,10 +43,11 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/api/auth/me", "/api/auth/logout").authenticated()
                         .requestMatchers("/api/auth/**", "/api/status", "/api/privacy/contact",
-                                "/api/analytics/events", "/api/rea/**").permitAll()
+                                "/api/analytics/events").permitAll()
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().permitAll())
-                .addFilterBefore(new JwtAuthenticationFilter(authService),
+                .addFilterBefore(new JwtAuthenticationFilter(authService, adminAccess),
                         UsernamePasswordAuthenticationFilter.class)
                 .build();
     }

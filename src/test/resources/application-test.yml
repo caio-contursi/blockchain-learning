@@ -17,5 +17,8 @@ management:
     mail:
       enabled: false
 blocolab:
+  auth:
+    email-login-enabled: true
+    github-enabled: true
   calibration:
     cron: "-"

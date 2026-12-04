@@ -1,5 +1,6 @@
 package br.com.blocolab.controller;
 
+import br.com.blocolab.service.FirstDiagnosticAccess;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -21,6 +22,9 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleResponseStatus(ResponseStatusException ex) {
         String message = ex.getReason() != null ? ex.getReason() : "Acesso não autorizado.";
         ProblemDetail detail = ProblemDetail.forStatusAndDetail(ex.getStatusCode(), message);
+        if (FirstDiagnosticAccess.REQUIRED_CODE.equals(ex.getReason())) {
+            detail.setProperty("code", FirstDiagnosticAccess.REQUIRED_CODE);
+        }
         detail.setTitle(ex.getStatusCode().value() == 401 ? "Não autenticado" : "Acesso restrito");
         return detail;
     }

@@ -24,6 +24,12 @@ docker compose up -d --build
 
 Veja o [guia de configuração de e-mail](SETUP-EMAIL.md) e o [roteiro de testes](TESTING.md).
 
+## Conta com apelido e senha
+
+- **Padrão.** Quem chega cria a conta só com apelido e senha (a senha segue a regra forte de sempre) e entra na hora, sem e-mail. `POST /api/auth/register` aceita `{nickname, password}` e `POST /api/auth/login` aceita `{nickname, password}`; apelido ou senha errados dão a mesma resposta `401`, e o limite de tentativas continua.
+- **E-mail e GitHub desligados.** `BLOCKLAB_EMAIL_LOGIN_ENABLED` e `BLOCKLAB_GITHUB_LOGIN_ENABLED` valem `false` por padrão (veja `.env.example`). Com `false`, a tela esconde essas opções e a API as recusa: cadastro e entrada por e-mail, recuperação de senha e `/api/auth/github` respondem erro. O código continua no projeto; para religar, ponha `true` e reinicie. `GET /api/auth/config` informa o estado para a tela.
+- **Contas antigas** (com e-mail) continuam entrando pelo apelido e a senha que já tinham.
+
 ## Entrar com GitHub
 
 1. No GitHub, abra **Settings → Developer settings → OAuth Apps → New OAuth App**. Em **Homepage URL**, use a URL pública do BlockLab.
@@ -33,6 +39,14 @@ Veja o [guia de configuração de e-mail](SETUP-EMAIL.md) e o [roteiro de testes
 5. Reinicie a aplicação. **Continuar com GitHub** aparece nas abas de login e cadastro quando as duas credenciais estão configuradas. O e-mail primário verificado no GitHub identifica a conta existente ou cria uma nova. O login por e-mail e senha continua disponível.
 
 Consulte a [documentação do GitHub para criar um OAuth App](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app).
+
+## Painel da turma e limpeza dos testes
+
+- **Administradores.** Crie as contas dos responsáveis primeiro. Em seguida, liste os apelidos em `BLOCKLAB_ADMIN_NICKNAMES` (separados por vírgula, sem diferenciar maiúsculas) no `.env` e reinicie a aplicação. As contas listadas recebem o papel `ADMIN` e os apelidos ficam reservados.
+- **Redefinição de senha.** Com o token Bearer de uma conta administradora, envie `POST /api/admin/users/{apelido}/password/reset`, sem corpo. Leia em particular ao estudante a senha de `temporaryPassword`. A redefinição encerra as sessões anteriores e cancela links de recuperação pendentes. O estudante entra com o apelido e essa senha e pode trocá-la nas configurações.
+- **Contas antigas.** Quem se cadastrou com e-mail, apelido e senha pode entrar com o apelido e a mesma senha.
+- **Painel.** Quem é administrador abre `#painel` (Progresso da turma) ou `GET /api/admin/class-progress`. A página mostra cadastros, diagnósticos concluídos, entradas nas últimas 24 horas, aulas e testes concluídos por aula, médias dos testes, contagem de ações registradas e a lista de estudantes **só com apelido**. Contas administradoras ficam fora dos números. As outras pessoas recebem `403`.
+- **Limpar os dados de teste.** `scripts/clean-slate.sh --confirm` apaga todas as contas que não são administradoras, com progresso, diagnósticos, respostas, sessões e registro de atividade. O banco de questões, a calibração e os contadores anônimos continuam. Sem `--confirm` o comando recusa e não apaga nada. O comando usa o perfil Spring `clean-slate` (`SPRING_PROFILES_ACTIVE=clean-slate`) e precisa de `BLOCKLAB_ADMIN_NICKNAMES` para saber quem preservar.
 
 ## Principais Endpoints REST
 

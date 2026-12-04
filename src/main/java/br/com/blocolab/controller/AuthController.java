@@ -1,6 +1,7 @@
 package br.com.blocolab.controller;
 
 import br.com.blocolab.domain.AppUserEntity;
+import br.com.blocolab.service.AuthFeatures;
 import br.com.blocolab.service.AuthService;
 import br.com.blocolab.service.AuthService.AuthResponse;
 import br.com.blocolab.service.AuthService.NicknameAvailability;
@@ -28,9 +29,16 @@ import java.util.Map;
 public class AuthController {
 
     private final AuthService authService;
+    private final AuthFeatures features;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, AuthFeatures features) {
         this.authService = authService;
+        this.features = features;
+    }
+
+    @GetMapping("/config")
+    public ResponseEntity<AuthFeatures.Config> config() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(features.config());
     }
 
     @PostMapping("/register")
@@ -56,7 +64,7 @@ public class AuthController {
 
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody LoginRequest request, HttpServletRequest httpRequest) {
-        var result = authService.login(request.email(), request.password(), httpRequest.getRemoteAddr());
+        var result = authService.login(request.nickname(), request.email(), request.password(), httpRequest.getRemoteAddr());
         if (result.session() != null) {
             return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(result.session());
         }
@@ -64,7 +72,7 @@ public class AuthController {
         return switch (result.failure()) {
             case INCORRECT_CREDENTIALS -> ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .cacheControl(CacheControl.noStore())
-                    .body(new LoginError("incorrect_credentials", portuguese ? "E-mail ou senha incorretos" : "Incorrect email or password"));
+                    .body(new LoginError("incorrect_credentials", portuguese ? "Apelido ou senha incorretos" : "Incorrect nickname or password"));
             case RATE_LIMITED -> ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                     .cacheControl(CacheControl.noStore())
                     .header(HttpHeaders.RETRY_AFTER, Long.toString(result.retryAfterSeconds()))
@@ -76,6 +84,7 @@ public class AuthController {
     @PostMapping("/password/forgot")
     public ResponseEntity<Void> forgotPassword(@RequestBody(required = false) AccountEmailRequest request,
                                                HttpServletRequest httpRequest) {
+        features.requireEmailLogin();
         if (request != null) {
             authService.requestPasswordReset(request.email(), httpRequest.getRemoteAddr(), prefersPortuguese(request.language(), httpRequest));
         }
@@ -111,7 +120,7 @@ public class AuthController {
     }
 
     public record AccountEmailRequest(String email, String language) {}
-    public record LoginRequest(String email, String password) {}
+    public record LoginRequest(String nickname, String email, String password) {}
     public record LoginError(String code, String message) {}
     public record ResetPasswordRequest(String token, String newPassword) {}
 }

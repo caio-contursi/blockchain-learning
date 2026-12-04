@@ -84,6 +84,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -179,7 +180,7 @@ class BlocoLabIntegrationTest {
 
         String incorrect = passwordLogin(email, wrongPassword, address, Locale.ENGLISH)
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.message").value("Incorrect email or password"))
+                .andExpect(jsonPath("$.message").value("Incorrect nickname or password"))
                 .andReturn().getResponse().getContentAsString();
         passwordLogin("unknown-" + email, wrongPassword, address, Locale.ENGLISH)
                 .andExpect(status().isUnauthorized()).andExpect(content().json(incorrect));
@@ -195,7 +196,7 @@ class BlocoLabIntegrationTest {
 
         for (int attempt = 0; attempt < 5; attempt++) {
             passwordLogin(email.toUpperCase(Locale.ROOT), wrongPassword, address, Locale.forLanguageTag("pt-BR"))
-                    .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.message").value("E-mail ou senha incorretos"));
+                    .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.message").value("Apelido ou senha incorretos"));
         }
         var blocked = passwordLogin(email, password, address, Locale.ENGLISH)
                 .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("login_rate_limited"))
@@ -355,15 +356,15 @@ class BlocoLabIntegrationTest {
 
     @Test
     void shouldAllowGuestLabsAndProtectAccountRoutesWithEmailSignIn() throws Exception {
-        // Visitantes podem usar os simuladores, incluindo o cálculo de hash.
+        // Os simuladores do Laboratório exigem sessão.
         for (String lab : List.of("block", "chain", "distributed", "tokens", "coinbase")) {
             mockMvc.perform(get("/api/rea/" + lab + "/default"))
-                    .andExpect(status().isOk());
+                    .andExpect(status().isUnauthorized());
         }
         mockMvc.perform(post("/api/rea/hash")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"text\":\"BlockLab\"}"))
-                .andExpect(status().isOk());
+                .andExpect(status().isUnauthorized());
 
         mockMvc.perform(get("/api/assessments/sessions/" + UUID.randomUUID() + "/dashboard"))
                 .andExpect(status().isUnauthorized());
@@ -385,6 +386,7 @@ class BlocoLabIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + byEmail.token()))
                 .andExpect(status().isOk());
 
+        completeFirstDiagnostic(byEmail.user().learnerSessionId());
         mockMvc.perform(get("/api/assessments/sessions/" + byEmail.user().learnerSessionId() + "/dashboard")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + byEmail.token()))
                 .andExpect(status().isOk());
@@ -401,6 +403,55 @@ class BlocoLabIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"assessmentType\":\"LEVEL_PROGRESSION\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.questions.length()").value(6));
+    }
+
+    @Test
+    void shouldLockLabProgressAndAssessmentApisUntilTheFirstDiagnosticIsCompleted() throws Exception {
+        AuthResponse learner = registerAndConfirm("diagnostic-gate-" + UUID.randomUUID() + "@example.test");
+        String auth = bearer(learner);
+        UUID session = learner.user().learnerSessionId();
+
+        mockMvc.perform(get("/api/progress").header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FIRST_DIAGNOSTIC_REQUIRED"));
+        mockMvc.perform(post("/api/progress/merge").header(HttpHeaders.AUTHORIZATION, auth)
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FIRST_DIAGNOSTIC_REQUIRED"));
+        mockMvc.perform(get("/api/lab-classes/completed").header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FIRST_DIAGNOSTIC_REQUIRED"));
+        mockMvc.perform(put("/api/lab-classes/hash/completion").header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FIRST_DIAGNOSTIC_REQUIRED"));
+        mockMvc.perform(get("/api/assessments/sessions/" + session + "/dashboard")
+                        .header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FIRST_DIAGNOSTIC_REQUIRED"));
+        mockMvc.perform(post("/api/assessments/sessions/" + session + "/start")
+                        .header(HttpHeaders.AUTHORIZATION, auth)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"assessmentType\":\"LEVEL_PROGRESSION\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FIRST_DIAGNOSTIC_REQUIRED"));
+        mockMvc.perform(get("/api/class-tests").header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FIRST_DIAGNOSTIC_REQUIRED"));
+        mockMvc.perform(post("/api/class-tests/hash").header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FIRST_DIAGNOSTIC_REQUIRED"));
+
+        completeFirstDiagnostic(session);
+        mockMvc.perform(get("/api/progress").header(HttpHeaders.AUTHORIZATION, auth)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/lab-classes/completed").header(HttpHeaders.AUTHORIZATION, auth)).andExpect(status().isOk());
+        mockMvc.perform(put("/api/lab-classes/hash/completion").header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/assessments/sessions/" + session + "/dashboard")
+                        .header(HttpHeaders.AUTHORIZATION, auth)).andExpect(status().isOk());
+        mockMvc.perform(post("/api/assessments/sessions/" + session + "/start")
+                        .header(HttpHeaders.AUTHORIZATION, auth)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"assessmentType\":\"LEVEL_PROGRESSION\"}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/class-tests").header(HttpHeaders.AUTHORIZATION, auth)).andExpect(status().isOk());
     }
 
     @Test
@@ -681,15 +732,16 @@ class BlocoLabIntegrationTest {
                 mockMvc.perform(post("/api/assessments/sessions/" + session + "/runs/" + runId + "/answer")
                                 .header(HttpHeaders.AUTHORIZATION, originalAuth)
                                 .contentType(MediaType.APPLICATION_JSON).content(lastRequest))
-                        .andExpect(status().isBadRequest());
+                        .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FIRST_DIAGNOSTIC_REQUIRED"));
                 mockMvc.perform(get("/api/assessments/sessions/" + session + "/dashboard")
                                 .header(HttpHeaders.AUTHORIZATION, originalAuth))
-                        .andExpect(status().isOk()).andExpect(jsonPath("$.recentTelemetry").isEmpty())
-                        .andExpect(jsonPath("$.activeRun").doesNotExist());
+                        .andExpect(status().isForbidden())
+                        .andExpect(jsonPath("$.code").value("FIRST_DIAGNOSTIC_REQUIRED"));
                 mockMvc.perform(post("/api/assessments/sessions/" + session + "/start")
                                 .header(HttpHeaders.AUTHORIZATION, originalAuth)
                                 .contentType(MediaType.APPLICATION_JSON).content("{\"assessmentType\":\"DIAGNOSTIC\"}"))
-                        .andExpect(status().isOk());
+                        .andExpect(status().isForbidden())
+                        .andExpect(jsonPath("$.code").value("FIRST_DIAGNOSTIC_REQUIRED"));
                 mockMvc.perform(post("/api/auth/logout").header(HttpHeaders.AUTHORIZATION, originalAuth))
                         .andExpect(status().isNoContent());
                 mockMvc.perform(get(base + "/current").header(HttpHeaders.AUTHORIZATION, originalAuth))
@@ -772,7 +824,7 @@ class BlocoLabIntegrationTest {
         var translations = new HashSet<String>();
         Map<String, Map<Integer, Integer>> counts = new HashMap<>();
 
-        jdbc.query("select * from adaptive_questions where status = 'ACTIVE'", row -> {
+        jdbc.query("select * from adaptive_questions where status = 'ACTIVE' and class_test = false", row -> {
             String id = row.getString("id");
             String topic = row.getString("concept_id");
             int level = row.getInt("difficulty_level");
@@ -949,10 +1001,25 @@ class BlocoLabIntegrationTest {
     }
 
     private Progress mergeProgress(AuthResponse login, Progress progress) throws Exception {
+        completeFirstDiagnostic(login.user().learnerSessionId());
         String response = mockMvc.perform(post("/api/progress/merge").header(HttpHeaders.AUTHORIZATION, bearer(login))
                         .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(progress)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         return json.readValue(response, Progress.class);
+    }
+
+    private void completeFirstDiagnostic(UUID sessionId) {
+        Integer completed = jdbc.queryForObject("""
+                select count(*) from assessment_runs
+                where session_id = ? and assessment_type = 'FIRST_DIAGNOSTIC' and status = 'COMPLETED'
+                """, Integer.class, sessionId);
+        if (completed != null && completed == 0) {
+            jdbc.update("""
+                    insert into assessment_runs (id, session_id, assessment_type, target_level, status, questions_json,
+                        total_questions, answered_count, correct_count, score_percent, level_before, level_after)
+                    values (?, ?, 'FIRST_DIAGNOSTIC', 1, 'COMPLETED', '[]', 40, 40, 30, 75, 1, 2)
+                    """, UUID.randomUUID(), sessionId);
+        }
     }
 
     private static String bearer(AuthResponse login) {

@@ -10,5 +10,7 @@ import java.util.UUID;
 public interface AssessmentRunRepository extends JpaRepository<AssessmentRunEntity, UUID> {
     List<AssessmentRunEntity> findBySessionIdOrderByCreatedAtDesc(UUID sessionId);
     Optional<AssessmentRunEntity> findFirstBySessionIdAndAssessmentTypeOrderByCreatedAtDesc(UUID sessionId, String assessmentType);
+    Optional<AssessmentRunEntity> findFirstBySessionIdAndAssessmentTypeAndFocusConceptOrderByCreatedAtDesc(
+            UUID sessionId, String assessmentType, String focusConcept);
     void deleteBySessionId(UUID sessionId);
 }

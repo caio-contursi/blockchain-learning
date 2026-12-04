@@ -125,7 +125,7 @@ public class FirstDiagnosticService {
         } else {
             var cached = prefetch.take(run.getId(), question.id(), answer.isCorrect());
             var activeChoice = cached.flatMap(decision -> bank.findById(decision.chosenId()))
-                    .filter(item -> "ACTIVE".equals(item.getStatus()));
+                    .filter(item -> "ACTIVE".equals(item.getStatus()) && !item.isClassTest());
             GeneratedQuestionItem next;
             Decision decision;
             if (activeChoice.isPresent()) {
@@ -133,7 +133,7 @@ public class FirstDiagnosticService {
                 decision = cached.orElseThrow();
                 source = "prefetched";
             } else {
-                var selection = select(questions, AbilityEstimator.estimateProfile(prior), bank.findByStatus("ACTIVE"));
+                var selection = select(questions, AbilityEstimator.estimateProfile(prior), bank.findByStatusAndClassTestFalse("ACTIVE"));
                 next = assessments.fromEntity(selection.defaultPick());
                 decision = AiItemAdvisor.statisticalPick(selection, cached.isPresent() ? "item_inactive" : "prefetch_unavailable");
                 source = "synchronous";
@@ -151,7 +151,7 @@ public class FirstDiagnosticService {
 
     private AssessmentRunEntity newRun(UUID sessionId) {
         assessments.ensureSessionAndMasteryInitialized(sessionId);
-        var selection = select(List.of(), AbilityEstimator.estimateProfile(List.of()), bank.findByStatus("ACTIVE"));
+        var selection = select(List.of(), AbilityEstimator.estimateProfile(List.of()), bank.findByStatusAndClassTestFalse("ACTIVE"));
         GeneratedQuestionItem first = assessments.fromEntity(selection.defaultPick());
         var run = new AssessmentRunEntity();
         run.setId(UUID.randomUUID());
@@ -193,7 +193,7 @@ public class FirstDiagnosticService {
         prefetch.schedule(run.getId(), current.id(), () -> {
             List<AssessmentItemTelemetryEntity> answers = history.get();
             return new ForecastInput(observations(served, answers),
-                    answers.stream().map(AnswerSignal::from).toList(), bank.findByStatus("ACTIVE"));
+                    answers.stream().map(AnswerSignal::from).toList(), bank.findByStatusAndClassTestFalse("ACTIVE"));
         }, (input, correct) -> {
             var evidence = new ArrayList<>(input.observations());
             evidence.add(AssessmentAbilityHistory.observation(current, correct));

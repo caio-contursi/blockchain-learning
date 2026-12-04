@@ -1,0 +1,8 @@
+# Profile for the one-shot scripts/clean-slate command: no web server, no background jobs wanted.
+spring:
+  main:
+    web-application-type: none
+    banner-mode: off
+blocolab:
+  calibration:
+    cron: "-"

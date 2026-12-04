@@ -41,7 +41,7 @@ export function renderDiagnosticLanding(container, signedIn, firstDiagnostic) {
         <p>${message('diagnosticQuestionCount', { total: QUESTIONS.length })}</p>
         ${score ? `<p class="learning-note" id="diagnostic-score">${message('diagnosticBestScore', score)}</p>` : ''}
         <div class="learning-actions">
-          <a class="button button-primary" href="#diagnostico-inicial">${message(startLabel)}</a>
+          <a class="button button-primary" href="#primeiro-diagnostico">${message(startLabel)}</a>
           ${signedIn ? `<a class="button button-secondary" href="#primeiro-diagnostico">${message(
             firstDiagnostic?.status === 'completed' ? 'firstDiagnostic.results' : 'firstDiagnostic.title'
           )}</a>` : ''}

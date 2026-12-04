@@ -1,7 +1,7 @@
 import { icon } from './icons.js';
 import { apiFetch } from './auth.js';
 import { explainButton, explainDescriptionId, explainedButton } from './explain.js';
-import { renderMissionsBox, renderReaAttribution } from './lab-hash.js';
+import { renderMissionsBox, renderReaAttribution, toolText } from './lab-hash.js';
 
 function clonePeers(peers) {
   return peers.map((p) => ({
@@ -49,7 +49,7 @@ function renderWarnings(block, blockIndex) {
   return (block.violations ?? []).map((violation, index) => {
     const instance = `${blockIndex}-${index}`;
     return `<div class="ledger-warning" aria-describedby="${explainDescriptionId('ledgerOverspend', instance)}">
-      <span>Saldo insuficiente: ${violation.from} tentou enviar R$ ${violation.attemptedAmount} tendo apenas R$ ${violation.availableBefore}</span>
+      <span>${toolText('insufficient', { wallet: violation.from, attempted: violation.attemptedAmount, available: violation.availableBefore })}</span>
       ${explainButton('ledgerOverspend', instance, { wallet: violation.from })}
     </div>`;
   }).join('');
@@ -63,31 +63,25 @@ async function renderMultiPeerLab(container, config, { dashboard, onCompleteMiss
     <div class="lab-layout">
       <div id="${conceptId}-missions-slot">${renderMissionsBox(conceptId, dashboard, onCompleteMission)}</div>
 
-      ${mode === 'tokens' ? `
-        <div class="lab-notice" data-tone="difference">
-          <strong>Observação pedagógica (Tokens → Coinbase):</strong> este livro-razão protege todas as transferências contra adulteração, mas repare que não há registro de como Darcy ou Elizabeth obtiveram suas moedas iniciais. O próximo menu (<strong>Coinbase &amp; Saldos</strong>) resolve essa origem!
-        </div>
-      ` : ''}
-
-      <section class="lab-card" aria-label="Consenso entre nós da rede">
+      <section class="lab-card" aria-label="${toolText('networkConsensus')}">
         <div class="rea-toolbar-group" style="justify-content:space-between;margin-bottom:.75rem">
           <div class="lab-explain-label">
-            <h2 class="lab-label" aria-describedby="${explainDescriptionId('networkConsensus')}">${icon('shield')} Consenso Distribuído da Rede</h2>
+            <h2 class="lab-label" aria-describedby="${explainDescriptionId('networkConsensus')}">${icon('shield')} ${toolText('networkConsensus')}</h2>
             ${explainButton('networkConsensus')}
           </div>
-          <span class="rea-badge is-valid" id="net-consensus-badge">Auditando nós…</span>
+          <span class="rea-badge is-valid" id="net-consensus-badge">${toolText('checkingPeers')}</span>
         </div>
         <div class="peer-comparison-grid" id="net-peer-cards"></div>
       </section>
 
       ${enforceBalances ? `
-        <section class="lab-card" aria-label="Auditoria de saldos simulados">
+        <section class="lab-card" aria-label="${toolText('nodeBalances')}">
           <div class="rea-toolbar-group" style="justify-content:space-between">
             <div class="lab-explain-label">
-              <h2 class="lab-label" id="net-solvency-title" aria-describedby="${explainDescriptionId('ledgerSolvency')}">${icon('coinbase')} Saldos simulados do nó selecionado</h2>
+              <h2 class="lab-label" id="net-solvency-title" aria-describedby="${explainDescriptionId('ledgerSolvency')}">${icon('coinbase')} ${toolText('nodeBalances')}</h2>
               ${explainButton('ledgerSolvency')}
             </div>
-            <span class="rea-badge" id="net-solvency-badge">Calculando saldos…</span>
+            <span class="rea-badge" id="net-solvency-badge">${toolText('checkingBalances')}</span>
           </div>
           <div class="balances-grid" id="net-balances-grid"></div>
         </section>
@@ -95,25 +89,25 @@ async function renderMultiPeerLab(container, config, { dashboard, onCompleteMiss
 
       <div class="rea-toolbar">
         <div class="peer-tab-controls">
-          <div class="peer-tabs" id="net-peer-tabs" role="tablist" aria-label="Selecionar nó para edição"></div>
+          <div class="peer-tabs" id="net-peer-tabs" role="tablist" aria-label="${toolText('selectPeer')}"></div>
           <div class="peer-tabs-help" id="net-peer-tabs-help"></div>
         </div>
         <div class="rea-toolbar-group">
           ${explainedButton('networkMinePeer', (id) => `<button class="lab-button lab-button-primary" type="button"
-            id="net-mine-peer" aria-describedby="${id}">${icon('bolt')} Minerar cadeia deste Peer</button>`)}
+            id="net-mine-peer" aria-describedby="${id}">${icon('bolt')} ${toolText('minePeer')}</button>`)}
           ${explainedButton('networkSync', (id) => `<button class="lab-button" type="button"
-            id="net-sync-consensus" aria-describedby="${id}" disabled>${icon('shield')} Sincronizar pelo Consenso</button>`)}
+            id="net-sync-consensus" aria-describedby="${id}" disabled>${icon('shield')} ${toolText('sync')}</button>`)}
           ${mode === 'distributed' ? `
             ${explainedButton('networkAddPeer', (id) => `<button class="lab-button" type="button"
-              id="net-add-peer" aria-describedby="${id}" disabled>${icon('plus')} Adicionar nó</button>`)}
+              id="net-add-peer" aria-describedby="${id}" disabled>${icon('plus')} ${toolText('addPeer')}</button>`)}
             ${explainedButton('networkRemovePeer', (id) => `<button class="lab-button" type="button"
-              id="net-remove-peer" aria-describedby="${id}" disabled>${icon('trash')} Remover nó selecionado</button>`)}
+              id="net-remove-peer" aria-describedby="${id}" disabled>${icon('trash')} ${toolText('removePeer')}</button>`)}
             ${explainedButton('networkUndoPeer', (id) => `<button class="lab-button" type="button"
-              id="net-undo-peer" aria-describedby="${id}" disabled>${icon('reset')} Desfazer remoção do nó</button>`)}
+              id="net-undo-peer" aria-describedby="${id}" disabled>${icon('reset')} ${toolText('undoPeer')}</button>`)}
           ` : explainedButton('ledgerUndo', (id) => `<button class="lab-button" type="button"
-            id="net-undo-item" aria-describedby="${id}" disabled>${icon('reset')} Desfazer remoção</button>`)}
+            id="net-undo-item" aria-describedby="${id}" disabled>${icon('reset')} ${toolText('undo')}</button>`)}
           ${explainedButton('networkRestore', (id) => `<button class="lab-button lab-button-quiet" type="button"
-            id="net-reset-all" aria-describedby="${id}">${icon('reset')} Restaurar rede</button>`)}
+            id="net-reset-all" aria-describedby="${id}">${icon('reset')} ${toolText('restoreNetwork')}</button>`)}
         </div>
       </div>
 
@@ -164,9 +158,9 @@ async function renderMultiPeerLab(container, config, { dashboard, onCompleteMiss
     const tabHadFocus = peerTabsContainer.contains(document.activeElement);
     const pending = evalData.pending;
     consensusBadge.className = `rea-badge ${pending ? 'is-warn' : evalData.hasMajority && evalData.consensusCount === evalData.totalPeers ? 'is-valid' : evalData.hasMajority ? 'is-warn' : 'is-invalid'}`;
-    consensusBadge.textContent = pending ? 'Auditando nós…' : evalData.hasMajority
-      ? `Consenso majoritário: ${evalData.consensusCount}/${evalData.totalPeers} nós (${evalData.consensusHash.slice(0, 10)}…)`
-      : 'Sem consenso válido na rede!';
+    consensusBadge.textContent = pending ? toolText('checkingPeers') : evalData.hasMajority
+      ? toolText('majority', { count: evalData.consensusCount, total: evalData.totalPeers, hash: evalData.consensusHash.slice(0, 10) })
+      : toolText('noMajority');
 
     peerSummaryContainer.innerHTML = evalData.peers.map((p, idx) => `
       <article class="peer-summary-card ${p.matchesConsensus ? 'in-consensus' : 'out-consensus'}" aria-describedby="${explainDescriptionId('networkPeerSummary', idx)}">
@@ -176,11 +170,11 @@ async function renderMultiPeerLab(container, config, { dashboard, onCompleteMiss
             ${explainButton('networkPeerSummary', idx, { peer: p.peerName })}
           </span>
           <span class="rea-badge ${pending ? 'is-warn' : p.matchesConsensus ? 'is-valid' : 'is-invalid'}">
-            ${pending ? 'Em análise' : p.matchesConsensus ? 'Em consenso' : p.allValid ? 'Fork isolado' : 'Inválido'}
+            ${toolText(pending ? 'checking' : p.matchesConsensus ? 'inConsensus' : p.allValid ? 'fork' : 'broken')}
           </span>
         </div>
-        <div style="font-size:.77rem;color:var(--muted)">Topo (#${p.blocks.length}): <code class="lab-mono-field">${p.tipHash.slice(0, 16)}…</code></div>
-        ${idx === activePeerIdx ? '<div style="font-size:.74rem;font-weight:700;color:var(--accent-ink);margin-top:.25rem">● Inspecionando abaixo</div>' : ''}
+        <div style="font-size:.77rem;color:var(--muted)">${toolText('tip', { number: p.blocks.length })}: <code class="lab-mono-field">${p.tipHash.slice(0, 16)}…</code></div>
+        ${idx === activePeerIdx ? `<div class="peer-selected">● ${toolText('selected')}</div>` : ''}
       </article>
     `).join('');
 
@@ -215,8 +209,8 @@ async function renderMultiPeerLab(container, config, { dashboard, onCompleteMiss
       const hasViolations = (peerEval.balanceViolations ?? []).length > 0;
       solvencyBadge.className = `rea-badge ${hasViolations ? 'is-invalid' : 'is-valid'}`;
       solvencyBadge.textContent = hasViolations
-        ? `${peerEval.balanceViolations.length} violação(ões) de saldo insuficiente!`
-        : 'Todas as carteiras solventes (≥ R$ 0,00)';
+        ? toolText('balanceErrors', { count: peerEval.balanceViolations.length })
+        : toolText('validBalances');
 
       balancesGrid.innerHTML = entries.map(([wallet, amount], index) => {
         const neg = Number(amount) < 0;
@@ -233,12 +227,12 @@ async function renderMultiPeerLab(container, config, { dashboard, onCompleteMiss
       return `
         <div class="rea-field-row">
           <span class="lab-explain-label">
-            <label class="lab-label" for="net-data-${bIdx}">Dados do bloco</label>
+            <label class="lab-label" for="net-data-${bIdx}">${toolText('blockData')}</label>
             ${explainButton('networkData', bIdx, { number: block.blockNumber })}
           </span>
           <textarea class="lab-field" id="net-data-${bIdx}" rows="2" maxlength="400" data-role="data"
             aria-describedby="${explainDescriptionId('networkData', bIdx)}"
-            placeholder="Dados em ${editablePeers[activePeerIdx].peerName}…" spellcheck="false"></textarea>
+            placeholder="${toolText('peerData', { peer: editablePeers[activePeerIdx].peerName })}" spellcheck="false"></textarea>
         </div>
       `;
     }
@@ -246,19 +240,19 @@ async function renderMultiPeerLab(container, config, { dashboard, onCompleteMiss
     const coinbaseHtml = mode === 'coinbase' ? `
       <div class="rea-field-row">
         <div class="lab-explain-label">
-          <span class="lab-label" aria-describedby="${explainDescriptionId('ledgerReward', bIdx)}">Coinbase (Emissão do Bloco)</span>
+          <span class="lab-label" aria-describedby="${explainDescriptionId('ledgerReward', bIdx)}">${toolText('reward')}</span>
           ${explainButton('ledgerReward', bIdx, { block: block.blockNumber })}
         </div>
         ${block.coinbase ? `<div class="coinbase-row">
-          ${ledgerField('ledgerRewardAmount', bIdx, 'Valor fictício da recompensa (R$)', (id, description) =>
+          ${ledgerField('ledgerRewardAmount', bIdx, toolText('rewardAmount'), (id, description) =>
             `<input id="${id}" aria-describedby="${description}" type="number" min="0" step="0.01"
               data-role="cb-amount" value="${block.coinbase.amount}">`, { block: block.blockNumber })}
-          ${ledgerField('ledgerMiner', bIdx, 'Minerador fictício', (id, description) =>
+          ${ledgerField('ledgerMiner', bIdx, toolText('miner'), (id, description) =>
             `<select id="${id}" aria-describedby="${description}" data-role="cb-to"></select>`, { block: block.blockNumber })}
           ${explainedButton('ledgerRemoveReward', (id) => `<button class="lab-button" type="button" data-role="cb-remove"
-            aria-describedby="${id}">Remover recompensa</button>`, bIdx, { block: block.blockNumber })}
+            aria-describedby="${id}">${toolText('removeReward')}</button>`, bIdx, { block: block.blockNumber })}
         </div>` : explainedButton('ledgerAddReward', (id) => `<button class="lab-button" type="button" data-role="cb-add"
-          aria-describedby="${id}">Adicionar recompensa</button>`, bIdx, { block: block.blockNumber })}
+          aria-describedby="${id}">${toolText('addReward')}</button>`, bIdx, { block: block.blockNumber })}
       </div>
     ` : '';
 
@@ -268,17 +262,17 @@ async function renderMultiPeerLab(container, config, { dashboard, onCompleteMiss
       return `
         <div class="tx-row" data-tx-idx="${txIdx}">
           <div class="tx-row-header">
-            <strong>Transação ${values.row}</strong>
+            <strong>${toolText('transaction', values)}</strong>
             ${explainedButton('ledgerRemove', (description) => `<button class="tx-remove-btn" type="button"
-              data-role="tx-remove" aria-label="Remover transação ${values.row} do bloco ${values.block}"
+              data-role="tx-remove" aria-label="${toolText('removeTransaction', values)}"
               aria-describedby="${description}">×</button>`, instance, values)}
           </div>
-          ${ledgerField('ledgerAmount', instance, 'Valor fictício da transferência (R$)', (id, description) =>
+          ${ledgerField('ledgerAmount', instance, toolText('amount'), (id, description) =>
             `<input id="${id}" aria-describedby="${description}" type="number" min="0" step="0.01"
               data-role="tx-amount" value="${tx.amount}">`, values)}
-          ${ledgerField('ledgerSender', instance, 'Remetente fictício', (id, description) =>
+          ${ledgerField('ledgerSender', instance, toolText('sender'), (id, description) =>
             `<select id="${id}" aria-describedby="${description}" data-role="tx-from"></select>`, values)}
-          ${ledgerField('ledgerRecipient', instance, 'Destinatário fictício', (id, description) =>
+          ${ledgerField('ledgerRecipient', instance, toolText('recipient'), (id, description) =>
             `<select id="${id}" aria-describedby="${description}" data-role="tx-to"></select>`, values)}
         </div>`;
     }).join('');
@@ -287,11 +281,11 @@ async function renderMultiPeerLab(container, config, { dashboard, onCompleteMiss
       ${coinbaseHtml}
       <div class="rea-field-row">
         <div class="tx-row-header">
-          <span class="lab-label" style="margin:0">Transações (${(block.txs ?? []).length})</span>
+          <span class="lab-label" style="margin:0">${toolText('transfers', { count: (block.txs ?? []).length })}</span>
           ${explainedButton('ledgerAdd', (description) => `<button class="lab-button" type="button" data-role="tx-add"
-            aria-describedby="${description}">+ Nova Tx</button>`, bIdx, { block: block.blockNumber })}
+            aria-describedby="${description}">${toolText('addTransfer')}</button>`, bIdx, { block: block.blockNumber })}
         </div>
-        <div class="tx-list">${txRows || '<span style="font-size:.77rem;color:var(--muted)">Sem transferências neste bloco.</span>'}</div>
+        <div class="tx-list">${txRows || `<span>${toolText('noTransfers')}</span>`}</div>
         ${enforceBalances ? `<div class="ledger-warnings" data-role="tx-warnings">${renderWarnings(block, bIdx)}</div>` : ''}
       </div>
     `;
@@ -301,9 +295,9 @@ async function renderMultiPeerLab(container, config, { dashboard, onCompleteMiss
     track.innerHTML = peerEval.blocks.map((b, bIdx) => `
       <article class="lab-card rea-well rea-block-card ${b.valid ? 'is-valid' : 'is-invalid'}" data-bidx="${bIdx}">
         <div class="rea-block-header">
-          <span class="rea-block-title">${peerEval.peerName} · Bloco #${b.blockNumber}</span>
+          <span class="rea-block-title">${peerEval.peerName} · ${toolText('blockNumber')}${b.blockNumber}</span>
           <span class="rea-badge ${b.valid ? 'is-valid' : 'is-invalid'}" data-role="badge">
-            ${b.valid ? 'Válido' : !b.powValid ? 'PoW Quebrada' : 'Saldo Inválido'}
+            ${toolText(b.valid ? 'valid' : !b.powValid ? 'invalidProof' : 'invalidBalance')}
           </span>
         </div>
         <div class="rea-field-row">
@@ -316,7 +310,7 @@ async function renderMultiPeerLab(container, config, { dashboard, onCompleteMiss
         </div>
         ${renderBlockPayloadEditor(b, bIdx)}
         <div class="rea-field-row">
-          <span class="lab-label">Prévio</span>
+          <span class="lab-label">${toolText('previous')}</span>
           <code class="rea-hash-box" data-role="prev">${b.previousHash}</code>
         </div>
         <div class="rea-field-row">
@@ -325,7 +319,7 @@ async function renderMultiPeerLab(container, config, { dashboard, onCompleteMiss
         </div>
         <div class="lab-actions" style="margin-top:auto;padding-top:.35rem">
           ${explainedButton('networkMineOne', (id) => `<button class="lab-button lab-button-primary" type="button"
-            data-role="mine-one" aria-describedby="${id}">${icon('bolt')} Minerar #${b.blockNumber}</button>`, bIdx, { number: b.blockNumber })}
+            data-role="mine-one" aria-describedby="${id}">${icon('bolt')} ${toolText('mineNumber', { number: b.blockNumber })}</button>`, bIdx, { number: b.blockNumber })}
         </div>
       </article>
     `).join('');
@@ -432,7 +426,7 @@ async function renderMultiPeerLab(container, config, { dashboard, onCompleteMiss
         const peerIndex = activePeerIdx;
         const cur = ++seq;
         btn.disabled = true;
-        btn.textContent = 'Minerando…';
+        btn.textContent = toolText('mining');
         try {
           const res = await apiFetch('/api/rea/chain/mine', {
             method: 'POST',
@@ -473,7 +467,7 @@ async function renderMultiPeerLab(container, config, { dashboard, onCompleteMiss
       card.classList.toggle('is-invalid', !b.valid);
       const badgeEl = card.querySelector('[data-role="badge"]');
       badgeEl.className = `rea-badge ${b.valid ? 'is-valid' : 'is-invalid'}`;
-      badgeEl.textContent = b.valid ? 'Válido' : !b.powValid ? 'PoW Quebrada' : 'Saldo Inválido';
+      badgeEl.textContent = toolText(b.valid ? 'valid' : !b.powValid ? 'invalidProof' : 'invalidBalance');
       const nonceEl = card.querySelector('[data-role="nonce"]');
       if (document.activeElement !== nonceEl) nonceEl.value = b.nonce;
       card.querySelector('[data-role="prev"]').textContent = b.previousHash;
@@ -498,7 +492,7 @@ async function renderMultiPeerLab(container, config, { dashboard, onCompleteMiss
       const reminedFork = peers.find((p) => p.allValid && !p.matchesConsensus);
       if (reminedFork && evalData.hasMajority) {
         notice.dataset.tone = 'difference';
-        notice.textContent = `${reminedFork.peerName} re-minerou todos os seus blocos com "0000", mas seu hash final (${reminedFork.tipHash.slice(0, 10)}…) continua rejeitado pelo consenso majoritário ${evalData.consensusCount}/${evalData.totalPeers}!`;
+        notice.textContent = toolText('forkRemined', { peer: reminedFork.peerName, hash: reminedFork.tipHash.slice(0, 10), count: evalData.consensusCount, total: evalData.totalPeers });
         markMission('dist-remine-attack');
         return;
       }
@@ -532,16 +526,16 @@ async function renderMultiPeerLab(container, config, { dashboard, onCompleteMiss
     const activePeer = peers[activePeerIdx];
     if ((activePeer.balanceViolations ?? []).length > 0) {
       notice.dataset.tone = 'error';
-      notice.textContent = `Auditoria Coinbase reprovada em ${activePeer.peerName}: há transferência(s) gastando mais do que o saldo acumulado da carteira.`;
+      notice.textContent = toolText('balanceRejected', { peer: activePeer.peerName });
     } else if (!activePeer.allValid) {
       notice.dataset.tone = 'error';
-      notice.textContent = `${activePeer.peerName} possui blocos com Prova de Trabalho quebrada e divergiu da rede honesta.`;
+      notice.textContent = toolText('peerBroken', { peer: activePeer.peerName });
     } else if (!activePeer.matchesConsensus) {
       notice.dataset.tone = 'difference';
-      notice.textContent = `${activePeer.peerName} está válido localmente, porém em fork isolado contra o consenso majoritário da rede.`;
+      notice.textContent = toolText('peerFork', { peer: activePeer.peerName });
     } else {
       notice.dataset.tone = 'match';
-      notice.textContent = `${activePeer.peerName} está íntegro e alinhado ao consenso majoritário (${evalData.consensusCount}/${evalData.totalPeers} nós).`;
+      notice.textContent = toolText('peerValid', { peer: activePeer.peerName, count: evalData.consensusCount, total: evalData.totalPeers });
     }
   }
 
@@ -605,7 +599,7 @@ async function renderMultiPeerLab(container, config, { dashboard, onCompleteMiss
     const cur = ++seq;
     minePeerBtn.disabled = true;
     const orig = minePeerBtn.innerHTML;
-    minePeerBtn.textContent = 'Minerando cadeia do Peer…';
+    minePeerBtn.textContent = toolText('mining');
     try {
       const res = await apiFetch('/api/rea/chain/mine', {
         method: 'POST',
@@ -724,6 +718,9 @@ async function renderMultiPeerLab(container, config, { dashboard, onCompleteMiss
     editablePeers = clonePeers(seedPeers);
     removedPeer = undefined;
     removedLedgerItem = undefined;
+    hadDivergence = false;
+    addedTxInSession = false;
+    editedCoinbaseInSession = false;
     if (undoItemBtn) undoItemBtn.disabled = true;
     activePeerIdx = Math.min(activePeerIdx, seedPeers.length - 1);
     showRoster(seedEvaluation.peers);

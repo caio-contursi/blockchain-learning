@@ -1,4 +1,4 @@
-import { readProgress, recordLessonActivity, saveOnboarding } from './progress.js';
+import { readProgress, saveOnboarding } from './progress.js';
 import { countLearningEvent } from './analytics.js';
 import { icon } from './icons.js';
 
@@ -237,41 +237,3 @@ export function learningPathId(onboarding) {
   return paths[onboarding?.level]?.[onboarding?.goal];
 }
 
-export function renderFirstLesson(container, onComplete) {
-  recordLessonActivity('lesson-1');
-  const complete = readProgress().lessons['lesson-1'] === 'complete';
-  const feedback = complete ? 'correct' : null;
-  container.innerHTML = `
-    <article class="learning-panel" aria-labelledby="lesson-title">
-      <p class="learning-step">${message('lesson')}</p>
-      <h1 id="lesson-title">${message('lessonTitle')}</h1>
-      <p>${message('lessonIntro')}</p>
-      <p>${message('lessonBody')}</p>
-      <p>${message('lessonPractice')}</p>
-      <div class="lesson-question" role="group" aria-labelledby="lesson-question-title">
-        <h2 id="lesson-question-title">${message('question')}</h2>
-        <div class="learning-choices">
-          <button class="learning-choice" type="button" data-answer="same" aria-pressed="${feedback === 'correct'}">${message('same')}</button>
-          <button class="learning-choice" type="button" data-answer="different" aria-pressed="${feedback === 'tryAgain'}">${message('different')}</button>
-        </div>
-        <p class="learning-note" role="status" data-feedback>${feedback ? message(feedback) : ''}</p>
-      </div>
-      <div class="learning-actions">
-        <a class="button button-primary" href="#lab-hash">${message('tryHash')}</a>
-      </div>
-    </article>
-    <div id="lesson-save-prompt"></div>
-  `;
-  const buttons = container.querySelectorAll('[data-answer]');
-  buttons.forEach((button) => {
-    button.addEventListener('click', () => {
-      const correct = button.dataset.answer === 'same';
-      if (correct && readProgress().lessons['lesson-1'] !== 'complete') countLearningEvent('lesson_1_completed');
-      recordLessonActivity('lesson-1', { correct: Number(correct), total: 1 });
-      buttons.forEach((choice) => choice.setAttribute('aria-pressed', String(choice === button)));
-      container.querySelector('[data-feedback]').textContent = message(correct ? 'correct' : 'tryAgain');
-      if (correct) onComplete(container.querySelector('#lesson-save-prompt'));
-    });
-  });
-  if (complete) onComplete(container.querySelector('#lesson-save-prompt'));
-}

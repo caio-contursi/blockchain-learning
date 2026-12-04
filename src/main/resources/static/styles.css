@@ -21,6 +21,10 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 body {
   margin: 0;
   min-width: 280px;
@@ -122,25 +126,28 @@ main:focus, [tabindex="-1"]:focus {
   color: var(--accent);
 }
 
-/* Compact visual language selector; each option remains a 44px keyboard/touch target. */
-.lang-switch {
-  height: 26px;
-  padding: 1px;
+/* Language switch: same 56x30 box as the theme switch track; 44px touch targets come from ::after. */
+.lang-switch.lang-switch {
+  box-sizing: border-box;
+  width: 56px;
+  height: 30px;
+  padding: 3px;
 }
 
-.lang-switch::before {
-  inset: 2px auto 2px 2px;
-  width: calc(50% - 2px);
+.lang-switch .lang-option {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  padding: 0;
+  font-size: .68rem;
+  letter-spacing: .02em;
 }
 
-.lang-option {
-  min-width: 44px;
-  min-height: 44px;
-  height: 44px;
-  margin-block: -10px;
-  padding-inline: .5rem;
-  font-size: .67rem;
-  letter-spacing: .035em;
+.lang-switch .lang-option::after {
+  position: absolute;
+  inset: -7px -2px;
+  content: "";
 }
 
 .mobile-menu {
@@ -343,40 +350,59 @@ progress::-moz-progress-bar {
 }
 
 .footer {
+  --footer-bg: #231a45;
+  --footer-ink: #f4effd;
+  --footer-muted: #cfc4ea;
+  --footer-line: #4a3d78;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
   align-items: start;
-  gap: 1.5rem;
+  gap: 2rem;
   width: 100%;
-  max-width: var(--content-width);
-  margin-inline: auto;
-  padding: 28px 44px 24px;
-  font-size: .79rem;
-  color: var(--muted);
+  max-width: none;
+  margin-top: 24px;
+  padding: 40px max(44px, calc((100% - var(--content-width)) / 2 + 44px)) 36px;
+  border-top: 4px solid var(--accent);
+  background: var(--footer-bg);
+  font-size: .86rem;
+  color: var(--footer-muted);
 }
 
 .footer-group {
   display: flex;
-  flex-wrap: wrap;
-  align-content: start;
-  align-items: center;
-  gap: .5rem 1rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: .15rem;
   min-width: 0;
 }
 
 .footer-group h2 {
-  flex: 0 0 100%;
-  margin-bottom: .15rem;
-  color: var(--ink);
-  font-size: .78rem;
+  margin-bottom: .6rem;
+  padding-bottom: .5rem;
+  border-bottom: 1px solid var(--footer-line);
+  align-self: stretch;
+  color: var(--footer-ink);
+  font-size: .8rem;
   font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.footer-menu {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 1.5rem;
+}
+
+.footer-menu h2 {
+  grid-column: 1 / -1;
 }
 
 .footer-group a {
   display: inline-flex;
   align-items: center;
-  min-height: 32px;
-  color: var(--muted);
+  min-height: 44px;
+  color: var(--footer-muted);
   text-decoration: underline;
   text-decoration-color: transparent;
   text-underline-offset: .2em;
@@ -384,8 +410,19 @@ progress::-moz-progress-bar {
 
 .footer-group a:hover,
 .footer-group a:focus-visible {
-  color: var(--accent-ink);
+  color: #fff;
   text-decoration-color: currentColor;
+}
+
+.footer-group a:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+:root[data-theme="dark"] .footer {
+  --footer-bg: #2d2058;
+  --footer-line: #5a4a94;
+  border-top-color: #a58be9;
 }
 
 .eyebrow {
@@ -939,9 +976,10 @@ progress::-moz-progress-bar {
 }
 
 @media (width < 1100px) {
-  .topbar-inner, .main, .footer, .account-progress-inner {
+  .topbar-inner, .main, .account-progress-inner {
     padding-inline: 30px;
   }
+  .footer { padding-inline: 30px; }
   .topbar-inner {
     justify-content: space-between;
   }
@@ -994,9 +1032,10 @@ progress::-moz-progress-bar {
 }
 
 @media (max-width: 880px) {
-  .topbar-inner, .main, .footer, .account-progress-inner, .topbar-body {
+  .topbar-inner, .main, .account-progress-inner, .topbar-body {
     padding-inline: 22px;
   }
+  .footer { padding-inline: 22px; }
 }
 
 @media (max-width: 700px) {
@@ -1011,9 +1050,10 @@ progress::-moz-progress-bar {
     min-height: 58px;
     padding-block: 8px;
   }
-  .topbar-inner, .main, .footer, .account-progress-inner, .topbar-body {
+  .topbar-inner, .main, .account-progress-inner, .topbar-body {
     padding-inline: 16px;
   }
+  .footer { padding-inline: 16px; }
   .main {
     padding-top: 18px;
   }

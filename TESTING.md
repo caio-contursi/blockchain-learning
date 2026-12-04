@@ -9,16 +9,16 @@ node --test src/test/javascript
 
 A suíte Java usa H2 no modo PostgreSQL, um mock para o envio de e-mail e um servidor Gemini simulado na interface local. Ela verifica cadastro, entrada, recuperação, sessões, perfil, exclusão, progresso e avaliações. Os testes JavaScript usam o executor nativo do Node 22 ou posterior para rotas e validação. O roteiro abaixo usa um banco local de teste e a caixa de entrada do Mailpit.
 
-## 1. Trilhas, aula e simuladores como visitante
+Para todos os comandos `docker compose` deste roteiro, defina `BLOCKLAB_JWT_SECRET` com um segredo de pelo menos 32 bytes no arquivo local `.env` ou no ambiente do shell. Mantenha o mesmo valor nos reinícios para preservar as sessões. Use `.env.example` como referência e mantenha o segredo fora do Git.
+
+## 1. Trilhas como visitante
 
 1. Execute `docker compose up -d --build` e abra [BlockLab](http://localhost:8080/) em um perfil novo ou janela privativa.
-2. Escolha **Descobrir meu ponto de partida** para abrir `#comecar`. Responda sobre nível, objetivo e tempo diário. Selecione um formato ou pule a última pergunta. O questionário volta ao Início e a trilha aparece no cartão **Continue de onde parou**. As combinações ficam em [paths.json](src/main/resources/static/config/paths.json).
-3. Recarregue para conferir que a trilha permanece. Abra **Refazer meu perfil**, mude a primeira resposta e escolha **Cancelar**. O Início deve mostrar a trilha salva.
-4. Use **Continuar** para abrir a aula 1. O botão **Entrar** aparece no cabeçalho. A opção **Salve seu progresso** aparece na aula depois da resposta correta e permite criar uma conta.
-5. Escolha **Talvez mais tarde** e recarregue. A aula deve continuar concluída. No Início, **Continue de onde parou** deve contar uma atividade concluída. Em Ferramentas do desenvolvedor, o item `blocolab.progress.v1` deve conter as respostas, o estado da aula, a pontuação e a sequência.
-6. Abra o simulador de hash a partir da aula. Digite um exemplo fictício e confira o resultado. Use **Próximo laboratório** para passar pelos outros cinco. Abra **Avaliações** no menu e confirme que a página **Avaliações adaptativas** pede login.
+2. Abra `#comecar` pelo botão do perfil no Início. Responda sobre nível, objetivo e tempo diário. Selecione um formato ou pule a última pergunta. O questionário volta ao Início e a trilha fica salva. As combinações ficam em [paths.json](src/main/resources/static/config/paths.json).
+3. Recarregue para conferir que a trilha permanece. Abra **Refazer meu quiz de perfil**, mude a primeira resposta e escolha **Cancelar**. O Início deve mostrar a trilha salva.
+4. Como visitante, abra Laboratório, Avaliações e `#lab-hash` diretamente. Confira a abertura da janela de entrada. Para testar as bancadas, entre e conclua o diagnóstico conforme a seção 5.
 
-Para verificar a proteção no servidor, execute estas requisições sem token. A primeira deve retornar `200`, e as duas últimas, `401`.
+Para verificar a proteção no servidor, execute estas requisições sem token. Todas devem retornar `401`.
 
 ```sh
 curl -i http://localhost:8080/api/rea/block/default
@@ -28,9 +28,11 @@ curl -i http://localhost:8080/api/progress
 
 ## 2. Cadastro, entrada, recuperação e perfil
 
+Este roteiro usa a configuração opcional de e-mail (`BLOCKLAB_EMAIL_LOGIN_ENABLED=true`). Para o cadastro padrão por apelido, siga a seção 11.
+
 1. Em uma instalação de teste com banco vazio, execute `docker compose up -d --build --wait`. Abra o [BlockLab](http://localhost:8080/) e a [caixa do Mailpit](http://localhost:8025/).
-2. Conclua a aula 1 como visitante e escolha **Salve seu progresso** ou **Entrar** e **Criar conta**. Use um nome fictício, o apelido `QaLearner` e o endereço `qa-sync@blocklab.test`. Digite uma senha curta para conferir as regras, depois use uma forte, como `Tr1lha!Nova-2026`. Ao concluir, o app já entra na conta sem enviar e-mail: confira que a caixa do Mailpit continua vazia.
-3. O apelido aparece no cabeçalho e a aula continua concluída.
+2. Escolha **Entrar** e **Criar conta**. Use um nome fictício, o apelido `QaLearner` e o endereço `qa-sync@blocklab.test`. Digite uma senha curta para conferir as regras, depois use uma forte, como `Tr1lha!Nova-2026`. Ao concluir, o app já entra na conta. Confira que a caixa do Mailpit continua vazia.
+3. Confira o apelido no cabeçalho. Conclua o diagnóstico e a aula 1 para testar a sincronização no passo seguinte.
 4. Saia e tente entrar com senha errada. A mensagem **E-mail ou senha incorretos** também aparece para um endereço inexistente. Entre com a senha correta. Abra a mesma conta em outro perfil, onde a trilha e o estado da aula devem aparecer após recarregar. A suíte automatizada verifica também o bloqueio `429` depois de cinco erros por e-mail e endereço de rede.
 5. Em outro perfil, abra **Entrar** e **Esqueci minha senha**. Solicite o e-mail de redefinição, abra o link no Mailpit e salve uma nova senha forte, como `P1sta!Forte-2026`. Reabra o link para verificar que ele foi consumido. Nas sessões anteriores, recarregue e confirme que elas foram encerradas. A senha antiga deve falhar e a nova deve entrar.
 6. Em **Configurações da conta**, edite o nome e mude o apelido para `QaLearnerNovo`. Confira o retorno da disponibilidade e salve. O cabeçalho mostra o novo apelido imediatamente. Entre em um segundo perfil e altere a senha em **Configurações da conta** no primeiro. O primeiro continua conectado e o segundo perde a sessão ao recarregar.
@@ -72,20 +74,21 @@ UNION ALL SELECT 'telemetria', count(*) FROM assessment_item_telemetry WHERE ses
 1. Abra um perfil com idioma preferido `pt-BR` e outro com `en`. Confirme a detecção inicial e alterne o idioma manualmente no cabeçalho. Confira o tema claro e escuro após recarregar.
 2. Teste a 375 px e 1440 px em ambos os idiomas e temas. No celular, abra o menu e percorra o questionário, a aula, os formulários de conta e as configurações. Os controles essenciais devem permanecer acessíveis. Os trilhos de blocos e a tabela de detalhes por questão podem rolar nos seus próprios painéis.
 3. Use Tab e Enter para responder ao questionário e trocar de tema. Use as setas esquerda e direita, Home e End nas abas de nós dos simuladores distribuídos. O foco deve continuar visível e os campos devem ter nomes acessíveis.
-4. Confira os quatro itens do menu com ícones, **Início**, **Diagnóstico**, **Laboratório** e **Avaliações**. Em inglês, confira **Home**, **Diagnostic**, **Laboratory** e **Assessments**. A página e a aba do navegador mantêm o título completo **Avaliações adaptativas** / **Adaptive assessments**. O item atual usa `aria-current="page"` na tela principal e `aria-current="location"` nas rotas internas, incluindo `#comecar`.
-5. Abra diretamente `#diagnostico`, `#aula-1` e os seis endereços de simulador, de `#lab-hash` a `#lab-coinbase`. Confira que `#hash`, `#block` e `#chain` também abrem seus simuladores. `#avaliacoes` e `#estatisticas` abrem a mesma tela. `#lab-block-hash` volta ao Início.
+4. Confira os itens atuais do menu: Início / Home, Laboratório / Laboratory e Avaliações / Assessments. O Diagnóstico agora fica em um container da página inicial, sem item de menu próprio.
+5. Abra diretamente `#diagnostico` e confirme que a página inicial rola até o container do diagnóstico. `#aula-1`, as seis rotas `#lab-*`, `#avaliacoes` e os aliases de avaliação continuam abrindo as telas correspondentes.
 
-## 5. Diagnóstico de visitante e progresso no Laboratório
+## 5. Diagnóstico na página inicial e bloqueios da G14
 
-1. Num perfil novo, abra **Diagnóstico**. Responda ao questionário inicial para preencher **Preferências de aprendizagem** e volte ao Diagnóstico. O teste de conhecimentos pode ser feito antes ou depois do questionário.
-2. Faça as oito perguntas, confira o melhor resultado e recarregue. Repita com uma nota menor e confira que a maior permanece. Durante o teste como visitante, as requisições não devem acessar `/api/progress` nem `/api/assessments/**`. Do teste, o navegador guarda só o melhor resultado.
-3. Ainda como visitante, vá ao **Laboratório**. A aula e os seis simuladores começam como **Não iniciado**. Abra a aula e volte ao Laboratório para ver **Em andamento**. Responda corretamente e confira **Concluído**.
-4. Abra os simuladores como visitante. Cada visita marca **Em andamento**. Depois de explorar um deles, use **Marcar laboratório como concluído** e confirme o selo **Concluído** após recarregar.
-5. Crie uma conta com um e-mail de teste. Em um segundo perfil, obtenha uma nota menor e abra outro simulador antes de entrar com o mesmo e-mail e senha. A conta deve reunir o melhor resultado, as preferências e os novos selos sem desfazer atividades concluídas.
+1. Em um navegador sem conta, abra `#diagnostico` e depois `#primeiro-diagnostico`. Ambos devem abrir a seção do diagnóstico no Início. Confira que o menu principal já não oferece uma página separada de diagnóstico. A explicação apresenta as 40 perguntas adaptativas, a pausa e a recomendação de nível para o Laboratório. Confira **Log in to start** em EN e **Entrar para começar** em PT-BR.
+2. Entre em uma conta nova e abra o diagnóstico no Início. Inicie, responda algumas perguntas, pause e retome. Recarregue e confirme que a pergunta atual e as respostas salvas continuam disponíveis.
+3. Antes de concluir o diagnóstico, abra `#laboratorio`, qualquer `#lab-*`, `#aula-1` e `#avaliacoes`. Cada rota deve mostrar um diálogo acessível com o título **Finish the diagnostic first** ou **Conclua o diagnóstico primeiro** e um botão que retorna ao diagnóstico no Início.
+4. Com essa conta incompleta, confirme que `GET /api/progress`, `POST /api/progress/merge`, `GET /api/lab-classes/completed`, `GET /api/assessments/sessions/{sessionId}/dashboard` e `GET /api/class-tests` respondem HTTP 403 com `code: FIRST_DIAGNOSTIC_REQUIRED`. Os endpoints de `first-diagnostic` continuam disponíveis.
+5. Conclua as 40 perguntas. A seção no Início deve mostrar o relatório por tema, os pontos fortes, os assuntos para praticar e o link **Go to the Lab** ou **Ir para o Lab**. Confirme o acesso às telas e APIs de Laboratório e Avaliações.
+6. Repita a explicação, o diálogo e o resultado em 375 px e 1440 px, PT-BR e EN, tema claro e escuro. Verifique que o foco fica no diálogo, os controles têm nomes acessíveis, a página cabe na janela e o botão do diálogo retorna à seção.
 
 ## 6. Avaliações adaptativas e análise
 
-1. Como visitante, confira o pedido de acesso ao abrir `#avaliacoes` ou `#estatisticas`. Depois de entrar, ambos devem mostrar os níveis 1–5, o botão que inicia uma avaliação, a análise e as estatísticas na mesma página.
+1. Como visitante, confira o pedido de acesso ao abrir `#avaliacoes` ou `#estatisticas`. Depois de entrar e concluir o diagnóstico, ambos devem mostrar os níveis 1–5, o botão que inicia uma avaliação, a análise e as estatísticas na mesma página.
 2. Inicie uma avaliação e responda a uma pergunta. O resultado detalhado deve aparecer na tabela sem sair da tela. Recarregue para retomar a avaliação. Alterne entre português e inglês durante uma questão e confira que a pergunta e as opções continuam na mesma ordem.
 3. Para verificar o modo padrão, use a instalação local com `GEMINI_API_KEY` vazia. Conclua uma avaliação e confira a análise gerada pelo motor IRT/BKT na tela. O histórico e a análise devem permanecer após recarregar.
 4. Execute `mvn -B -ntp -Dtest=GeminiAnalysisTest test` para verificar o modo com chave usando um servidor local simulado. A suíte confirma a escolha do modelo, a resposta bilíngue, o fallback quando o provedor demora ou devolve erro, e o envio de apenas `scorePercent`, `levelBefore` e `levelAfter`. O servidor de testes não recebe e-mail, nome, ID, respostas individuais, cookies nem o token de sessão.
@@ -93,17 +96,15 @@ UNION ALL SELECT 'telemetria', count(*) FROM assessment_item_telemetry WHERE ses
 
 ## 7. Página inicial
 
-1. Abra o Início sem progresso. Confira a ilustração panorâmica, o ícone de casa no menu e um único botão principal que abre `#comecar`. Use **Tab** e **Enter** no link de pular para o conteúdo. Depois de abrir o questionário ou voltar para o Início, o foco deve estar no conteúdo principal.
-2. No carrossel, use as setas, os seis pontos e as teclas esquerda e direita. Em um celular ou na emulação de toque, deslize para os dois lados e abra uma bancada. Só o painel visível deve receber foco. No painel de rede, confira as imagens WebP locais e as dimensões 800×500 nas imagens. Os créditos ficam no aviso de privacidade e em [CREDITS.md](docs/CREDITS.md).
-3. Conte seis segundos sem tocar no carrossel para conferir o avanço. Passe o mouse, coloque o foco em um controle e troque de aba para confirmar as pausas. Use **Pausar carrossel** e **Reproduzir carrossel**. Com a preferência de movimento reduzido, o desenho do hero fica estático e o carrossel só muda por interação.
-4. Comece a aula e volte ao Início. **Continuar** deve abrir `#aula-1`. Visite dois laboratórios e volte ao primeiro. O cartão resume a última visita deste navegador. Em outro dispositivo autenticado, o cartão usa o progresso sincronizado para sugerir uma atividade. Confira o rótulo e o valor da barra após concluir uma atividade.
-5. Confira os cartões, rode os sete fatos com **Próximo fato** e digite outro caractere no exemplo SHA-256. O resultado muda mesmo com a rede desligada. O carrossel tem o único link para Hash, transferido a **Continuar** quando for a atividade retomada.
-6. Compare os destinos com o [plano da página inicial](docs/home-plan.md). Se **Continuar** já aponta para uma bancada ou aula, o cartão correspondente mantém o conteúdo e omite o link. Os atalhos do menu não se repetem no conteúdo.
-7. Confira PT-BR e EN, claro e escuro, em 375, 768, 1100 e 1440 px, usando os controles do cabeçalho. Verifique contraste, ausência de rolagem horizontal e áreas de interação de pelo menos 44×44 px. No Lighthouse, verifique desempenho de pelo menos 85 e acessibilidade de pelo menos 95.
+1. Em um perfil novo, abra o Início e confira a ilustração panorâmica, o ícone de casa e o botão principal para `#comecar`. Confirme a remoção da descrição antiga, do texto **Laboratório interativo de blockchain**, do hash decorativo do hero, dos botões de seta e pausa do carrossel e da seção **Mais para experimentar**.
+2. Use os seis pontos do carrossel, as teclas esquerda e direita e o gesto de deslizar. Só o painel visível deve receber foco. Confira as imagens WebP locais e os créditos no aviso de privacidade e em [CREDITS.md](docs/CREDITS.md).
+3. Role para baixo e escolha **Início** no menu da própria rota. Repita com um link do rodapé, o link de pular para o conteúdo e um link interno que parte de outra rota. A rolagem deve chegar ao alvo sem salto de foco, com destaque de cerca de 600 ms. Com movimento reduzido, confirme o salto imediato sem destaque.
+4. Confira que **Continue de onde parou** fica oculto em um perfil sem progresso. Inicie o diagnóstico ou uma aula e volte ao Início. O cartão deve apontar para a atividade a retomar. Confira também que o botão do perfil oferece iniciar o questionário na primeira visita e refazê-lo depois de concluído.
+5. Repita em 375 px e 1440 px, PT-BR e EN, claro e escuro. Compare as caixas dos controles de idioma e tema, confira o fundo próprio do rodapé e verifique contraste, ausência de rolagem horizontal e áreas de interação de pelo menos 44×44 px.
 
 ## 8. Laboratório, bancadas explicadas e tour
 
-Use um perfil novo ou uma janela privativa. Para repetir a primeira visita, apague em Ferramentas do desenvolvedor as chaves `blocolab.labTutorial` e `blocolab.tour.lab-*`. A exclusão da conta também as apaga. Os controles e as explicações de cada bancada estão em [lab-controls.md](docs/lab-controls.md).
+Use um perfil novo ou uma janela privativa, entre e conclua o diagnóstico conforme a seção 5. Para repetir a primeira visita, apague em Ferramentas do desenvolvedor as chaves `blocolab.labTutorial` e `blocolab.tour.lab-*`. A exclusão da conta também as apaga. Os controles e as explicações de cada bancada estão em [lab-controls.md](docs/lab-controls.md).
 
 1. **Tutorial.** Abra **Laboratório**. O tutorial **Como funciona o laboratório** aparece ao lado da **Área de prática**, ou acima dela no celular, com quatro etapas. Use **Avançar** e **Voltar** e confira que o leitor de tela anuncia **Etapa N de 4**. Recarregue no meio do tutorial e escolha **Pular**. O aviso **Tutorial pulado.** aparece e o tutorial não volta após recarregar. Use **Ver tutorial** para repeti-lo até **Concluir**.
 2. **Sete cartões.** A Área de prática mostra a aula 1 e as seis bancadas, de **Hash SHA-256** a **Coinbase e saldos**, com finalidade, nível, situação e, após entrar, **Missões N/3**. Cada cartão tem um único link. A grade usa três colunas a partir de 1100 px, duas abaixo disso e uma no celular.
@@ -133,6 +134,12 @@ node src/test/e2e/run-all.cjs
 
 As capturas ficam em `target/e2e/`. Os passos manuais acima cobrem também a leitura com tecnologia assistiva.
 
+### Aulas em etapas e conclusão
+
+1. Abra a Aula 1 e cada uma das seis bancadas. Percorra as etapas com **Voltar** e **Avançar**, abra uma etapa pelo endereço `?step=...` e confira que o Tour posiciona a explicação ao lado do controle destacado. Repita em 375 px e 1440 px, nos dois idiomas e temas.
+2. Na última etapa, escolha **Concluir**. Confira o HTTP 204 de `PUT /api/lab-classes/{labClass}/completion` e o identificador da aula em `GET /api/lab-classes/completed`. Recarregue e abra a mesma conta em outro navegador. A aula permanece concluída, o teste correspondente fica disponível e o cartão **Continuar** sugere a próxima aula. Outra conta não herda a conclusão.
+3. Em um banco de teste, confira que o Flyway chega a V20 e cria `class_completions` tanto em uma instalação nova quanto em uma que já aplicou V19. A suíte `NicknameAuthIntegrationTest` cobre persistência, idempotência, isolamento de contas e exclusão de administradores das contagens.
+
 ## 9. Primeiro diagnóstico adaptativo
 
 Use uma conta descartável e entre. Para a verificação local, a aplicação pode funcionar com `GEMINI_API_KEY` vazio.
@@ -152,3 +159,32 @@ SELECT responses FROM item_statistics WHERE question_id = '<question_id>';
 ```
 
 `mvn test` cobre o fluxo autenticado de 40 questões, a retomada, o relatório, a eliminação das linhas da conta e a retenção dos agregados. `FirstDiagnosticSimulationTest` executa 200 alunos sintéticos com valores conhecidos de θ e mostra o erro absoluto médio por tópico.
+
+## 10. Painel da turma e limpeza dos testes
+
+1. Crie as contas `professor` e `aluno1`. Depois, defina `BLOCKLAB_ADMIN_NICKNAMES=professor` no `.env` e reinicie com `docker compose up -d --build --wait`.
+2. Entre como `aluno1` e abra `#painel`. A página diz que é só para administradores. Entre como `professor`: aparecem os cartões, a tabela por aula e a lista de estudantes, com `aluno1` e sem `professor`, apenas com apelidos.
+3. Rode `scripts/clean-slate.sh` sem argumentos. O comando recusa, sai com código 2 e nada é apagado.
+4. Rode `scripts/clean-slate.sh --confirm`. Reabra `#painel` como `professor`: os números voltam a zero e `aluno1` sumiu. Confira também que a conta `professor` entra, que as avaliações ainda oferecem as questões (o banco continua) e que o diagnóstico do `aluno1` não existe mais.
+5. A suíte automatizada cobre o painel e a limpeza em `AdminAccessTest` e `AdminProgressIntegrationTest`. `NicknameAuthIntegrationTest` verifica a redefinição por administrador, a revogação da sessão anterior, o registro da ação e a entrada por apelido em contas antigas.
+6. Em 375 px, confirme que o painel inteiro cabe na janela e que as tabelas largas rolam dentro de seus próprios contêineres. `CleanSlateProfileTest` inicia o perfil de limpeza em um banco descartável e verifica a recusa sem confirmação e a limpeza seletiva com confirmação.
+
+## 11. Entrada por apelido
+
+1. Com a configuração padrão (`BLOCKLAB_EMAIL_LOGIN_ENABLED` e `BLOCKLAB_GITHUB_LOGIN_ENABLED` em `false`), abra `http://localhost:8080` sem entrar. A tela inicial é pública.
+2. Clique em Laboratório e em Avaliações e abra `#lab-hash` diretamente. Em cada caso aparece o aviso **Entre para continuar** e a janela de entrada abre sozinha. A explicação do diagnóstico é pública no Início e seu botão pede entrada para começar.
+3. A janela mostra só **Apelido** e **Senha** na entrada, e **Apelido** e **Senha** no cadastro: sem nome completo, sem e-mail, sem botão do GitHub, sem "Esqueci a senha". Confira em 375 px e 1440 px, PT-BR e EN, claro e escuro.
+4. Crie a conta (por exemplo `colega_teste` e uma senha forte). Você entra na hora, sem e-mail (a caixa do Mailpit em `http://localhost:8025` continua vazia) e volta para a página que tentou abrir.
+5. Saia e entre de novo com apelido errado e com senha errada: as duas respostas são a mesma mensagem, "Apelido ou senha incorretos".
+6. Com `BLOCKLAB_EMAIL_LOGIN_ENABLED=true` e `BLOCKLAB_GITHUB_LOGIN_ENABLED=true`, a janela volta a oferecer e-mail, recuperação de senha e GitHub.
+7. Automatizado: `NicknameAuthIntegrationTest` (cadastro, entrada, mesma resposta de erro, opções desligadas), `SecurityConfigTest` (401 nas APIs do diagnóstico, laboratório e avaliações) e `routes.test.mjs` (rotas protegidas e volta para a rota pedida).
+
+## 12. Testes das aulas e estatísticas por questão
+
+1. Entre com um aluno que concluiu o diagnóstico e abra `#avaliacoes`. A seção "Testes das aulas" mostra 7 cartões. Aulas não terminadas aparecem "Bloqueado", com o motivo e o link "Ir para a aula".
+2. Termine a Aula 1 (botão Concluir). O cartão da Aula 1 passa a "Começar teste". Responda as 15 questões; feche a página no meio e volte: o teste retoma na mesma questão.
+3. Ao fim, o resultado mostra a nota e, por passo da aula, "Dominado" e "Para revisar". Cada passo é um link que volta ao passo (`#aula-1?step=...`). "Revisar todas as questões" mostra o gabarito e a explicação. "Refazer o teste" abre um novo.
+4. Entre como `professor` e abra `#painel`: a seção "Questões por aula" lista, por aula e por questão, quantas respostas e o % de erros, sem apelidos. Admins não entram na conta.
+5. Confira 375 px e 1440 px, PT-BR e EN, claro e escuro, sem rolagem horizontal. Automatizado: `ClassTestIntegrationTest` e `AdminProgressIntegrationTest`.
+6. Em duas contas de teste que terminaram a mesma aula, responda de formas diferentes. Confira 15 questões distintas por tentativa e uma sequência que reage às respostas. Ao voltar ao cartão de um teste concluído, **Ver resultado** deve abrir a tentativa existente.
+7. Com o navegador configurado em PT-BR, selecione EN na aplicação. Abra ou retome um teste e confira enunciado, alternativas e explicações da revisão em inglês. Troque para PT-BR e reabra a mesma tentativa para conferir os textos em português. Nas ferramentas de rede, os pedidos a `/api/class-tests` devem enviar o idioma da página em `Accept-Language`, manter `Authorization` e, ao responder, enviar `Content-Type: application/json`.

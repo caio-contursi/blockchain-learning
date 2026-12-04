@@ -1,25 +1,18 @@
 import { icon } from './icons.js';
 import { learningPathId, message } from './onboarding.js';
+import { installAnchorJumps } from './anchors.js';
+import { CLASS_ROUTES, labClassId } from './lab-class.js';
+import { renderFirstDiagnostic } from './first-diagnostic.js';
 import { readLastActivity, readProgress } from './progress.js';
 
-let activeLab = 0;
-let carouselPaused = false;
-let factIndex = 0;
+installAnchorJumps();
 
-export function renderHome(container, labRoutes, firstDiagnostic) {
+let activeLab = 0;
+
+export function renderHome(container, labRoutes, firstDiagnostic, finishedClasses = null, diagnosticOptions = {}) {
   renderFooter();
   const progress = readProgress();
-  const diagnosticPending = firstDiagnostic && firstDiagnostic.status !== 'completed';
-  const resume = diagnosticPending ? {
-    route: 'primeiro-diagnostico',
-    pathTitle: message('firstDiagnostic.title'),
-    activityTitle: '',
-    statusKey: firstDiagnostic.status === 'not_started' ? 'firstDiagnostic.overview' : 'firstDiagnostic.paused',
-    progressKey: 'firstDiagnostic.answered',
-    actionKey: 'firstDiagnostic.resume',
-    completed: firstDiagnostic.answeredCount,
-    total: firstDiagnostic.totalQuestions,
-  } : getResume(progress, labRoutes);
+  const resume = getResume(progress, labRoutes, finishedClasses);
   const recommendedRoute = `lab-${firstDiagnostic?.recommendedConceptId}`;
   const recommendation = labRoutes.includes(recommendedRoute) ? {
     route: recommendedRoute,
@@ -33,35 +26,33 @@ export function renderHome(container, labRoutes, firstDiagnostic) {
         <use class="home-chain-line" href="./images/home/hero.svg#hero-link"
              fill="none" stroke="#7ce3d3" stroke-width="3.2" stroke-linecap="round"/>
         <use href="./images/home/hero.svg#hero-blocks"/>
-        <g class="home-hero-hash" transform="translate(1044 609)">
-          <rect width="204" height="42" rx="10" fill="#1d1739" stroke="#a58be9" stroke-opacity=".64"/>
-          <path d="M18 18h13m-13 6h13m-8-10-4 14m12-14-4 14" fill="none" stroke="#92f0df" stroke-width="1.5"/>
-          <text x="43" y="27" class="home-hash-frame home-hash-first">8ea1…b42c</text>
-          <text x="43" y="27" class="home-hash-frame home-hash-second">09bc…fd35</text>
-          <text x="43" y="27" class="home-hash-frame home-hash-final">6c82…91e0</text>
-        </g>
       </svg>
       <div class="home-hero-content">
-        <p class="home-hero-eyebrow">${message('homePage.eyebrow')}</p>
         <h1 id="home-title">${message('homePage.title')}</h1>
-        <p class="home-hero-description">${message('homePage.description')}</p>
         <a class="button home-hero-action" href="#comecar">
-          ${message(progress.onboarding ? 'homePage.retakeProfile' : 'startProfileQuiz')} ${icon('separator')}
+          ${message(progress.onboarding ? 'homePage.retakeProfile' : 'homePage.takeProfile')} ${icon('separator')}
         </a>
       </div>
     </section>
     <div class="home-content">
+      <section id="home-diagnostic" class="home-diagnostic" aria-labelledby="home-diagnostic-title">
+        <h2 class="home-section-title" id="home-diagnostic-title">${icon('clipboard', 'home-section-icon')} ${message('homePage.diagnostic')}</h2>
+        <div id="home-diagnostic-body"></div>
+      </section>
       ${section('continue', 'play')}
-      ${section('teasers', 'bulb')}
       ${section('labs', 'layers')}
     </div>
   `;
+  const stopDiagnostic = renderFirstDiagnostic(container.querySelector('#home-diagnostic-body'), {
+    signedIn: Boolean(diagnosticOptions.signedIn),
+    onState: diagnosticOptions.onState ?? (() => {}),
+  });
   if (resume || recommendation) renderContinue(container.querySelector('#home-continue'), resume, recommendation);
   const continuedRoutes = new Set([resume?.route, recommendation?.route]);
   const stopCarousel = renderLabCarousel(container.querySelector('#home-labs'), labRoutes, continuedRoutes);
-  renderTeasers(container.querySelector('#home-teasers'));
   const stopIllustrations = observeIllustrations(container);
   return () => {
+    stopDiagnostic();
     stopCarousel();
     stopIllustrations?.();
   };
@@ -78,7 +69,6 @@ function renderFooter() {
     <nav class="footer-group footer-menu" aria-labelledby="footer-menu-title">
       <h2 id="footer-menu-title">${message('footer.menuTitle')}</h2>
       <a href="#inicio">${message('menuHome')}</a>
-      <a href="#diagnostico">${message('menuDiagnostic')}</a>
       <a href="#laboratorio">${message('menuLaboratory')}</a>
       <a href="#avaliacoes">${message('menuAssessments')}</a>
     </nav>
@@ -103,11 +93,26 @@ function section(name, iconName) {
   `;
 }
 
-function getResume(progress, labRoutes) {
-  const { onboarding, lessons, quizScores, streak } = progress;
+function getResume(progress, labRoutes, finishedClasses) {
+  const { onboarding, lessons } = progress;
   const activities = ['lesson-1', ...labRoutes];
   const visited = activities.filter(id => lessons[id] === 'started' || lessons[id] === 'complete');
-  if (!onboarding && !visited.length && !Object.keys(quizScores).length && !streak.lastDate) return null;
+  if (finishedClasses?.length) {
+    const latest = CLASS_ROUTES.findIndex(route => labClassId(route) === finishedClasses[0]);
+    const ordered = [...CLASS_ROUTES.slice(latest + 1), ...CLASS_ROUTES.slice(0, latest + 1)];
+    const route = ordered.find(candidate => !finishedClasses.includes(labClassId(candidate)));
+    if (!route) return null;
+    const path = learningPathId(onboarding);
+    return {
+      route,
+      activityTitle: route === 'aula-1' ? message('lesson') : message('labNames')[labRoutes.indexOf(route)],
+      pathTitle: path ? message('paths.' + path)[0] : message('home'),
+      statusKey: 'homePage.nextActivity',
+      completed: finishedClasses.length,
+      total: CLASS_ROUTES.length,
+    };
+  }
+  if (!visited.length) return null;
   const recent = readLastActivity();
   const hasRecentVisit = visited.includes(recent);
   const activity = hasRecentVisit ? recent : visited.find(id => lessons[id] === 'started') ?? visited[0] ?? 'lesson-1';
@@ -117,7 +122,7 @@ function getResume(progress, labRoutes) {
     activityTitle: activity === 'lesson-1' ? message('lesson') : message('labNames')[labRoutes.indexOf(activity)],
     pathTitle: path ? message('paths.' + path)[0] : message('home'),
     statusKey: hasRecentVisit ? 'homePage.lastActivity' : 'homePage.nextActivity',
-    completed: visited.filter(id => lessons[id] === 'complete').length,
+    completed: finishedClasses?.length ?? visited.filter(id => lessons[id] === 'complete').length,
     total: activities.length,
   };
 }
@@ -176,11 +181,6 @@ function renderLabCarousel(section, routes, continuedRoutes) {
         </div>`).join('')}
     </div>
     <div class="home-carousel-toolbar" role="group" aria-label="${label('controls')}">
-      <div class="home-carousel-controls">
-        <button class="button button-secondary home-carousel-prev" type="button" aria-label="${label('previous')}">${icon('chevron-left')}</button>
-        <button class="button button-secondary home-carousel-next" type="button" aria-label="${label('next')}">${icon('chevron-right')}</button>
-        <button class="button button-secondary home-carousel-toggle" type="button"></button>
-      </div>
       <div class="home-carousel-dots">
         ${routes.map((_, index) => `
           <button class="home-carousel-dot" type="button" aria-label="${label('show', { name: names[index] })}"></button>
@@ -193,26 +193,9 @@ function renderLabCarousel(section, routes, continuedRoutes) {
   const track = section.querySelector('.home-carousel-window');
   const slides = [...section.querySelectorAll('.home-lab-slide')];
   const dots = [...section.querySelectorAll('.home-carousel-dot')];
-  const previous = section.querySelector('.home-carousel-prev');
-  const next = section.querySelector('.home-carousel-next');
-  const toggle = section.querySelector('.home-carousel-toggle');
   const status = section.querySelector('.home-carousel-status');
-  const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  const events = new AbortController();
-  let timer;
-  let hovering = false;
   let gesture;
   let swiped = false;
-
-  function schedule() {
-    clearTimeout(timer);
-    if (events.signal.aborted || carouselPaused || hovering || section.contains(document.activeElement)
-      || document.hidden || motion.matches) return;
-    timer = setTimeout(() => {
-      show(activeLab + 1);
-      schedule();
-    }, 6000);
-  }
 
   function show(index, announce = false) {
     const focusedSlide = slides[activeLab].contains(document.activeElement);
@@ -221,7 +204,7 @@ function renderLabCarousel(section, routes, continuedRoutes) {
     // Reveal the destination before moving keyboard focus out of the old slide.
     slides[activeLab].hidden = false;
     slides[activeLab].inert = false;
-    if (focusedSlide) (slides[activeLab].querySelector('a') ?? next).focus();
+    if (focusedSlide) (slides[activeLab].querySelector('a') ?? dots[activeLab]).focus();
     if (focusedDot) dots[activeLab].focus();
     for (let i = 0; i < count; i++) {
       const active = i === activeLab;
@@ -235,47 +218,15 @@ function renderLabCarousel(section, routes, continuedRoutes) {
 
   function navigate(index) {
     show(index, true);
-    schedule();
   }
 
-  function updateToggle() {
-    toggle.disabled = motion.matches;
-    const action = motion.matches ? 'motionOff' : carouselPaused ? 'play' : 'pause';
-    toggle.setAttribute('aria-label', label(action));
-    toggle.title = label(action);
-    toggle.innerHTML = icon(motion.matches || carouselPaused ? 'play' : 'pause');
-    schedule();
-  }
-
-  previous.addEventListener('click', () => navigate(activeLab - 1));
-  next.addEventListener('click', () => navigate(activeLab + 1));
   dots.forEach((dot, index) => dot.addEventListener('click', () => navigate(index)));
-  toggle.addEventListener('click', () => {
-    carouselPaused = !carouselPaused;
-    updateToggle();
-  });
   section.addEventListener('keydown', (event) => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
     navigate(activeLab + (event.key === 'ArrowLeft' ? -1 : 1));
   });
-  section.addEventListener('pointerenter', (event) => {
-    if (event.pointerType !== 'mouse') return;
-    hovering = true;
-    schedule();
-  });
-  section.addEventListener('pointerleave', () => {
-    hovering = false;
-    schedule();
-  });
-  section.addEventListener('focusin', () => clearTimeout(timer));
-  section.addEventListener('focusout', (event) => {
-    if (!section.contains(event.relatedTarget)) queueMicrotask(schedule);
-  });
-  document.addEventListener('visibilitychange', schedule, { signal: events.signal });
-  motion.addEventListener('change', updateToggle, { signal: events.signal });
-
   track.addEventListener('pointerdown', (event) => {
     swiped = false;
     if (event.pointerType === 'touch' && event.isPrimary) {
@@ -297,71 +248,7 @@ function renderLabCarousel(section, routes, continuedRoutes) {
   }, { capture: true });
 
   show(activeLab);
-  updateToggle();
-  return () => {
-    events.abort();
-    clearTimeout(timer);
-  };
-}
-
-function renderTeasers(section) {
-  const facts = message('homePage.facts');
-  section.querySelector('#home-teasers-body').innerHTML = `
-    <div class="home-tool-grid" data-home-tools
-      data-copy-ready="${message('homePage.tools.hash.ready')}"
-      data-copy-count="${message('homePage.tools.hash.changed')}"
-      data-copy-searching="${message('homePage.tools.mine.searching')}"
-      data-copy-result="${message('homePage.tools.mine.result')}"
-      data-copy-mined="${message('homePage.tools.mine.mined')}"
-      data-copy-no-result="${message('homePage.tools.mine.noResult')}"
-      data-copy-valid="${message('homePage.tools.chain.valid')}"
-      data-copy-tampered="${message('homePage.tools.chain.tampered')}"
-      data-copy-chain-valid="${message('homePage.tools.chain.allValid')}"
-      data-copy-chain-tampered="${message('homePage.tools.chain.someInvalid')}">
-      <article class="home-tool-card" aria-labelledby="home-tool-hash-title">
-        <div class="home-tool-heading">${icon('hash', 'home-tool-icon')}<div><h3 id="home-tool-hash-title">${message('homePage.tools.hash.title')}</h3><p>${message('homePage.tools.hash.hint')}</p></div></div>
-        <label for="home-tool-hash-input">${message('homePage.tools.hash.input')}</label>
-        <input class="lab-field" id="home-tool-hash-input" data-tool-hash-input type="text" value="BlockLab" maxlength="256" autocomplete="off" spellcheck="false">
-        <code class="home-tool-hash" data-tool-hash-output aria-label="${message('homePage.tools.hash.output')}"></code>
-        <p class="home-tool-status" data-tool-hash-status role="status" aria-live="polite"></p>
-        <a href="#lab-hash">${message('homePage.tools.openHash')} ${icon('separator')}</a>
-      </article>
-      <article class="home-tool-card" aria-labelledby="home-tool-mine-title">
-        <div class="home-tool-heading">${icon('block', 'home-tool-icon')}<div><h3 id="home-tool-mine-title">${message('homePage.tools.mine.title')}</h3><p>${message('homePage.tools.mine.hint')}</p></div></div>
-        <label for="home-tool-mine-data">${message('homePage.tools.mine.input')}</label>
-        <input class="lab-field" id="home-tool-mine-data" data-tool-mine-data type="text" value="BlockLab" maxlength="100" autocomplete="off">
-        <label for="home-tool-mine-difficulty">${message('homePage.tools.mine.difficulty')}</label>
-        <select class="lab-field" id="home-tool-mine-difficulty" data-tool-mine-difficulty>
-          ${[1, 2, 3, 4].map((level) => `<option value="${level}">${message('homePage.tools.mine.zeros', { count: level })}</option>`).join('')}
-        </select>
-        <button class="button button-primary" type="button" data-tool-mine>${message('homePage.tools.mine.action')}</button>
-        <p class="home-tool-status" data-tool-mine-status role="status" aria-live="polite">${message('homePage.tools.mine.ready')}</p>
-        <code class="home-tool-hash" data-tool-mine-output aria-label="${message('homePage.tools.mine.output')}" aria-live="off"></code>
-        <a href="#lab-block">${message('homePage.tools.openMine')} ${icon('separator')}</a>
-      </article>
-      <article class="home-tool-card" aria-labelledby="home-tool-chain-title">
-        <div class="home-tool-heading">${icon('chain', 'home-tool-icon')}<div><h3 id="home-tool-chain-title">${message('homePage.tools.chain.title')}</h3><p>${message('homePage.tools.chain.hint')}</p></div></div>
-        ${[0, 1, 2].map((index) => `<div class="home-chain-block" data-tool-chain-item><label class="home-chain-label" for="home-tool-chain-${index}">${message('homePage.tools.chain.block', { number: index + 1 })}</label><input class="lab-field home-chain-input" id="home-tool-chain-${index}" data-tool-chain-input="${index}" type="text" value="${message('homePage.tools.chain.samples')[index]}" maxlength="40" autocomplete="off"><span class="home-chain-valid" data-tool-chain-valid></span></div>`).join('')}
-        <p class="home-tool-status" data-tool-chain-status role="status" aria-live="polite"></p>
-        <a href="#lab-chain">${message('homePage.tools.openChain')} ${icon('separator')}</a>
-      </article>
-    </div>
-    <div class="home-fact">
-      <div>
-        <h3>${message('homePage.factTitle')}</h3>
-        <p class="home-fact-text" role="status" aria-atomic="true">${facts[factIndex]}</p>
-      </div>
-      <button class="button button-secondary home-fact-next" type="button">
-        ${message('homePage.nextFact')} ${icon('separator')}
-      </button>
-    </div>
-  `;
-  section.hidden = false;
-  const text = section.querySelector('.home-fact-text');
-  section.querySelector('.home-fact-next').addEventListener('click', () => {
-    factIndex = (factIndex + 1) % facts.length;
-    text.textContent = facts[factIndex];
-  });
+  return () => {};
 }
 
 function observeIllustrations(container) {

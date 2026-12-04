@@ -499,7 +499,7 @@ public class AdaptiveAiAssessmentService {
                 .toList();
 
         Optional<AssessmentRunDto> activeRun = runs.stream()
-                .filter(r -> "IN_PROGRESS".equals(r.getStatus()) && !FirstDiagnosticService.isFirstDiagnostic(r))
+                .filter(r -> "IN_PROGRESS".equals(r.getStatus()) && !FirstDiagnosticService.isFirstDiagnostic(r) && !ClassTestService.isClassTest(r))
                 .findFirst()
                 .map(this::toRunDto);
 
@@ -576,7 +576,7 @@ public class AdaptiveAiAssessmentService {
         // Se já houver uma avaliação do mesmo tipo em andamento, retoma
         List<AssessmentRunEntity> existingRuns = runRepository.findBySessionIdOrderByCreatedAtDesc(sessionId);
         for (AssessmentRunEntity run : existingRuns) {
-            if ("IN_PROGRESS".equals(run.getStatus()) && !FirstDiagnosticService.isFirstDiagnostic(run)) {
+            if ("IN_PROGRESS".equals(run.getStatus()) && !FirstDiagnosticService.isFirstDiagnostic(run) && !ClassTestService.isClassTest(run)) {
                 if (run.getAssessmentType().equals(type)) {
                     return toRunDto(run);
                 } else {
@@ -929,7 +929,7 @@ public class AdaptiveAiAssessmentService {
                 .map(AssessmentItemTelemetryEntity::getQuestionId)
                 .collect(Collectors.toSet());
 
-        List<AdaptiveQuestionEntity> bank = adaptiveQuestionRepository.findAllByOrderByDifficultyLevelAscConceptIdAsc();
+        List<AdaptiveQuestionEntity> bank = adaptiveQuestionRepository.findByClassTestFalseOrderByDifficultyLevelAscConceptIdAsc();
 
         // Ordena conceitos priorizando: foco explícito > presença de erro dominante > menor probabilidade BKT
         List<ConceptEntity> prioritized = new ArrayList<>(concepts);

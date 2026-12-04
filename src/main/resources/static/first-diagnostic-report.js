@@ -45,6 +45,7 @@ export function renderFirstDiagnosticReport(container, state) {
         <h2 id="diagnostic-practice-title">${copy('practice')}</h2>
         <p>${copy('recommendedDescription', { lab: topicName(recommendation) })}</p>
         <a class="button button-primary" href="#lab-${recommendation}">${copy('openLab', { lab: topicName(recommendation) })}</a>
+        <a class="button button-secondary" href="#laboratorio">${copy('goToLab')}</a>
       </section>
       ${report.misconceptions.length ? `
         <section aria-labelledby="diagnostic-misconception-title">

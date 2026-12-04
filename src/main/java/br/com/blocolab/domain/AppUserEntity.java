@@ -15,10 +15,10 @@ public class AppUserEntity {
     @Id
     private UUID id;
 
-    @Column(nullable = false, length = 160)
+    @Column(length = 160)
     private String email;
 
-    @Column(name = "email_lower", nullable = false, unique = true, length = 160)
+    @Column(name = "email_lower", unique = true, length = 160)
     private String emailLower;
 
     @Column(name = "display_name", length = 100)

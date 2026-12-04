@@ -1,5 +1,6 @@
 package br.com.blocolab.controller;
 
+import br.com.blocolab.service.AuthFeatures;
 import br.com.blocolab.service.AuthService;
 import br.com.blocolab.service.AuthService.AuthResponse;
 import br.com.blocolab.service.GitHubOAuthService;
@@ -29,19 +30,22 @@ public class GitHubAuthController {
     private static final String SESSION = "blocklab_github_session";
     private final GitHubOAuthService github;
     private final AuthService auth;
+    private final AuthFeatures features;
 
-    public GitHubAuthController(GitHubOAuthService github, AuthService auth) {
+    public GitHubAuthController(GitHubOAuthService github, AuthService auth, AuthFeatures features) {
         this.github = github;
         this.auth = auth;
+        this.features = features;
     }
 
     @GetMapping("/status")
     public ResponseEntity<Availability> status() {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new Availability(github.enabled()));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new Availability(features.githubEnabled() && github.enabled()));
     }
 
     @GetMapping
     public ResponseEntity<Void> begin() {
+        features.requireGitHub();
         var authorization = github.begin();
         return redirect(authorization.url())
                 .header(HttpHeaders.SET_COOKIE, cookie(STATE, authorization.browserFlow(), Duration.ofMinutes(10)).toString())
@@ -53,6 +57,7 @@ public class GitHubAuthController {
     public ResponseEntity<Void> callback(@RequestParam(required = false) String code,
                                          @RequestParam(required = false) String state,
                                          HttpServletRequest request) {
+        features.requireGitHub();
         github.requireEnabled();
         try {
             var identity = github.complete(code, state, readCookie(request, STATE));
@@ -71,6 +76,7 @@ public class GitHubAuthController {
     @PostMapping("/session")
     public ResponseEntity<AuthResponse> session(@RequestHeader(value = "X-BlockLab-OAuth", required = false) String marker,
                                                HttpServletRequest request) {
+        features.requireGitHub();
         github.requireEnabled();
         if (!"github".equals(marker)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).cacheControl(CacheControl.noStore()).build();

@@ -1,6 +1,7 @@
 import { icon } from './icons.js';
 import { apiFetch } from './auth.js';
 import { message } from './onboarding.js';
+import { renderClassTests } from './class-tests.js';
 
 const CONCEPTS = ['hash', 'block', 'chain', 'distributed', 'tokens', 'coinbase'];
 const assessment = (key, values) => message(`adaptiveUI.${key}`, values);
@@ -410,6 +411,11 @@ function renderAdaptiveProgressionView(container, { sessionId, dashboard, onRefr
 
 export function renderAdaptiveAssessmentView(container, { sessionId, dashboard, onRefreshDashboard }) {
   container.innerHTML = `
+    <section aria-labelledby="class-tests-title">
+      <h2 id="class-tests-title" class="assessment-section-title">${message('classTests.title')}</h2>
+      <p>${message('classTests.intro')}</p>
+      <div id="class-tests"></div>
+    </section>
     <section aria-labelledby="adaptive-levels-title">
       <h2 id="adaptive-levels-title" class="assessment-section-title">${message('assessmentLevels')}</h2>
       <div id="adaptive-levels"></div>
@@ -419,6 +425,7 @@ export function renderAdaptiveAssessmentView(container, { sessionId, dashboard, 
       <div id="adaptive-statistics"></div>
     </section>
   `;
+  void renderClassTests(container.querySelector('#class-tests'));
   const levels = container.querySelector('#adaptive-levels');
   const statistics = container.querySelector('#adaptive-statistics');
   const statsTitle = container.querySelector('#adaptive-statistics-title');

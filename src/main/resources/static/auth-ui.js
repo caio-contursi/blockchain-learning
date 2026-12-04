@@ -4,9 +4,27 @@ import { validateNickname, validatePassword } from './validation.js';
 const DISMISSAL_KEY = 'blocolab.save-progress-dismissed.v1';
 const auth = (key, values) => message('auth.' + key, values);
 let signedIn = () => {};
+let authConfig = { emailLoginEnabled: false, githubEnabled: false };
 
 export function onSignIn(callback) {
   signedIn = callback;
+}
+
+export function getAuthConfig() {
+  return authConfig;
+}
+
+export async function loadAuthConfig() {
+  try {
+    const response = await fetch('/api/auth/config', { cache: 'no-store' });
+    if (response.ok) {
+      const config = await response.json();
+      authConfig = { emailLoginEnabled: Boolean(config.emailLoginEnabled), githubEnabled: Boolean(config.githubEnabled) };
+    }
+  } catch {
+    // Keep the safe default: nickname and password only.
+  }
+  return authConfig;
 }
 
 function postAccount(path, body, headers = {}) {
@@ -43,7 +61,7 @@ export function ruleText(rule) {
 }
 
 export function bindPassword(form, identity = () => ({
-  email: form.elements.email?.value,
+  email: form.elements.email?.value ?? '',
   nickname: form.elements.nickname?.value,
 })) {
   for (const toggle of form.querySelectorAll('[data-show-password]')) {
@@ -173,12 +191,12 @@ export function bindNickname(form, { dialog, ownNickname = () => '' } = {}) {
   return check;
 }
 
-function signInPanels() {
-  const github = `<div data-github-sign-in hidden>
+function signInPanels(config) {
+  const github = config.githubEnabled ? `<div data-github-sign-in hidden>
     <div class="learning-actions">
       <a class="button button-secondary" href="/api/auth/github">${auth('continueWithGitHub')}</a>
     </div>
-  </div>`;
+  </div>` : '';
   return `<div data-auth-entry>
     <div class="auth-tabs" role="tablist" aria-label="${auth('entryOptions')}">
       <button type="button" class="auth-tab" role="tab" id="signin-tab" aria-controls="signin-panel">${message('signIn')}</button>
@@ -186,25 +204,27 @@ function signInPanels() {
     </div>
     <section role="tabpanel" id="signin-panel" aria-labelledby="signin-tab">
       <form class="auth-form" id="signin-form">
-        ${emailField('login-email', 'username')}
+        <label for="login-nickname">${auth(config.emailLoginEnabled ? 'nicknameOrEmail' : 'nickname')}</label>
+        <input class="lab-field" id="login-nickname" name="nickname" autocomplete="username" maxlength="160"
+          autocapitalize="none" spellcheck="false" required>
         ${passwordField('login-password', 'password', auth('password'), 'current-password')}
         <p class="auth-error" role="alert"></p>
         <div class="learning-actions">
           <button class="button button-primary" type="submit">${message('signIn')}</button>
-          <button class="button button-secondary" type="button" data-forgot>${auth('forgotPassword')}</button>
+          ${config.emailLoginEnabled ? `<button class="button button-secondary" type="button" data-forgot>${auth('forgotPassword')}</button>` : ''}
         </div>
       </form>
       ${github}
     </section>
     <section role="tabpanel" id="signup-panel" aria-labelledby="signup-tab">
       <form class="auth-form" id="signup-form">
-        <label for="signup-name">${auth('fullName')}</label>
-        <input class="lab-field" id="signup-name" name="fullName" autocomplete="name" maxlength="100" required>
+        ${config.emailLoginEnabled ? `<label for="signup-name">${auth('fullName')}</label>
+        <input class="lab-field" id="signup-name" name="fullName" autocomplete="name" maxlength="100" required>` : ''}
         <label for="signup-nickname">${auth('nickname')}</label>
         <input class="lab-field" id="signup-nickname" name="nickname" autocomplete="username" minlength="3" maxlength="20"
           autocapitalize="none" spellcheck="false" aria-describedby="nickname-feedback" required>
         <p id="nickname-feedback" class="auth-hint" role="status"></p>
-        ${emailField('signup-email')}
+        ${config.emailLoginEnabled ? emailField('signup-email') : ''}
         ${passwordField('signup-password', 'password', auth('password'), 'new-password', true)}
         <p class="auth-error" role="alert"></p>
         <div class="learning-actions"><button class="button button-primary" type="submit">${auth('createAccount')}</button></div>
@@ -214,7 +234,9 @@ function signInPanels() {
   </div>`;
 }
 
-export function openSignIn({ view = 'signin', email = '', githubFailed = false } = {}) {
+export async function openSignIn({ view = 'signin', email = '', githubFailed = false } = {}) {
+  if (document.querySelector('dialog.auth-modal[open]')) return;
+  const config = await loadAuthConfig();
   if (document.querySelector('dialog.auth-modal[open]')) return;
   const opener = document.activeElement;
   const dialog = document.createElement('dialog');
@@ -224,7 +246,7 @@ export function openSignIn({ view = 'signin', email = '', githubFailed = false }
       <h2 id="auth-dialog-title">${auth('accountTitle')}</h2>
       <button class="button button-secondary" type="button" data-close>${message('close')}</button>
     </header>
-    ${signInPanels()}
+    ${signInPanels(config)}
     <div data-auth-followup hidden></div>`;
   document.body.append(dialog);
   const entry = dialog.querySelector('[data-auth-entry]');
@@ -258,9 +280,9 @@ export function openSignIn({ view = 'signin', email = '', githubFailed = false }
   }
 
   function showLogin(address) {
-    login.elements.email.value = address;
+    login.elements.nickname.value = address;
     select(tabs[0]);
-    login.elements.email.focus();
+    login.elements.nickname.focus();
   }
 
   function showForgot(address) {
@@ -300,12 +322,12 @@ export function openSignIn({ view = 'signin', email = '', githubFailed = false }
     dialog.remove();
     if (!completed && opener?.isConnected) opener.focus();
   });
-  login.querySelector('[data-forgot]').addEventListener('click', () => showForgot(login.elements.email.value));
+  login.querySelector('[data-forgot]')?.addEventListener('click', () => showForgot(login.elements.nickname.value));
   bindPassword(login);
   bindPassword(signup);
   bindForm(login, async (values) => {
-    const address = values.get('email').trim();
-    const response = await postAccount('login', { email: address, password: values.get('password') });
+    const identifier = values.get('nickname').trim();
+    const response = await postAccount('login', credentials(config, identifier, values.get('password')));
     if (!dialog.open) return;
     if (response.ok) {
       const session = await response.json();
@@ -320,7 +342,7 @@ export function openSignIn({ view = 'signin', email = '', githubFailed = false }
   });
   bindForm(signup, async (values) => {
     const details = Object.fromEntries(values);
-    const problems = validatePassword(details.password, details.email, details.nickname);
+    const problems = validatePassword(details.password, details.email ?? '', details.nickname);
     if (problems.length) {
       formError(signup, problems.map(ruleText).join(' '), 'password');
       return;
@@ -334,7 +356,7 @@ export function openSignIn({ view = 'signin', email = '', githubFailed = false }
     if (!dialog.open) return;
     if (response.status === 400) await reportFieldError(signup, response);
     else if (response.ok) {
-      const signedInResponse = await postAccount('login', { email: details.email, password: details.password });
+      const signedInResponse = await postAccount('login', credentials(config, details.nickname, details.password));
       if (!dialog.open) return;
       if (signedInResponse.ok) {
         completed = true;
@@ -346,10 +368,10 @@ export function openSignIn({ view = 'signin', email = '', githubFailed = false }
     }
     else formError(signup, auth('requestError'));
   });
-  login.elements.email.value = email;
+  login.elements.nickname.value = email;
   select(tabs[view === 'signup' ? 1 : 0]);
   dialog.showModal();
-  void fetch('/api/auth/github/status', { cache: 'no-store' })
+  if (config.githubEnabled) void fetch('/api/auth/github/status', { cache: 'no-store' })
     .then((response) => response.ok ? response.json() : null)
     .then((status) => {
       if (dialog.open && status?.enabled) {
@@ -358,8 +380,14 @@ export function openSignIn({ view = 'signin', email = '', githubFailed = false }
     })
     .catch(() => {});
   if (githubFailed) formError(login, auth('githubSignInError'));
-  if (view === 'forgot') showForgot(email);
-  else (view === 'signup' ? signup.elements.fullName : login.elements.email).focus();
+  if (view === 'forgot' && config.emailLoginEnabled) showForgot(email);
+  else (view === 'signup' ? (signup.elements.fullName ?? signup.elements.nickname) : login.elements.nickname).focus();
+}
+
+function credentials(config, identifier, password) {
+  return config.emailLoginEnabled && identifier.includes('@')
+    ? { email: identifier, password }
+    : { nickname: identifier, password };
 }
 
 export async function redeemGitHubSession() {

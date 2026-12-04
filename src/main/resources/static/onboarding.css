@@ -651,6 +651,10 @@ dialog.auth-modal::backdrop {
   gap: .5rem;
 }
 
+.auth-modal [data-github-sign-in] {
+  margin-top: 0.75rem;
+}
+
 .auth-form label {
   font-weight: 650;
 }
@@ -740,7 +744,6 @@ dialog.auth-modal::backdrop {
   overflow-wrap: anywhere;
 }
 
-.footer a,
 .privacy-panel a {
   color: var(--accent-ink);
 }

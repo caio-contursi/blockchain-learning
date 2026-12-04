@@ -1,7 +1,7 @@
 import { icon } from './icons.js';
 import { apiFetch } from './auth.js';
 import { explainButton, explainDescriptionId, explainedButton } from './explain.js';
-import { renderMissionsBox, renderReaAttribution } from './lab-hash.js';
+import { renderMissionsBox, renderReaAttribution, toolText } from './lab-hash.js';
 
 export async function renderBlockReaLab(container, { dashboard, onCompleteMission }) {
   container.innerHTML = `
@@ -11,18 +11,19 @@ export async function renderBlockReaLab(container, { dashboard, onCompleteMissio
       <div class="rea-toolbar">
         <div class="rea-toolbar-group">
           <span class="lab-explain-label">
-            <label class="lab-label" for="rea-block-diff">Dificuldade PoW:</label>
+            <label class="lab-label" for="rea-block-diff">${toolText('difficulty')}</label>
             ${explainButton('blockDifficulty')}
           </span>
           <select class="lab-field" id="rea-block-diff"
             aria-describedby="${explainDescriptionId('blockDifficulty')}" style="width:auto;max-width:100%">
-            <option value="2">2 zeros (00) · ~256 hashes</option>
-            <option value="3">3 zeros (000) · ~4.096 hashes</option>
-            <option value="4" selected>4 zeros (0000) · Padrão REA (~65.536 hashes)</option>
+            ${[2, 3, 4].map(count => {
+              const hashes = (16 ** count).toLocaleString(document.documentElement.lang);
+              return `<option value="${count}" ${count === 4 ? 'selected' : ''}>${toolText('difficultyOption', { count, prefix: '0'.repeat(count), hashes })}</option>`;
+            }).join('')}
           </select>
         </div>
         <div class="rea-toolbar-group">
-          <span class="rea-badge is-valid" id="rea-block-badge" aria-describedby="${explainDescriptionId('blockValidity')}">Carregando bloco…</span>
+          <span class="rea-badge is-valid" id="rea-block-badge" aria-describedby="${explainDescriptionId('blockValidity')}">${toolText('loadingBlock')}</span>
           ${explainButton('blockValidity')}
         </div>
       </div>
@@ -31,7 +32,7 @@ export async function renderBlockReaLab(container, { dashboard, onCompleteMissio
         <div class="lab-two-col">
           <div>
             <span class="lab-explain-label">
-              <label class="lab-label" for="rea-block-num">Bloco #</label>
+              <label class="lab-label" for="rea-block-num">${toolText('blockNumber')}</label>
               ${explainButton('blockNumber')}
             </span>
             <input class="lab-field" id="rea-block-num" type="number" min="1" step="1" value="1"
@@ -49,31 +50,31 @@ export async function renderBlockReaLab(container, { dashboard, onCompleteMissio
 
         <div style="margin-top:.85rem">
           <span class="lab-explain-label">
-            <label class="lab-label" for="rea-block-data">Dados do Bloco</label>
+            <label class="lab-label" for="rea-block-data">${toolText('blockData')}</label>
             ${explainButton('blockData')}
           </span>
           <textarea class="lab-field" id="rea-block-data" rows="3" maxlength="1500"
             aria-describedby="${explainDescriptionId('blockData')}"
-            placeholder="Digite transações, contratos ou registros para incluir no bloco…" spellcheck="false"></textarea>
+            placeholder="${toolText('blockPlaceholder')}" spellcheck="false"></textarea>
         </div>
 
         <div style="margin-top:.85rem">
-          <span class="lab-label">Hash SHA-256 do Bloco</span>
-          <code class="rea-hash-box lab-code" id="rea-block-hash">Calculando…</code>
+          <span class="lab-label">${toolText('blockDigest')}</span>
+          <code class="rea-hash-box lab-code" id="rea-block-hash">${toolText('calculating')}</code>
         </div>
 
         <div class="lab-actions">
           ${explainedButton('blockMine', (id) => `<button class="lab-button lab-button-primary" type="button"
-            id="rea-block-mine-btn" aria-describedby="${id}">${icon('bolt')} Minerar (PoW)</button>`)}
+            id="rea-block-mine-btn" aria-describedby="${id}">${icon('bolt')} ${toolText('mine')}</button>`)}
           ${explainedButton('blockIncrementNonce', (id) => `<button class="lab-button" type="button"
-            id="rea-block-step-nonce" aria-describedby="${id}">Somar 1 ao nonce</button>`)}
+            id="rea-block-step-nonce" aria-describedby="${id}">${toolText('incrementNonce')}</button>`)}
           ${explainedButton('blockRestore', (id) => `<button class="lab-button lab-button-quiet" type="button"
-            id="rea-block-reset-btn" aria-describedby="${id}">${icon('reset')} Restaurar bloco</button>`)}
+            id="rea-block-reset-btn" aria-describedby="${id}">${icon('reset')} ${toolText('restoreBlock')}</button>`)}
         </div>
 
         <div class="lab-explain-details">
           <details class="lab-details">
-            <summary aria-describedby="${explainDescriptionId('blockInspectJson')}">Inspecionar entrada JSON serializada</summary>
+            <summary aria-describedby="${explainDescriptionId('blockInspectJson')}">${toolText('serialized')}</summary>
             <code class="lab-code" style="margin-top:.5rem" id="rea-block-serialized"></code>
           </details>
           ${explainButton('blockInspectJson')}
@@ -113,20 +114,20 @@ export async function renderBlockReaLab(container, { dashboard, onCompleteMissio
     well.classList.toggle('is-invalid', !res.valid);
     badge.className = `rea-badge ${res.valid ? 'is-valid' : 'is-invalid'}`;
     const targetPrefix = '0'.repeat(res.difficulty);
-    badge.textContent = res.valid
-      ? `Bloco válido (inicia com ${targetPrefix})`
-      : `PoW inválida (exige prefixo ${targetPrefix})`;
+    badge.textContent = toolText(res.valid ? 'validBlock' : 'invalidBlock', { prefix: targetPrefix });
 
     hashEl.textContent = res.hash;
     serEl.textContent = res.serialized;
 
     if (!res.valid) {
       telemetry.dataset.tone = 'error';
-      telemetry.textContent = `Bloco inválido: o hash atual (${res.hash.slice(0, 8)}…) não começa com "${targetPrefix}". Clique em "Minerar (PoW)" para buscar um novo Nonce.`;
+      telemetry.textContent = toolText('badPrefix', { prefix: targetPrefix, hash: res.hash.slice(0, 8) });
       markMission('block-tamper');
     } else if (fromMining) {
       telemetry.dataset.tone = 'match';
-      telemetry.textContent = `Mineração concluída em Java: Nonce = ${res.nonce.toLocaleString('pt-BR')} encontrado após ${res.attempts.toLocaleString('pt-BR')} tentativas (${res.durationMs} ms · ~${res.hashesPerSecond.toLocaleString('pt-BR')} hashes/s).`;
+      const formatNumber = value => value.toLocaleString(document.documentElement.lang);
+      telemetry.textContent = toolText('mined', { nonce: formatNumber(res.nonce), attempts: formatNumber(res.attempts),
+        ms: res.durationMs, rate: formatNumber(res.hashesPerSecond) });
       if (dataInput.value.trim().length > 0 && res.difficulty >= 4) {
         markMission('block-mine');
       }
@@ -135,7 +136,7 @@ export async function renderBlockReaLab(container, { dashboard, onCompleteMissio
       }
     } else {
       telemetry.dataset.tone = 'match';
-      telemetry.textContent = `Prova de Trabalho íntegra: Nonce ${res.nonce.toLocaleString('pt-BR')} satisfaz a meta "${targetPrefix}".`;
+      telemetry.textContent = toolText('proofValid', { nonce: res.nonce.toLocaleString(document.documentElement.lang), prefix: targetPrefix });
     }
   }
 
@@ -158,7 +159,7 @@ export async function renderBlockReaLab(container, { dashboard, onCompleteMissio
     const cur = ++seq;
     mineBtn.disabled = true;
     const originalText = mineBtn.innerHTML;
-    mineBtn.textContent = 'Minerando no backend Java…';
+    mineBtn.textContent = toolText('mining');
     try {
       const blockNumber = Math.max(1, Number(numInput.value) || 1);
       const difficulty = Number(diffSelect.value) || 4;
@@ -218,28 +219,28 @@ export async function renderChainReaLab(container, { dashboard, onCompleteMissio
 
       <div class="rea-toolbar">
         <div class="rea-toolbar-group">
-          <span class="rea-badge is-valid" id="rea-chain-status">Carregando 5 blocos…</span>
-          <span style="font-size:.82rem;color:var(--muted)">Deslize horizontalmente para inspecionar todos os blocos (#1 a #5+)</span>
+          <span class="rea-badge is-valid" id="rea-chain-status">${toolText('loadingChain')}</span>
+          <span style="font-size:.82rem;color:var(--muted)">${toolText('scrollChain')}</span>
         </div>
         <div class="rea-toolbar-group">
           ${explainedButton('chainMineAll', (id) => `<button class="lab-button lab-button-primary" type="button"
-            id="rea-chain-mine-all" aria-describedby="${id}">${icon('bolt')} Minerar em cascata</button>`)}
+            id="rea-chain-mine-all" aria-describedby="${id}">${icon('bolt')} ${toolText('cascade')}</button>`)}
           ${explainedButton('chainAdd', (id) => `<button class="lab-button" type="button"
-            id="rea-chain-add-block" aria-describedby="${id}">${icon('plus')} Adicionar bloco</button>`)}
+            id="rea-chain-add-block" aria-describedby="${id}">${icon('plus')} ${toolText('addBlock')}</button>`)}
           ${explainedButton('chainRemove', (id) => `<button class="lab-button" type="button"
-            id="rea-chain-remove-last" aria-describedby="${id}" disabled>${icon('trash')} Remover último bloco</button>`)}
+            id="rea-chain-remove-last" aria-describedby="${id}" disabled>${icon('trash')} ${toolText('removeBlock')}</button>`)}
           ${explainedButton('chainUndo', (id) => `<button class="lab-button" type="button"
-            id="rea-chain-undo-remove" aria-describedby="${id}" disabled>${icon('reset')} Desfazer remoção</button>`)}
+            id="rea-chain-undo-remove" aria-describedby="${id}" disabled>${icon('reset')} ${toolText('undo')}</button>`)}
           ${explainedButton('chainCheck', (id) => `<button class="lab-button" type="button"
-            id="rea-chain-check" aria-describedby="${id}">${icon('check')} Conferir hashes</button>`)}
+            id="rea-chain-check" aria-describedby="${id}">${icon('check')} ${toolText('checkHashes')}</button>`)}
           ${explainedButton('chainRestore', (id) => `<button class="lab-button lab-button-quiet" type="button"
-            id="rea-chain-reset" aria-describedby="${id}">${icon('reset')} Restaurar 5 blocos</button>`)}
+            id="rea-chain-reset" aria-describedby="${id}">${icon('reset')} ${toolText('restoreChain')}</button>`)}
         </div>
       </div>
 
-      <div class="rea-chain-scroll" id="rea-chain-track" aria-label="Cadeia de blocos"></div>
+      <div class="rea-chain-scroll" id="rea-chain-track" aria-label="${toolText('chain')}"></div>
       <p class="lab-notice" id="rea-chain-notice" role="status"></p>
-      ${renderReaAttribution('blockchain', 'Blockchain (5 Blocos Encadeados)')}
+      ${renderReaAttribution('blockchain', 'Blockchain')}
     </div>
   `;
 
@@ -287,8 +288,8 @@ export async function renderChainReaLab(container, { dashboard, onCompleteMissio
     track.innerHTML = evaluatedBlocks.map((b, idx) => `
       <article class="lab-card rea-well rea-block-card ${b.valid ? 'is-valid' : 'is-invalid'}" data-idx="${idx}">
         <div class="rea-block-header">
-          <span class="rea-block-title">Bloco #${b.blockNumber}</span>
-          <span class="rea-badge ${b.valid ? 'is-valid' : 'is-invalid'}" data-role="badge">${b.valid ? '0000 Válido' : 'Quebrado'}</span>
+          <span class="rea-block-title">${toolText('blockNumber')}${b.blockNumber}</span>
+          <span class="rea-badge ${b.valid ? 'is-valid' : 'is-invalid'}" data-role="badge">${toolText(b.valid ? 'proof' : 'broken')}</span>
         </div>
         <div class="rea-field-row">
           <span class="lab-explain-label">
@@ -300,14 +301,14 @@ export async function renderChainReaLab(container, { dashboard, onCompleteMissio
         </div>
         <div class="rea-field-row">
           <span class="lab-explain-label">
-            <label class="lab-label" for="chain-data-${idx}">Dados</label>
+            <label class="lab-label" for="chain-data-${idx}">${toolText('data')}</label>
             ${explainButton('chainData', idx, { number: b.blockNumber })}
           </span>
           <textarea class="lab-field" id="chain-data-${idx}" rows="3" maxlength="500" data-role="data"
-            aria-describedby="${explainDescriptionId('chainData', idx)}" placeholder="Registro do bloco #${b.blockNumber}…" spellcheck="false"></textarea>
+            aria-describedby="${explainDescriptionId('chainData', idx)}" placeholder="${toolText('blockRecord', { number: b.blockNumber })}" spellcheck="false"></textarea>
         </div>
         <div class="rea-field-row">
-          <span class="lab-label">Prévio</span>
+          <span class="lab-label">${toolText('previous')}</span>
           <code class="rea-hash-box" data-role="prev">${b.previousHash}</code>
         </div>
         <div class="rea-field-row">
@@ -316,9 +317,9 @@ export async function renderChainReaLab(container, { dashboard, onCompleteMissio
         </div>
         <div class="lab-actions" style="margin-top:auto;padding-top:.35rem">
           ${explainedButton('chainMineOne', (id) => `<button class="lab-button lab-button-primary" type="button"
-            data-role="mine-one" aria-describedby="${id}">${icon('bolt')} Minerar #${b.blockNumber}</button>`, idx, { number: b.blockNumber })}
+            data-role="mine-one" aria-describedby="${id}">${icon('bolt')} ${toolText('mineNumber', { number: b.blockNumber })}</button>`, idx, { number: b.blockNumber })}
           ${explainedButton('chainTamper', (id) => `<button class="lab-button" type="button"
-            data-role="tamper-data" aria-describedby="${id}">Adulterar dados</button>`, idx, { number: b.blockNumber })}
+            data-role="tamper-data" aria-describedby="${id}">${toolText('tamperData')}</button>`, idx, { number: b.blockNumber })}
         </div>
       </article>
     `).join('');
@@ -351,7 +352,7 @@ export async function renderChainReaLab(container, { dashboard, onCompleteMissio
         const cur = ++evalSeq;
         const original = mineOneBtn.innerHTML;
         mineOneBtn.disabled = true;
-        mineOneBtn.textContent = 'Minerando…';
+        mineOneBtn.textContent = toolText('mining');
         try {
           const res = await apiFetch('/api/rea/chain/mine', {
             method: 'POST',
@@ -379,7 +380,7 @@ export async function renderChainReaLab(container, { dashboard, onCompleteMissio
     updateChainButtons();
     const validCount = blocks.filter((b) => b.valid).length;
     statusBadge.className = `rea-badge ${evalResult.allValid ? 'is-valid' : 'is-invalid'}`;
-    statusBadge.textContent = `${validCount} de ${blocks.length} blocos válidos`;
+    statusBadge.textContent = toolText('validCount', { valid: validCount, total: blocks.length });
 
     const cards = Array.from(track.querySelectorAll('.rea-block-card'));
     if (cards.length !== blocks.length) {
@@ -391,7 +392,7 @@ export async function renderChainReaLab(container, { dashboard, onCompleteMissio
         card.classList.toggle('is-invalid', !b.valid);
         const badgeEl = card.querySelector('[data-role="badge"]');
         badgeEl.className = `rea-badge ${b.valid ? 'is-valid' : 'is-invalid'}`;
-        badgeEl.textContent = b.valid ? '0000 Válido' : 'Quebrado';
+        badgeEl.textContent = toolText(b.valid ? 'proof' : 'broken');
 
         const nonceEl = card.querySelector('[data-role="nonce"]');
         if (document.activeElement !== nonceEl) nonceEl.value = b.nonce;
@@ -406,7 +407,7 @@ export async function renderChainReaLab(container, { dashboard, onCompleteMissio
     }
     if (singleMinedIdx !== null && singleMinedIdx < blocks.length - 1 && blocks[singleMinedIdx].valid && !blocks[singleMinedIdx + 1].valid) {
       notice.dataset.tone = 'difference';
-      notice.textContent = `O Bloco #${blocks[singleMinedIdx].blockNumber} voltou a ter "0000", mas seu novo hash alterou o campo Prévio do Bloco #${blocks[singleMinedIdx + 1].blockNumber} — os blocos seguintes continuam vermelhos até serem re-minerados!`;
+      notice.textContent = toolText('partial', { number: blocks[singleMinedIdx].blockNumber, next: blocks[singleMinedIdx + 1].blockNumber });
       markMission('chain-partial-mine');
       return;
     }
@@ -418,13 +419,13 @@ export async function renderChainReaLab(container, { dashboard, onCompleteMissio
     if (!evalResult.allValid) {
       const firstBad = blocks.find((b) => !b.valid);
       notice.dataset.tone = 'error';
-      notice.textContent = `Efeito cascata ativo a partir do Bloco #${firstBad.blockNumber}: todos os blocos subsequentes perderam a Prova de Trabalho "0000".`;
+      notice.textContent = toolText('cascadeBroken', { number: firstBad.blockNumber });
     } else if (fromCascadeMine) {
       notice.dataset.tone = 'match';
-      notice.textContent = `Cadeia re-minerada com sucesso em ${evalResult.durationMs} ms (${evalResult.totalAttempts.toLocaleString('pt-BR')} hashes calculados no backend Java).`;
+      notice.textContent = toolText('cascadeDone', { ms: evalResult.durationMs, attempts: evalResult.totalAttempts.toLocaleString(document.documentElement.lang) });
     } else {
       notice.dataset.tone = 'match';
-      notice.textContent = 'Todos os elos "Prévio → Hash" conferem e satisfazem a dificuldade 0000.';
+      notice.textContent = toolText('linksValid');
     }
   }
 
@@ -446,7 +447,7 @@ export async function renderChainReaLab(container, { dashboard, onCompleteMissio
     if (!currentBlocks.length) return;
     mineAllBtn.disabled = true;
     const orig = mineAllBtn.innerHTML;
-    mineAllBtn.textContent = 'Minerando cascata…';
+    mineAllBtn.textContent = toolText('mining');
     try {
       const evaluated = await evaluateLive();
       if (!evaluated) return;
@@ -478,7 +479,7 @@ export async function renderChainReaLab(container, { dashboard, onCompleteMissio
       blockNumber: nextNum,
       nonce: 0,
       previousHash: '',
-      data: `Novo registro #${nextNum}`,
+      data: toolText('newRecord', { number: nextNum }),
       coinbase: null,
       txs: [],
     };
