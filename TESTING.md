@@ -4,7 +4,7 @@ Execute os testes a partir da raiz do projeto.
 
 ```sh
 mvn -B -ntp test
-node --test src/test/javascript
+node --test 'src/test/javascript/*.test.mjs'
 ```
 
 A suíte Java usa H2 no modo PostgreSQL, um mock para o envio de e-mail e um servidor Gemini simulado na interface local. Ela verifica cadastro, entrada, recuperação, sessões, perfil, exclusão, progresso e avaliações. Os testes JavaScript usam o executor nativo do Node 22 ou posterior para rotas e validação. O roteiro abaixo usa um banco local de teste e a caixa de entrada do Mailpit.

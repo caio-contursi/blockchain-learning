@@ -11,6 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
 class AbilityEstimatorTest {
+    // Covers: ASM-02
     @Test
     void correctAndIncorrectAnswersMoveAbilityInOppositeDirections() {
         var correct = new Observation("hash", 1.0, 0.0, 0.25, true);
@@ -37,6 +38,7 @@ class AbilityEstimatorTest {
                 profile.forTopic("chain").theta(), profile.forTopic("hash").theta());
     }
 
+    // Covers: ASM-02
     @Test
     void correctHardAnswerIsWeakerEvidenceWhenGuessingIsPossible() {
         var withGuessing = AbilityEstimator.estimate(List.of(new Observation("block", 1.0, 2.0, 0.25, true)));
@@ -53,6 +55,7 @@ class AbilityEstimatorTest {
         assertThat(estimate.standardError()).isBetween(0.0, 1.0);
     }
 
+    // Covers: ASM-03, ASM-05
     @Test
     void levelUsesInclusiveCutPointsAndUnlocksGraduallyWithBkt() {
         assertThat(new Estimate(-0.651, 1.0).level()).isEqualTo(1);

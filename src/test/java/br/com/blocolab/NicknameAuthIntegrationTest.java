@@ -39,6 +39,7 @@ class NicknameAuthIntegrationTest {
     @Autowired private ObjectMapper json;
     @Autowired private JdbcTemplate jdbc;
 
+    // Covers: ACC-06
     @Test
     void shouldSignUpWithNicknameAndPasswordAndLogInAtOnce() throws Exception {
         String nickname = "colega_" + UUID.randomUUID().toString().substring(0, 6);

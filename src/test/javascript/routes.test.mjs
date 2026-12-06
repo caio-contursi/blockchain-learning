@@ -20,6 +20,7 @@ test('recognizes the four section routes and preserves standalone pages', () => 
   assert.equal(section('#comecar'), 'inicio');
 });
 
+// Covers: ACC-01 (the profile quiz route #comecar stays public)
 test('shows the first diagnostic on public Home and requires sign-in for diagnostic tools, Laboratory and Assessments', () => {
   for (const id of ['diagnostico-adaptativo', 'laboratorio',
     'aula-1', 'avaliacoes', ...labs]) {
