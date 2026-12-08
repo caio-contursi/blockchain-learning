@@ -1,0 +1,43 @@
+# BlockLab requirements
+
+This file lists what BlockLab must do, with one ID per requirement. Goals, tasks, tests and reviews refer to these IDs, so every requirement can be traced from the goal that delivers it to the test that proves it.
+
+- **Priority:** Must comes from the project description. Should comes from an earlier decision.
+- **Check:** Test means an automated test must carry the ID. Manual means the Reviewer checks it by hand at every goal.
+- **Status:** Met, Partly met, Not met or Not checked. The Lead updates it when a goal closes.
+
+`node scripts/req-coverage.mjs` fails when a Must requirement with Check `Test` and Status `Met` has no test carrying its ID.
+
+| ID | Requirement | Priority | Check | How to check | Status | Note |
+| --- | --- | --- | --- | --- | --- | --- |
+| ACC-01 | Visitors take the initial profile quiz without an account | Must | Test | Open `#comecar` in a private window | Met | Goal 4 |
+| ACC-02 | Visitors open Lesson 1 without an account | Must | Test | Open Lesson 1 in a private window | Not met | Sign-in required since Goal 12 |
+| ACC-03 | Visitors use the six simulators without an account | Must | Test | Open each `#lab-*` route and `/api/rea/**` without a token | Not met | Sign-in required since Goal 12 |
+| ACC-04 | Visitor progress is saved in the browser | Must | Test | Finish a step as a visitor, reload, progress is still there | Not checked | Needs ACC-02 and ACC-03 first |
+| ACC-05 | Sign-up asks for email, full name, nickname and a strong password | Must | Test | The sign-up form shows the four fields | Partly met | Nickname and password by default, email behind a flag |
+| ACC-06 | The account works at once, without email confirmation | Must | Test | Sign up, then sign in right away | Met | Goal 7 |
+| ACC-07 | Strong password: 10 or more characters, upper and lower case, digit, symbol, not a common password | Must | Test | Automated test | Met | Goal 3 |
+| ACC-08 | The header shows the nickname | Must | Manual | Sign in and look at the header | Met | Goal 3 |
+| ACC-09 | Visitor progress merges into the account at sign-in | Must | Test | Make progress as a visitor, sign in, progress is kept | Partly met | The merge exists, but visitors can no longer reach most content |
+| ACC-10 | Sign in with email and password | Must | Test | Sign in with an email address | Partly met | Off by default (`BLOCKLAB_EMAIL_LOGIN_ENABLED`) |
+| LAB-01 | Six workstations: SHA-256 hash, block and PoW mining, 5-block chain, peers A, B and C, tokens, coinbase and balances | Must | Manual | Open each workstation | Met | Works, but behind sign-in. Goal 5 |
+| LAB-02 | 18 practical tests across the workstations | Must | Manual | Count the practical tests in the Lab | Not checked | The repo has 7 classes with adaptive tests |
+| LAB-03 | Credit and MIT license notice for Anders Brownworth's Blockchain Demo | Must | Manual | README and `docs/CREDITS.md` carry the credit and the license notice | Partly met | `CREDITS.md` has no license notice |
+| ASM-01 | Adaptive assessments need a signed-in session | Must | Test | Call the assessment API without a token and get `401` | Met | Goal 12 |
+| ASM-02 | 3PL IRT estimates ability from right and wrong answers | Must | Test | Unit test of the estimator | Met | Goal 6 |
+| ASM-03 | Bayesian Knowledge Tracing tracks mastery per topic | Must | Test | Unit test | Met | Goal 6 |
+| ASM-04 | Assessments use answer time, answer changes and confidence | Must | Test | Unit test with each signal | Not checked | The signals reach BKT guess and slip; no test proves the effect |
+| ASM-05 | Progression from Level 1 to Level 5 | Must | Test | The report shows a level from 1 to 5 per topic | Met | Goal 6 |
+| ASM-06 | Every protected API checks that the first diagnostic is done | Must | Test | Call the old `/api/sessions/{sid}/` endpoints before the diagnostic and get `403` | Not met | Open since Goal 14 |
+| PLT-01 | Java 21, Spring Boot 3.4, PostgreSQL 16 | Must | Manual | `pom.xml` and `docker-compose.yml` | Met | Spring Boot 3.4.3 |
+| PLT-02 | `docker compose up` starts the whole app | Must | Manual | Fresh clone, then run it | Met | |
+| PLT-03 | Secrets live only in `.env` and are listed without values in `.env.example` | Must | Manual | Read `.env.example` | Partly met | The local database password has a default value |
+| PLT-04 | LGPD: collect only what is needed, and never ask for seed phrases, private keys, CPF or phone | Must | Manual | Review every form and the data stored | Not checked | |
+| PLT-05 | All text in Portuguese and English | Should | Manual | Switch the language on each page | Met | Goals 3 to 16 |
+| PLT-06 | Keyboard and screen-reader support | Should | Manual | The a11y smoke check in `src/test/e2e` | Met | Goal 5 |
+
+## Backlog
+
+Ideas that came up during a goal and wait for their own goal. Give each one a proposed ID when it is added.
+
+- None yet.

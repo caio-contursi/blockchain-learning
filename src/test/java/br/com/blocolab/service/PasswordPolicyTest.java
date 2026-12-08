@@ -7,6 +7,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class PasswordPolicyTest {
+    // Covers: ACC-07
     @Test
     void checksCompositionAndAcceptsAnUnrelatedStrongPassword() {
         assertThat(PasswordPolicy.validate("senha123", "leitor@example.test", "aluno_01"))
@@ -18,6 +19,7 @@ class PasswordPolicyTest {
         assertThat(PasswordPolicy.validate("Abcdef1234 ", null, null)).containsExactly("password.symbol");
     }
 
+    // Covers: ACC-07
     @Test
     void rejectsCommonPasswordsAndAccountIdentifiersRegardlessOfCase() {
         assertThat(PasswordPolicy.validate("PassWord123", null, null)).contains("password.common");

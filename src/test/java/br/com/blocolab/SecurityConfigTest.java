@@ -54,6 +54,7 @@ class SecurityConfigTest {
                 .andExpect(status().isUnauthorized());
     }
 
+    // Covers: ASM-01
     @Test
     void diagnosticLaboratoryAndAssessmentApisReturn401WithoutASession() throws Exception {
         String session = "00000000-0000-0000-0000-000000000001";
