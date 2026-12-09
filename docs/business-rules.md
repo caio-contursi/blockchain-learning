@@ -18,7 +18,7 @@ A guest is a visitor who is not signed in. The browser route decides what a gues
 | Lab (`#laboratorio` and the six `#lab-*` workshops) | Sent to sign in | Needs the first diagnostic done | Goal 12, Goal 14, ACC-03 (Not met) |
 | Lesson 1 (`#aula-1`) | Sent to sign in | Needs the first diagnostic done | Goal 12, Goal 14, ACC-02 (Not met) |
 | Assessments (`#avaliacoes`) | Sent to sign in | Needs the first diagnostic done | Goal 12, Goal 14, ASM-01 |
-| About, privacy, sign-in, password reset | Opens | Opens | Goal 12 |
+| Privacy, sign-in, password reset | Opens | Opens | Goal 12 |
 | Settings (`#configuracoes`) | Page opens, account data needs sign-in | Opens | Goal 3 |
 | Admin panel (`#painel`) | API returns `403` or `401` | Only accounts with the admin role see data | Goal 12 |
 
@@ -27,6 +27,8 @@ Server side, `/api/auth/**` and a few public endpoints are open, `/api/admin/**`
 **Planned (Goal 19):** guests and learners who have not finished the diagnostic can use Lesson 1 and all six simulators. Graded tests, class completion and reports keep their gates. This would meet ACC-02 and ACC-03. Operator #1121.
 
 **Planned (Goal 20):** visitors see only the diagnostic introduction and sign in to start. Operator #1123.
+
+**Planned (Goal 21):** a public About (Sobre) page in the main menu, with placeholders for the Operator's text.
 
 ## Profile quiz
 
@@ -97,7 +99,7 @@ Operator #1122. Take stays public. Retake needs a signed-in learner with a compl
 - A guest profile synced at sign-in counts as a saved profile (BIZ-02, ACC-09).
 - Both labels exist in pt-BR and English and are reachable by keyboard and screen reader. Hidden actions are not focusable (PLT-05, PLT-06).
 
-**Today (before Goal 18 is built):** `home.js` shows Retake whenever the browser holds an `onboarding` profile, and builds Continue from `readProgress()` for guests too. Goal 18 reverses the guest Continue card from Goal 4 and refines Goal 13.
+**Before Goal 18:** `home.js` showed Retake whenever the browser held an `onboarding` profile and built Continue for guests too. Goal 18 (`static/home-actions.js`) reverses the guest Continue card from Goal 4 and refines Goal 13.
 
 ## Known gaps
 
