@@ -30,12 +30,12 @@ This file lists what BlockLab must do, with one ID per requirement. Goals, tasks
 | ASM-05 | Progression from Level 1 to Level 5 | Must | Test | The report shows a level from 1 to 5 per topic | Met | Goal 6 |
 | ASM-06 | Every protected API checks that the first diagnostic is done | Must | Test | Call the old `/api/sessions/{sid}/` endpoints before the diagnostic and get `403` | Not met | Open since Goal 14 |
 | PLT-01 | Java 21, Spring Boot 3.4, PostgreSQL 16 | Must | Manual | `pom.xml` and `docker-compose.yml` | Met | Spring Boot 3.4.3 |
-| PLT-02 | `docker compose up` starts the whole app | Must | Manual | Fresh clone, then run it | Met | |
+| PLT-02 | `docker compose up` starts the whole app | Must | Manual | Fresh clone, then run it | Met | Rechecked by following the README in Goal 17 |
 | PLT-03 | Secrets live only in `.env` and are listed without values in `.env.example` | Must | Manual | Read `.env.example` | Partly met | The local database password has a default value |
 | PLT-04 | LGPD: collect only what is needed, and never ask for seed phrases, private keys, CPF or phone | Must | Manual | Review every form and the data stored | Not checked | |
 | PLT-05 | All text in Portuguese and English | Should | Manual | Switch the language on each page | Met | Goals 3 to 16 |
 | PLT-06 | Keyboard and screen-reader support | Should | Manual | The a11y smoke check in `src/test/e2e` | Met | Goal 5 |
-| DOC-01 | The README explains, in pt-BR and English, how to run BlockLab with Docker on Windows, macOS and Linux, with copy-paste commands | Should | Manual | Fresh clone, follow the README for your system, `/actuator/health` returns `UP` | Not met | Goal 17, Operator request |
+| DOC-01 | The README explains, in pt-BR and English, how to run BlockLab with Docker on Windows, macOS and Linux, with copy-paste commands | Should | Manual | Fresh clone, follow the README for your system, `/actuator/health` returns `UP` | Met | Goal 17. #130 fresh clone on Windows, Linux `.env` step in Debian, #131 approved |
 
 ## Backlog
 

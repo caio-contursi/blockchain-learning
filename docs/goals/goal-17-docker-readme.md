@@ -10,9 +10,9 @@
 - PLT-02: `docker compose up` still starts the whole app from a fresh clone, now proven by following the README.
 
 ## Steps
-- [ ] Add DOC-01 to `docs/requirements.md` and write this brief (DOC-01)
-- [ ] Write the tutorial in `README.md`, pt-BR then English (DOC-01)
-- [ ] Follow the README on a fresh clone: Windows PowerShell on the host, Linux commands in a Debian container for the `.env` step; record the health result and build time (DOC-01, PLT-02)
+- [x] Add DOC-01 to `docs/requirements.md` and write this brief (DOC-01)
+- [x] Write the tutorial in `README.md`, pt-BR then English (DOC-01)
+- [x] Follow the README on a fresh clone: Windows PowerShell on the host, Linux commands in a Debian container for the `.env` step; record the health result and build time (DOC-01, PLT-02)
 
 ## Out of scope
 - Changes to `Dockerfile`, `docker-compose.yml`, `.env.example` or application code. Problems found there go to the Backlog.
@@ -27,4 +27,5 @@ PLT-02: the same run starts `app`, `postgres` and `mailpit`, and `docker compose
 
 | ID | Check | Result | Build time |
 | --- | --- | --- | --- |
-| | | | |
+| DOC-01 | README pt-BR and English sections against the repo config; #130 fresh clone; live `/actuator/health` | Met | 2026-12-09T18:56:01Z |
+| PLT-02 | #130 fresh clone and live `docker compose ps`: `app`, `postgres`, `mailpit` healthy; HTTP 200 on :8080 and :8025 | Met | 2026-12-09T18:56:01Z |
