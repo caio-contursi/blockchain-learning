@@ -4,6 +4,7 @@ import { installAnchorJumps } from './anchors.js';
 import { CLASS_ROUTES, labClassId } from './lab-class.js';
 import { renderFirstDiagnostic } from './first-diagnostic.js';
 import { readLastActivity, readProgress } from './progress.js';
+import { homeActions } from './home-actions.js';
 
 installAnchorJumps();
 
@@ -12,12 +13,15 @@ let activeLab = 0;
 export function renderHome(container, labRoutes, firstDiagnostic, finishedClasses = null, diagnosticOptions = {}) {
   renderFooter();
   const progress = readProgress();
-  const resume = getResume(progress, labRoutes, finishedClasses);
-  const recommendedRoute = `lab-${firstDiagnostic?.recommendedConceptId}`;
-  const recommendation = labRoutes.includes(recommendedRoute) ? {
-    route: recommendedRoute,
-    title: message('labNames')[labRoutes.indexOf(recommendedRoute)],
-  } : null;
+  const signedIn = Boolean(diagnosticOptions.signedIn);
+  const actions = homeActions({
+    signedIn,
+    onboarding: progress.onboarding,
+    resume: getResume(progress, labRoutes, finishedClasses),
+    recommendation: workshopRecommendation(firstDiagnostic?.recommendedConceptId, labRoutes),
+  });
+  const { resume } = actions;
+  let { recommendation } = actions;
   container.innerHTML = `
     <section class="home-hero" aria-labelledby="home-title">
       <svg class="home-hero-art" width="1600" height="720" viewBox="0 0 1600 720"
@@ -30,7 +34,7 @@ export function renderHome(container, labRoutes, firstDiagnostic, finishedClasse
       <div class="home-hero-content">
         <h1 id="home-title">${message('homePage.title')}</h1>
         <a class="button home-hero-action" href="#comecar">
-          ${message(progress.onboarding ? 'homePage.retakeProfile' : 'homePage.takeProfile')} ${icon('separator')}
+          ${message(actions.retakeProfile ? 'homePage.retakeProfile' : 'homePage.takeProfile')} ${icon('separator')}
         </a>
       </div>
     </section>
@@ -43,9 +47,23 @@ export function renderHome(container, labRoutes, firstDiagnostic, finishedClasse
       ${section('labs', 'layers')}
     </div>
   `;
+  const onState = diagnosticOptions.onState ?? (() => {});
   const stopDiagnostic = renderFirstDiagnostic(container.querySelector('#home-diagnostic-body'), {
-    signedIn: Boolean(diagnosticOptions.signedIn),
-    onState: diagnosticOptions.onState ?? (() => {}),
+    signedIn,
+    onState: (state) => {
+      onState(state);
+      // A learner who finishes the diagnostic on Home gets the recommended workshop right away.
+      const finished = homeActions({
+        signedIn,
+        onboarding: null,
+        resume,
+        recommendation: workshopRecommendation(state.report?.recommendedConceptId, labRoutes),
+      }).recommendation;
+      if (finished && !recommendation) {
+        recommendation = finished;
+        renderContinue(container.querySelector('#home-continue'), resume, recommendation);
+      }
+    },
   });
   if (resume || recommendation) renderContinue(container.querySelector('#home-continue'), resume, recommendation);
   const continuedRoutes = new Set([resume?.route, recommendation?.route]);
@@ -56,6 +74,13 @@ export function renderHome(container, labRoutes, firstDiagnostic, finishedClasse
     stopCarousel();
     stopIllustrations?.();
   };
+}
+
+function workshopRecommendation(conceptId, labRoutes) {
+  const route = `lab-${conceptId}`;
+  return conceptId && labRoutes.includes(route)
+    ? { route, title: message('labNames')[labRoutes.indexOf(route)] }
+    : null;
 }
 
 function renderFooter() {
