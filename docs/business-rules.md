@@ -1,0 +1,111 @@
+# BlockLab business rules
+
+This file lists the rules BlockLab follows today, and the ones already approved but not built. Each rule names its source: a requirement ID in [requirements.md](requirements.md) or an Accepted row in [DECISIONS.md](DECISIONS.md) (written as "Goal N"). Facts were checked in `static/routes.js`, `SecurityConfig.java`, `home.js` and `progress.js`.
+
+- **Today** means the code does it now.
+- **Planned (Goal N)** means the Operator approved it but it is not built. Do not rely on it.
+
+## Access
+
+A guest is a visitor who is not signed in. The browser route decides what a guest can open (`requiresLogin` in `routes.js`). The server decides what the API returns (`SecurityConfig.java`).
+
+| Route | Guest | Signed-in learner | Source |
+| --- | --- | --- | --- |
+| Home (`#inicio`) | Opens | Opens | Goal 12 |
+| Profile quiz (`#comecar`) | Opens and completes it | Opens | ACC-01, Goal 4 |
+| First diagnostic (`#primeiro-diagnostico`, and the old `#diagnostico-inicial`) | Opens the Home page section. Starting needs sign-in | Runs it on Home | Goal 14 |
+| Adaptive diagnostic (`#diagnostico-adaptativo`) | Sent to sign in | Needs the first diagnostic done | Goal 12, Goal 14 |
+| Lab (`#laboratorio` and the six `#lab-*` workshops) | Sent to sign in | Needs the first diagnostic done | Goal 12, Goal 14, ACC-03 (Not met) |
+| Lesson 1 (`#aula-1`) | Sent to sign in | Needs the first diagnostic done | Goal 12, Goal 14, ACC-02 (Not met) |
+| Assessments (`#avaliacoes`) | Sent to sign in | Needs the first diagnostic done | Goal 12, Goal 14, ASM-01 |
+| About, privacy, sign-in, password reset | Opens | Opens | Goal 12 |
+| Settings (`#configuracoes`) | Page opens, account data needs sign-in | Opens | Goal 3 |
+| Admin panel (`#painel`) | API returns `403` or `401` | Only accounts with the admin role see data | Goal 12 |
+
+Server side, `/api/auth/**` and a few public endpoints are open, `/api/admin/**` needs the admin role, and every other `/api/**` call needs a signed-in user (Goal 12, ASM-01).
+
+**Planned (Goal 19):** guests and learners who have not finished the diagnostic can use Lesson 1 and all six simulators. Graded tests, class completion and reports keep their gates. This would meet ACC-02 and ACC-03. Operator #1121.
+
+**Planned (Goal 20):** visitors see only the diagnostic introduction and sign in to start. Operator #1123.
+
+## Profile quiz
+
+- The profile quiz has four steps on its own route, `#comecar`. Finishing or cancelling returns to Home (Goal 4).
+- Anyone can take it without an account (ACC-01).
+- The answers are stored as the learner's `onboarding` progress, in the browser and, when signed in, in the account (Goal 4).
+- The Home button says "Take my profile quiz" when no profile is saved and "Retake my profile quiz" when one is saved (Goal 13). Goal 18 narrows who sees Retake (see the Home table).
+
+## Progress and merge
+
+- **Browser progress:** a guest's profile, lessons, quiz scores and streak live in `localStorage`. Clearing local data or deleting the account clears the browser markers (Goal 4, Goal 5).
+- **Account progress:** a signed-in learner's progress is saved on the server and read back on any device (Goal 4, ACC-04 is Not checked).
+- **Merge at sign-in:** guest progress is sent to `/api/progress/merge` and combined with the account's progress, so the learner keeps it (ACC-09, Partly met; Goal 3). Only data that exists is sent (`hasGuestProgress`).
+- **Continue card:** Goal 4 let a guest see Continue from a browser visit. Goal 13 limited it to after learning started. Goal 18 limits it to the signed-in learner (see the Home table).
+- **Class completion:** saved per learner in `class_completions`, kept across reloads and devices (Goal 15).
+
+## Lab and class unlocks
+
+- **First diagnostic gate:** the Lab and Assessments stay locked until the learner has a completed `FIRST_DIAGNOSTIC` run. The alert links to Home. Protected APIs answer `403` with `FIRST_DIAGNOSTIC_REQUIRED` (Goal 14).
+- **Classes:** there are seven classes with a shared step template (Goal 15). Finishing a class is saved and suggests the next class (Goal 15).
+- **Class tests:** finishing a class unlocks its 15-question adaptive test. The test can pause and resume. The results link to the exact class steps (Goal 16).
+- **Recommended workshop:** the diagnostic report recommends a workshop, shown on Home and in the Lab (Goal 6).
+
+## Assessments
+
+- All assessment APIs need a signed-in session. Without a token the answer is `401` (ASM-01, Goal 12).
+- The first diagnostic has 40 questions. Each of the six topics gets six to eight, picked from a bank of 120 questions across six topics and five levels (Goal 6).
+- Ability per topic uses IRT 3PL (ASM-02). Mastery per topic uses Bayesian Knowledge Tracing (ASM-03). The report shows levels 1 to 5 per topic (ASM-05).
+- The current question is saved, so a signed-in learner resumes after signing out (Goal 6).
+- Optional Gemini advice only chooses among eligible questions. Without a key the statistical selector runs (Goal 6).
+- Answer time, answer changes and confidence feed BKT guess and slip. No test proves it yet (ASM-04, Not checked).
+- The answer key appears only in the final report (Goal 6).
+
+## Accounts and sign-in
+
+- Sign-up asks for nickname and password by default. Email login and email sign-up sit behind `BLOCKLAB_EMAIL_LOGIN_ENABLED` (off by default) (ACC-05, ACC-10, Goal 12).
+- GitHub sign-in sits behind `BLOCKLAB_GITHUB_LOGIN_ENABLED` (off by default). Both flags are listed in `.env.example`.
+- The account works at once, with no email confirmation (ACC-06, Goal 7).
+- Nickname: 3 to 20 ASCII letters, digits, underscores or hyphens, case-insensitive and unique (Goal 3). The header shows it (ACC-08).
+- Password: 10 or more characters, upper and lower case, a digit and a symbol, not a common password, not containing the nickname or email part, at most 72 UTF-8 bytes. Stored with BCrypt cost 12 (ACC-07, Goal 3).
+- Wrong credentials give one generic error. Five failed attempts in 15 minutes lock the sign-in with `Retry-After` (Goal 3).
+- Changing the password by email recovery ends every session. Changing it while signed in keeps only the current session (Goal 3).
+- Accounts listed in `BLOCKLAB_ADMIN_NICKNAMES` get the admin role. Admins can reset a learner's password, read class progress and run a confirmation-gated clean slate. Admins are not counted in class totals (Goal 12, Goal 15).
+- The app will not start without a 32-byte `BLOCKLAB_JWT_SECRET` (Goal 17, PLT-03).
+
+## Data handling
+
+- Collect only what is needed. Never ask learners for seed phrases, private keys, real balances, CPF or phone (PLT-04, `AGENTS.md`). PLT-04 is Not checked.
+- Secrets live only in `.env`. `.env.example` lists them without values (PLT-03, Partly met).
+- Deleting an account removes its credentials, diagnostic runs, responses and selection decisions. Per-question aggregates stay, with no link to the person (Goal 3, Goal 6).
+- Tutorial and Continue markers stay in the browser, not on the server (Goal 4, Goal 5).
+- The diagnostic explains its telemetry before it starts (Goal 6).
+- Visitor progress and browsing history are not sent to the server until the learner signs in (Goal 4).
+
+## Home visibility (Goal 18)
+
+Operator #1122. Take stays public. Retake needs a signed-in learner with a completed profile. Continue needs a signed-in learner with saved lesson, Lab or diagnostic activity that has a destination. Visitors and accounts with no saved progress see neither.
+
+| State | Take quiz | Retake quiz | Continue card | Source |
+| --- | --- | --- | --- | --- |
+| Guest (even after a prior visit) | Shown | Hidden | Hidden | BIZ-02, ACC-01, Operator #1122 |
+| Signed in, empty account | Shown | Hidden | Hidden | BIZ-02, Operator #1122 |
+| Signed in, profile only | Hidden | Shown | Hidden | BIZ-02, Goal 13 |
+| Signed in, learning only | Shown | Hidden | Shown | BIZ-02, Goal 13 |
+| Signed in, both | Hidden | Shown | Shown | BIZ-02, Goal 13 |
+
+- Signing out, or switching to an empty account, hides Retake and Continue (BIZ-02).
+- A guest profile synced at sign-in counts as a saved profile (BIZ-02, ACC-09).
+- Both labels exist in pt-BR and English and are reachable by keyboard and screen reader. Hidden actions are not focusable (PLT-05, PLT-06).
+
+**Today (before Goal 18 is built):** `home.js` shows Retake whenever the browser holds an `onboarding` profile, and builds Continue from `readProgress()` for guests too. Goal 18 reverses the guest Continue card from Goal 4 and refines Goal 13.
+
+## Known gaps
+
+| Gap | Detail | Source |
+| --- | --- | --- |
+| Legacy endpoints | The old `/api/sessions/{sid}/` endpoints for answers, experiments, attempts and perception lack the first-diagnostic gate. The front end no longer calls them | ASM-06 (Not met), Goal 14 |
+| Lab test count | The repo has 7 classes with adaptive tests, not 18 practical tests | LAB-02 (Not checked) |
+| License notice | `docs/CREDITS.md` credits Anders Brownworth's Blockchain Demo but has no MIT license notice | LAB-03 (Partly met) |
+| Guest access | Guests cannot open Lesson 1 or the simulators | ACC-02, ACC-03 (Not met). Planned (Goal 19) |
+| Guest progress | Guest progress cannot grow, since guests reach little content | ACC-04, ACC-09 |
+| Local DB password | The local database password has a default value | PLT-03 (Partly met) |
