@@ -35,6 +35,7 @@ This file lists what BlockLab must do, with one ID per requirement. Goals, tasks
 | PLT-04 | LGPD: collect only what is needed, and never ask for seed phrases, private keys, CPF or phone | Must | Manual | Review every form and the data stored | Not checked | |
 | PLT-05 | All text in Portuguese and English | Should | Manual | Switch the language on each page | Met | Goals 3 to 16 |
 | PLT-06 | Keyboard and screen-reader support | Should | Manual | The a11y smoke check in `src/test/e2e` | Met | Goal 5 |
+| DOC-01 | The README explains, in pt-BR and English, how to run BlockLab with Docker on Windows, macOS and Linux, with copy-paste commands | Should | Manual | Fresh clone, follow the README for your system, `/actuator/health` returns `UP` | Not met | Goal 17, Operator request |
 
 ## Backlog
 

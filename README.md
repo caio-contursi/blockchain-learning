@@ -7,22 +7,263 @@ Plataforma educacional interativa em **Java 21, Spring Boot 3.4, PostgreSQL 16 e
 3. **Laboratório REA (6 Bancadas + 18 Testes Práticos)**: adaptação aberta (licença MIT) de *Blockchain Demo* de **Anders Brownworth** (`Hash SHA-256`, `Bloco & Mineração PoW`, `Blockchain 5 Blocos`, `Rede Distribuída Peers A/B/C`, `Tokens` e `Coinbase & Saldos`).
 4. **Avaliações e progressão adaptativa com IA**. O modelo **IRT 3PL** estima a habilidade a partir dos acertos e erros. As avaliações usam **Bayesian Knowledge Tracing (BKT)** e sinais de tempo, trocas de alternativa e confiança para acompanhar o domínio do conteúdo e orientar a progressão do nível 1 ao 5.
 
-## Subindo com Docker Compose
+## Como rodar localmente com Docker
 
-Defina `BLOCKLAB_JWT_SECRET` com um segredo aleatório de pelo menos 32 bytes no ambiente ou no arquivo local `.env`, ignorado pelo Git.
+O Docker Compose sobe três contêineres: `app` (Java + front-end), `postgres` (banco de dados) e `mailpit` (caixa de e-mail local). Você não precisa instalar Java, Maven nem PostgreSQL.
+
+### 1. Instale os pré-requisitos
+
+| Sistema | O que instalar |
+| --- | --- |
+| Windows 10/11 | [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/) com o backend WSL 2 e o [Git](https://git-scm.com/download/win) |
+| macOS (Intel ou Apple Silicon) | [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/) e o Git (`xcode-select --install`) |
+| Linux | [Docker Engine](https://docs.docker.com/engine/install/) com o plugin Compose e o Git |
+
+**Windows (PowerShell):**
+
+```powershell
+winget install -e --id Docker.DockerDesktop
+winget install -e --id Git.Git
+```
+
+Reinicie o computador se o instalador pedir e abra o Docker Desktop antes de seguir.
+
+**macOS (com [Homebrew](https://brew.sh)):**
 
 ```bash
-docker compose up -d --build
+brew install --cask docker
+open -a Docker
 ```
+
+**Linux (Ubuntu, Debian, Fedora e outras; script oficial do Docker):**
+
+```bash
+curl -fsSL https://get.docker.com -o get-docker.sh
+sudo sh get-docker.sh
+sudo usermod -aG docker "$USER"
+```
+
+Saia da sessão e entre de novo para usar `docker` sem `sudo`.
+
+Confira a instalação em qualquer sistema. O Compose precisa ser a versão 2 (`docker compose`, com espaço):
+
+```bash
+docker --version
+docker compose version
+```
+
+### 2. Clone o repositório
+
+```bash
+git clone https://github.com/caio-contursi/blockchain-learning.git
+cd blockchain-learning
+```
+
+### 3. Crie o `.env` com o segredo JWT
+
+A aplicação não inicia sem `BLOCKLAB_JWT_SECRET` com pelo menos 32 bytes. Os comandos abaixo copiam `.env.example` para `.env` e preenchem o segredo com 64 caracteres aleatórios. O `.env` fica fora do Git. Faça isso uma vez só: trocar o segredo encerra as sessões abertas.
+
+**Windows (PowerShell):**
+
+```powershell
+Copy-Item .env.example .env
+$bytes = New-Object byte[] 32
+[Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+$secret = -join ($bytes | ForEach-Object { $_.ToString('x2') })
+$envFile = Join-Path (Get-Location) '.env'
+$text = [IO.File]::ReadAllText($envFile) -replace '(?m)^BLOCKLAB_JWT_SECRET=[^\r\n]*', "BLOCKLAB_JWT_SECRET=$secret"
+[IO.File]::WriteAllText($envFile, $text)
+```
+
+**macOS e Linux:**
+
+```bash
+cp .env.example .env
+sed -i.bak "s/^BLOCKLAB_JWT_SECRET=.*/BLOCKLAB_JWT_SECRET=$(openssl rand -hex 32)/" .env && rm .env.bak
+```
+
+Confira que a linha ficou preenchida:
+
+```bash
+grep BLOCKLAB_JWT_SECRET .env
+```
+
+No PowerShell, use `Select-String BLOCKLAB_JWT_SECRET .env`.
+
+### 4. Suba a aplicação
+
+O comando é o mesmo nos três sistemas. A primeira vez leva alguns minutos, porque o Docker baixa as imagens e as dependências Maven. O `--wait` só termina quando o banco e a aplicação estão saudáveis.
+
+```bash
+docker compose up -d --build --wait
+```
+
+Abra:
 
 - **Aplicação Web + API Java:** http://localhost:8080
 - **Healthcheck Spring Actuator:** http://localhost:8080/actuator/health
 - **Caixa de entrada local do Mailpit:** http://localhost:8025
 - **PostgreSQL 16:** `localhost:5432` (`blocolab` / `blocolab`)
 
+Para conferir pelo terminal, `app` e `postgres` devem aparecer como `healthy` e o JSON da saúde deve trazer `"status":"UP"`:
+
+```bash
+docker compose ps
+curl http://localhost:8080/actuator/health
+```
+
+No PowerShell, use `curl.exe` em vez de `curl`.
+
+### 5. Comandos do dia a dia
+
+| Para | Comando |
+| --- | --- |
+| Ver os logs da aplicação | `docker compose logs -f app` |
+| Parar tudo (os dados ficam) | `docker compose down` |
+| Subir de novo | `docker compose up -d --wait` |
+| Atualizar para a versão mais nova | `git pull` e depois `docker compose up -d --build --wait` |
+| Apagar o banco e começar do zero | `docker compose down -v` (**apaga todas as contas e o progresso locais**) |
+
+### 6. Problemas comuns
+
+- **`BLOCKLAB_JWT_SECRET must contain at least 32 bytes` nos logs:** o `.env` não tem o segredo. Refaça o passo 3 e rode `docker compose up -d --wait`.
+- **Porta 8080 ou 5432 já em uso:** no `.env`, mude `APP_PORT` (e `PUBLIC_URL` para a mesma porta) ou `POSTGRES_PORT`. Depois rode `docker compose up -d --wait`.
+- **`Cannot connect to the Docker daemon` ou `dockerDesktopLinuxEngine`:** o Docker não está rodando. Abra o Docker Desktop (Windows e macOS) ou rode `sudo systemctl start docker` (Linux).
+- **Windows: o Docker Desktop não inicia e fala em WSL 2, `Virtual Machine Platform` ou `HCS_E_HYPERV_NOT_INSTALLED`:** a virtualização está desligada. Abra o PowerShell como administrador, rode `wsl --install --no-distribution` e reinicie o computador. Se continuar, ative a virtualização (Intel VT-x ou AMD-V/SVM) na BIOS/UEFI.
+- **`permission denied` no Linux:** sua conta ainda não está no grupo `docker`. Saia e entre de novo depois do `usermod`, ou use `sudo docker compose ...`.
+- **`container name "/blocolab-app" is already in use`:** outra cópia do BlockLab está rodando. Rode `docker compose down` na pasta dela. Todas as cópias usam o mesmo projeto Compose `bloco-lab` e o mesmo volume de banco, então rode uma de cada vez.
+
 **Nomes internos / Internal names.** Os identificadores de build e de armazenamento permanecem os mesmos, incluindo os pacotes Java, as credenciais padrão `blocolab` e o volume `postgres_data`.
 
 Veja o [guia de configuração de e-mail](SETUP-EMAIL.md) e o [roteiro de testes](TESTING.md).
+
+## Running locally with Docker (English)
+
+Docker Compose starts three containers: `app` (Java and the front end), `postgres` (the database) and `mailpit` (a local email inbox). You do not need Java, Maven or PostgreSQL on your machine.
+
+### 1. Install the prerequisites
+
+| System | What to install |
+| --- | --- |
+| Windows 10/11 | [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/) with the WSL 2 backend, and [Git](https://git-scm.com/download/win) |
+| macOS (Intel or Apple Silicon) | [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/) and Git (`xcode-select --install`) |
+| Linux | [Docker Engine](https://docs.docker.com/engine/install/) with the Compose plugin, and Git |
+
+**Windows (PowerShell):**
+
+```powershell
+winget install -e --id Docker.DockerDesktop
+winget install -e --id Git.Git
+```
+
+Restart if the installer asks you to, and open Docker Desktop before you continue.
+
+**macOS (with [Homebrew](https://brew.sh)):**
+
+```bash
+brew install --cask docker
+open -a Docker
+```
+
+**Linux (Ubuntu, Debian, Fedora and others; Docker's official script):**
+
+```bash
+curl -fsSL https://get.docker.com -o get-docker.sh
+sudo sh get-docker.sh
+sudo usermod -aG docker "$USER"
+```
+
+Log out and back in to run `docker` without `sudo`.
+
+Check the install on any system. Compose must be version 2 (`docker compose`, with a space):
+
+```bash
+docker --version
+docker compose version
+```
+
+### 2. Clone the repository
+
+```bash
+git clone https://github.com/caio-contursi/blockchain-learning.git
+cd blockchain-learning
+```
+
+### 3. Create `.env` with the JWT secret
+
+The app does not start unless `BLOCKLAB_JWT_SECRET` has at least 32 bytes. These commands copy `.env.example` to `.env` and fill in the secret with 64 random characters. Git ignores `.env`. Do this once: a new secret signs everyone out.
+
+**Windows (PowerShell):**
+
+```powershell
+Copy-Item .env.example .env
+$bytes = New-Object byte[] 32
+[Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+$secret = -join ($bytes | ForEach-Object { $_.ToString('x2') })
+$envFile = Join-Path (Get-Location) '.env'
+$text = [IO.File]::ReadAllText($envFile) -replace '(?m)^BLOCKLAB_JWT_SECRET=[^\r\n]*', "BLOCKLAB_JWT_SECRET=$secret"
+[IO.File]::WriteAllText($envFile, $text)
+```
+
+**macOS and Linux:**
+
+```bash
+cp .env.example .env
+sed -i.bak "s/^BLOCKLAB_JWT_SECRET=.*/BLOCKLAB_JWT_SECRET=$(openssl rand -hex 32)/" .env && rm .env.bak
+```
+
+Check that the line is filled in:
+
+```bash
+grep BLOCKLAB_JWT_SECRET .env
+```
+
+In PowerShell, use `Select-String BLOCKLAB_JWT_SECRET .env`.
+
+### 4. Start the app
+
+The command is the same on all three systems. The first run takes a few minutes while Docker downloads the images and the Maven dependencies. `--wait` returns only when the database and the app are healthy.
+
+```bash
+docker compose up -d --build --wait
+```
+
+Open:
+
+- **Web app and Java API:** http://localhost:8080
+- **Spring Actuator health check:** http://localhost:8080/actuator/health
+- **Local Mailpit inbox:** http://localhost:8025
+- **PostgreSQL 16:** `localhost:5432` (`blocolab` / `blocolab`)
+
+To check from the terminal, `app` and `postgres` should show `healthy`, and the health JSON should contain `"status":"UP"`:
+
+```bash
+docker compose ps
+curl http://localhost:8080/actuator/health
+```
+
+In PowerShell, use `curl.exe` instead of `curl`.
+
+### 5. Everyday commands
+
+| To | Command |
+| --- | --- |
+| Follow the app logs | `docker compose logs -f app` |
+| Stop everything (data is kept) | `docker compose down` |
+| Start again | `docker compose up -d --wait` |
+| Update to the latest version | `git pull`, then `docker compose up -d --build --wait` |
+| Delete the database and start over | `docker compose down -v` (**deletes every local account and all progress**) |
+
+### 6. Common problems
+
+- **`BLOCKLAB_JWT_SECRET must contain at least 32 bytes` in the logs:** `.env` has no secret. Repeat step 3, then run `docker compose up -d --wait`.
+- **Port 8080 or 5432 already in use:** in `.env`, change `APP_PORT` (and `PUBLIC_URL` to the same port) or `POSTGRES_PORT`. Then run `docker compose up -d --wait`.
+- **`Cannot connect to the Docker daemon` or `dockerDesktopLinuxEngine`:** Docker is not running. Open Docker Desktop (Windows and macOS) or run `sudo systemctl start docker` (Linux).
+- **Windows: Docker Desktop does not start and mentions WSL 2, `Virtual Machine Platform` or `HCS_E_HYPERV_NOT_INSTALLED`:** virtualization is off. Open PowerShell as administrator, run `wsl --install --no-distribution` and restart the computer. If it still fails, turn on virtualization (Intel VT-x or AMD-V/SVM) in the BIOS/UEFI.
+- **`permission denied` on Linux:** your account is not in the `docker` group yet. Log out and back in after `usermod`, or use `sudo docker compose ...`.
+- **`container name "/blocolab-app" is already in use`:** another copy of BlockLab is running. Run `docker compose down` in its folder. Every copy uses the same Compose project, `bloco-lab`, and the same database volume, so run one at a time.
+
+See the [email setup guide](SETUP-EMAIL.md) and the [testing guide](TESTING.md) (both in Portuguese).
 
 ## Conta com apelido e senha
 
