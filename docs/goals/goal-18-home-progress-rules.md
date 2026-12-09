@@ -36,9 +36,11 @@ Changes to account creation, the quiz questions, access gates and progress stora
 
 | ID | Check | Result | Build time |
 | --- | --- | --- | --- |
-| BIZ-01 | Manual | | |
-| BIZ-02 | Test | | |
-| ACC-01 | Test | | |
-| PLT-05 | Manual | | |
-| PLT-06 | Manual | | |
+| BIZ-01 | Manual | Met | 2026-12-09T20:08:42Z |
+| BIZ-02 | Test | Met | 2026-12-09T20:08:42Z |
+| ACC-01 | Test | Met | 2026-12-09T20:08:42Z |
+| PLT-05 | Manual | Met | 2026-12-09T20:08:42Z |
+| PLT-06 | Manual | Met | 2026-12-09T20:08:42Z |
+
+G4 (#137) approved at `1ae4c68`: coral://artifacts/bb0b629a32a6a7aa227bff0c507dfd5e293678efc601519bb115621de3b850fa
 

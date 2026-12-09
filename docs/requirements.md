@@ -35,12 +35,12 @@ This file lists what BlockLab must do, with one ID per requirement. Goals, tasks
 | PLT-04 | LGPD: collect only what is needed, and never ask for seed phrases, private keys, CPF or phone | Must | Manual | Review every form and the data stored | Not checked | |
 | PLT-05 | All text in Portuguese and English | Should | Manual | Switch the language on each page | Met | Goals 3 to 16 |
 | PLT-06 | Keyboard and screen-reader support | Should | Manual | The a11y smoke check in `src/test/e2e` | Met | Goal 5 |
-| BIZ-01 | Project business rules are documented in `docs/business-rules.md` and traceable to requirements and Accepted decisions | Must | Manual | Compare access, progress and assessment rules to their sources and check the Home visibility table | Not met | Goal 18, Operator request |
-| BIZ-02 | Home shows Retake (completed profile) and Continue (saved lesson, Lab or diagnostic activity) only to the signed-in learner who has that progress | Must | Test | Guest, empty account, profile-only, learning-only, both, sign-out and account switch | Not met | Goal 18, Operator decision #1122 |
+| BIZ-01 | Project business rules are documented in `docs/business-rules.md` and traceable to requirements and Accepted decisions | Must | Manual | Compare access, progress and assessment rules to their sources and check the Home visibility table | Met | Goal 18, Operator request |
+| BIZ-02 | Home shows Retake (completed profile) and Continue (saved lesson, Lab or diagnostic activity) only to the signed-in learner who has that progress | Must | Test | Guest, empty account, profile-only, learning-only, both, sign-out and account switch | Met | Goal 18, Operator decision #1122 |
 | DOC-01 | The README explains, in pt-BR and English, how to run BlockLab with Docker on Windows, macOS and Linux, with copy-paste commands | Should | Manual | Fresh clone, follow the README for your system, `/actuator/health` returns `UP` | Met | Goal 17. #130 fresh clone on Windows, Linux `.env` step in Debian, #131 approved |
 
 ## Backlog
 
 Ideas that came up during a goal and wait for their own goal. Give each one a proposed ID when it is added.
 
-- None yet.
+- TST-01 (proposed): `src/test/e2e/home-actions-smoke.cjs` registers 8 accounts per run, so a rerun within 15 minutes hits the 12-per-IP sign-up limit. Reuse the 4 accounts across both languages. From the Goal 18 G4 review (#137).
