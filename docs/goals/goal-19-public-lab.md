@@ -45,15 +45,17 @@ Scored diagnostic runs for guests, graded class tests, class completion for gues
 
 ## Requirement matrix (filled by the Reviewer at gate G4)
 
+G4 APPROVE (#144) at `f1f245b`. Full report: coral://artifacts/85216d5011af7c132ca7ce75c685d9e5a8395cf52c9ea0917e374a95d390d3a1
+
 | ID | Check | Result | Build time |
 | --- | --- | --- | --- |
-| ACC-02 | Test | | |
-| ACC-03 | Test | | |
-| ACC-04 | Test | | |
-| ACC-09 | Test | | |
-| PLT-07 | Test | | |
-| LAB-03 | Manual | | |
-| BIZ-01 | Manual | | |
-| BIZ-02 | Test | | |
-| PLT-05 | Manual | | |
-| PLT-06 | Manual | | |
+| ACC-02 | Test | Met: Lesson 1 opens without an account; invitations replace Finish class; 0 gated calls | 2026-12-10T02:21:23Z |
+| ACC-03 | Test | Met: Six workstations and aliases as guest and pre-diagnostic; 401/403 kept elsewhere | 2026-12-10T02:21:23Z |
+| ACC-04 | Test | Met: Step and workstation progress survive a reload | 2026-12-10T02:21:23Z |
+| ACC-09 | Test | Met: Merges once, idempotent, cleared locally, no leak to a second account | 2026-12-10T02:21:23Z |
+| PLT-07 | Test | Met: 14 invalid bodies get 400; mining burst 429, hash still 200; header spoofing does not bypass | 2026-12-10T02:21:23Z |
+| LAB-03 | Manual | Met: CREDITS.md MIT notice, README credits, credit in all six workstations | 2026-12-10T02:21:23Z |
+| BIZ-01 | Manual | Met: business-rules.md matches the code and decisions | 2026-12-10T02:21:23Z |
+| BIZ-02 | Test | Met: Retake/Continue visibility unchanged after the guest merge | 2026-12-10T02:21:23Z |
+| PLT-05 | Manual | Met: New copy present in pt-BR and en | 2026-12-10T02:21:23Z |
+| PLT-06 | Manual | Met: Keyboard focus, accessible names and descriptions, live status | 2026-12-10T02:21:23Z |

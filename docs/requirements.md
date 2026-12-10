@@ -11,18 +11,18 @@ This file lists what BlockLab must do, with one ID per requirement. Goals, tasks
 | ID | Requirement | Priority | Check | How to check | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
 | ACC-01 | Visitors take the initial profile quiz without an account | Must | Test | Open `#comecar` in a private window | Met | Goal 4 |
-| ACC-02 | Visitors open Lesson 1 without an account | Must | Test | Open Lesson 1 in a private window | Not met | Sign-in required since Goal 12 |
-| ACC-03 | Visitors use the six simulators without an account | Must | Test | Open each `#lab-*` route and `/api/rea/**` without a token | Not met | Sign-in required since Goal 12 |
-| ACC-04 | Visitor progress is saved in the browser | Must | Test | Finish a step as a visitor, reload, progress is still there | Not checked | Needs ACC-02 and ACC-03 first |
+| ACC-02 | Visitors open Lesson 1 without an account | Must | Test | Open Lesson 1 in a private window | Met | Goal 19, Operator decision #1121 |
+| ACC-03 | Visitors use the six simulators without an account | Must | Test | Open each `#lab-*` route and `/api/rea/**` without a token | Met | Goal 19, Operator decision #1121 |
+| ACC-04 | Visitor progress is saved in the browser | Must | Test | Finish a step as a visitor, reload, progress is still there | Met | Goal 19 |
 | ACC-05 | Sign-up asks for email, full name, nickname and a strong password | Must | Test | The sign-up form shows the four fields | Partly met | Nickname and password by default, email behind a flag |
 | ACC-06 | The account works at once, without email confirmation | Must | Test | Sign up, then sign in right away | Met | Goal 7 |
 | ACC-07 | Strong password: 10 or more characters, upper and lower case, digit, symbol, not a common password | Must | Test | Automated test | Met | Goal 3 |
 | ACC-08 | The header shows the nickname | Must | Manual | Sign in and look at the header | Met | Goal 3 |
-| ACC-09 | Visitor progress merges into the account at sign-in | Must | Test | Make progress as a visitor, sign in, progress is kept | Partly met | The merge exists, but visitors can no longer reach most content |
+| ACC-09 | Visitor progress merges into the account at sign-in | Must | Test | Make progress as a visitor, sign in, progress is kept | Met | Goal 19; progress saves before the first diagnostic |
 | ACC-10 | Sign in with email and password | Must | Test | Sign in with an email address | Partly met | Off by default (`BLOCKLAB_EMAIL_LOGIN_ENABLED`) |
 | LAB-01 | Six workstations: SHA-256 hash, block and PoW mining, 5-block chain, peers A, B and C, tokens, coinbase and balances | Must | Manual | Open each workstation | Met | Works, but behind sign-in. Goal 5 |
 | LAB-02 | 18 practical tests across the workstations | Must | Manual | Count the practical tests in the Lab | Not checked | The repo has 7 classes with adaptive tests |
-| LAB-03 | Credit and MIT license notice for Anders Brownworth's Blockchain Demo | Must | Manual | README and `docs/CREDITS.md` carry the credit and the license notice | Partly met | `CREDITS.md` has no license notice |
+| LAB-03 | Credit and MIT license notice for Anders Brownworth's Blockchain Demo | Must | Manual | README and `docs/CREDITS.md` carry the credit and the license notice | Met | Goal 19, verbatim MIT notice in `docs/CREDITS.md` |
 | ASM-01 | Adaptive assessments need a signed-in session | Must | Test | Call the assessment API without a token and get `401` | Met | Goal 12 |
 | ASM-02 | 3PL IRT estimates ability from right and wrong answers | Must | Test | Unit test of the estimator | Met | Goal 6 |
 | ASM-03 | Bayesian Knowledge Tracing tracks mastery per topic | Must | Test | Unit test | Met | Goal 6 |
@@ -35,7 +35,7 @@ This file lists what BlockLab must do, with one ID per requirement. Goals, tasks
 | PLT-04 | LGPD: collect only what is needed, and never ask for seed phrases, private keys, CPF or phone | Must | Manual | Review every form and the data stored | Not checked | |
 | PLT-05 | All text in Portuguese and English | Should | Manual | Switch the language on each page | Met | Goals 3 to 16 |
 | PLT-06 | Keyboard and screen-reader support | Should | Manual | The a11y smoke check in `src/test/e2e` | Met | Goal 5 |
-| PLT-07 | The public simulator API validates request size and limits request rate per client | Must | Test | Oversized `/api/rea/**` body gets 400; a burst over the limit gets 429 | Not met | Goal 19, needed once `/api/rea/**` is public |
+| PLT-07 | The public simulator API validates request size and limits request rate per client | Must | Test | Oversized `/api/rea/**` body gets 400; a burst over the limit gets 429 | Met | Goal 19: 400 on oversized bodies, 40 mines and 1,200 other POSTs per address per minute |
 | BIZ-01 | Project business rules are documented in `docs/business-rules.md` and traceable to requirements and Accepted decisions | Must | Manual | Compare access, progress and assessment rules to their sources and check the Home visibility table | Met | Goal 18, Operator request |
 | BIZ-02 | Home shows Retake (completed profile) and Continue (saved lesson, Lab or diagnostic activity) only to the signed-in learner who has that progress | Must | Test | Guest, empty account, profile-only, learning-only, both, sign-out and account switch | Met | Goal 18, Operator decision #1122 |
 | DOC-01 | The README explains, in pt-BR and English, how to run BlockLab with Docker on Windows, macOS and Linux, with copy-paste commands | Should | Manual | Fresh clone, follow the README for your system, `/actuator/health` returns `UP` | Met | Goal 17. #130 fresh clone on Windows, Linux `.env` step in Debian, #131 approved |
