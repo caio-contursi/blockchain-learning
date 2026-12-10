@@ -356,15 +356,15 @@ class BlocoLabIntegrationTest {
 
     @Test
     void shouldAllowGuestLabsAndProtectAccountRoutesWithEmailSignIn() throws Exception {
-        // Os simuladores do Laboratório exigem sessão.
+        // Os simuladores do Laboratório são públicos desde o Goal 19 (ACC-03).
         for (String lab : List.of("block", "chain", "distributed", "tokens", "coinbase")) {
             mockMvc.perform(get("/api/rea/" + lab + "/default"))
-                    .andExpect(status().isUnauthorized());
+                    .andExpect(status().isOk());
         }
         mockMvc.perform(post("/api/rea/hash")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"text\":\"BlockLab\"}"))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isOk());
 
         mockMvc.perform(get("/api/assessments/sessions/" + UUID.randomUUID() + "/dashboard"))
                 .andExpect(status().isUnauthorized());
@@ -405,19 +405,20 @@ class BlocoLabIntegrationTest {
                 .andExpect(jsonPath("$.questions.length()").value(6));
     }
 
+    // Covers: ACC-03, ACC-09 (Goal 19: progress and the simulators no longer wait for the diagnostic)
     @Test
-    void shouldLockLabProgressAndAssessmentApisUntilTheFirstDiagnosticIsCompleted() throws Exception {
+    void shouldSaveProgressButLockClassAndAssessmentApisUntilTheFirstDiagnosticIsCompleted() throws Exception {
         AuthResponse learner = registerAndConfirm("diagnostic-gate-" + UUID.randomUUID() + "@example.test");
         String auth = bearer(learner);
         UUID session = learner.user().learnerSessionId();
 
         mockMvc.perform(get("/api/progress").header(HttpHeaders.AUTHORIZATION, auth))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("FIRST_DIAGNOSTIC_REQUIRED"));
+                .andExpect(status().isOk());
         mockMvc.perform(post("/api/progress/merge").header(HttpHeaders.AUTHORIZATION, auth)
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("FIRST_DIAGNOSTIC_REQUIRED"));
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/rea/block/default").header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isOk());
         mockMvc.perform(get("/api/lab-classes/completed").header(HttpHeaders.AUTHORIZATION, auth))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FIRST_DIAGNOSTIC_REQUIRED"));

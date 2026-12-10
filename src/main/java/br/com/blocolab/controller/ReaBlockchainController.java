@@ -11,6 +11,7 @@ import br.com.blocolab.service.ReaBlockchainService.EvaluatedChainResponse;
 import br.com.blocolab.service.ReaBlockchainService.SingleBlockInspectRequest;
 import br.com.blocolab.service.ReaBlockchainService.SingleBlockMineRequest;
 import br.com.blocolab.service.ReaBlockchainService.SingleBlockResponse;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -28,7 +29,7 @@ public class ReaBlockchainController {
     }
 
     @PostMapping("/hash")
-    public AvalancheHashResponse evaluateHash(@RequestBody AvalancheHashRequest request) {
+    public AvalancheHashResponse evaluateHash(@Valid @RequestBody AvalancheHashRequest request) {
         return reaService.evaluateHashAvalanche(request.text(), request.referenceHash());
     }
 
@@ -38,13 +39,13 @@ public class ReaBlockchainController {
     }
 
     @PostMapping("/block/inspect")
-    public SingleBlockResponse inspectBlock(@RequestBody SingleBlockInspectRequest request) {
+    public SingleBlockResponse inspectBlock(@Valid @RequestBody SingleBlockInspectRequest request) {
         int diff = request.difficulty() != null ? request.difficulty() : ReaBlockchainService.DEFAULT_DIFFICULTY;
         return reaService.inspectSingleBlock(request.blockNumber(), request.nonce(), request.data(), diff);
     }
 
     @PostMapping("/block/mine")
-    public SingleBlockResponse mineBlock(@RequestBody SingleBlockMineRequest request) {
+    public SingleBlockResponse mineBlock(@Valid @RequestBody SingleBlockMineRequest request) {
         int diff = request.difficulty() != null ? request.difficulty() : ReaBlockchainService.DEFAULT_DIFFICULTY;
         return reaService.mineSingleBlock(request.blockNumber(), request.data(), diff);
     }
@@ -55,14 +56,14 @@ public class ReaBlockchainController {
     }
 
     @PostMapping("/chain/evaluate")
-    public EvaluatedChainResponse evaluateChain(@RequestBody ChainEvaluateRequest request) {
+    public EvaluatedChainResponse evaluateChain(@Valid @RequestBody ChainEvaluateRequest request) {
         int diff = request.difficulty() != null ? request.difficulty() : ReaBlockchainService.DEFAULT_DIFFICULTY;
         boolean balances = Boolean.TRUE.equals(request.enforceBalances());
         return reaService.evaluateChain(request.blocks(), diff, balances);
     }
 
     @PostMapping("/chain/mine")
-    public EvaluatedChainResponse mineChainBlock(@RequestBody ChainMineRequest request) {
+    public EvaluatedChainResponse mineChainBlock(@Valid @RequestBody ChainMineRequest request) {
         int diff = request.difficulty() != null ? request.difficulty() : ReaBlockchainService.DEFAULT_DIFFICULTY;
         boolean cascade = Boolean.TRUE.equals(request.cascade());
         boolean balances = Boolean.TRUE.equals(request.enforceBalances());
@@ -85,7 +86,7 @@ public class ReaBlockchainController {
     }
 
     @PostMapping("/distributed/evaluate")
-    public DistributedEvaluationResponse evaluateDistributed(@RequestBody DistributedEvaluateRequest request) {
+    public DistributedEvaluationResponse evaluateDistributed(@Valid @RequestBody DistributedEvaluateRequest request) {
         int diff = request.difficulty() != null ? request.difficulty() : ReaBlockchainService.DEFAULT_DIFFICULTY;
         boolean balances = Boolean.TRUE.equals(request.enforceBalances());
         return reaService.evaluateDistributed(request.peers(), diff, balances);

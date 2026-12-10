@@ -9,7 +9,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.UUID;
 
-/** Enforces the required first diagnostic before lab progress and adaptive assessments are accessed. */
+/** Enforces the required first diagnostic before class completion, class tests and adaptive assessments. Lab progress and the simulators stay open (Goal 19). */
 @Service
 @Transactional(readOnly = true)
 public class FirstDiagnosticAccess {

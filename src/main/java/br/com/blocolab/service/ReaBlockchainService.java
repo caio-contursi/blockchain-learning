@@ -5,6 +5,10 @@ import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PostConstruct;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -24,6 +28,14 @@ public class ReaBlockchainService {
     public static final String GENESIS_HASH = "0".repeat(64);
     public static final int DEFAULT_DIFFICULTY = 4;
     private static final int MAX_MINE_ATTEMPTS = 2_500_000;
+    // PLT-07 request caps for the public simulator API, set above what the Lab sends
+    // (8 blocks, 5 peers, 2,000-character hash text, 1,500-character block data).
+    static final int MAX_BLOCKS = 12;
+    static final int MAX_PEERS = 6;
+    static final int MAX_TXS = 50;
+    static final int MAX_TEXT = 5_000;
+    static final int MAX_DATA = 2_000;
+    static final int MAX_FIELD = 128;
 
     private final ObjectMapper objectMapper;
 
@@ -545,13 +557,14 @@ public class ReaBlockchainService {
     ) {
     }
 
-    public record CoinbaseItem(String amount, String to) {
+    public record CoinbaseItem(@Size(max = MAX_FIELD) String amount, @Size(max = MAX_FIELD) String to) {
     }
 
-    public record TxItem(String amount, String from, String to) {
+    public record TxItem(@Size(max = MAX_FIELD) String amount, @Size(max = MAX_FIELD) String from,
+                         @Size(max = MAX_FIELD) String to) {
     }
 
-    public record AvalancheHashRequest(String text, String referenceHash) {
+    public record AvalancheHashRequest(@Size(max = MAX_TEXT) String text, @Size(max = MAX_FIELD) String referenceHash) {
     }
 
     public record AvalancheHashResponse(
@@ -563,10 +576,11 @@ public class ReaBlockchainService {
     ) {
     }
 
-    public record SingleBlockInspectRequest(long blockNumber, long nonce, String data, Integer difficulty) {
+    public record SingleBlockInspectRequest(long blockNumber, long nonce, @Size(max = MAX_DATA) String data,
+                                            Integer difficulty) {
     }
 
-    public record SingleBlockMineRequest(long blockNumber, String data, Integer difficulty) {
+    public record SingleBlockMineRequest(long blockNumber, @Size(max = MAX_DATA) String data, Integer difficulty) {
     }
 
     public record SingleBlockResponse(
@@ -586,10 +600,10 @@ public class ReaBlockchainService {
     public record EditableChainBlock(
             long blockNumber,
             long nonce,
-            String previousHash,
-            String data,
-            CoinbaseItem coinbase,
-            List<TxItem> txs
+            @Size(max = MAX_FIELD) String previousHash,
+            @Size(max = MAX_DATA) String data,
+            @Valid CoinbaseItem coinbase,
+            @Size(max = MAX_TXS) List<@Valid @NotNull TxItem> txs
     ) {
     }
 
@@ -620,14 +634,14 @@ public class ReaBlockchainService {
     }
 
     public record ChainEvaluateRequest(
-            List<EditableChainBlock> blocks,
+            @NotEmpty @Size(max = MAX_BLOCKS) List<@Valid @NotNull EditableChainBlock> blocks,
             Integer difficulty,
             Boolean enforceBalances
     ) {
     }
 
     public record ChainMineRequest(
-            List<EditableChainBlock> blocks,
+            @NotEmpty @Size(max = MAX_BLOCKS) List<@Valid @NotNull EditableChainBlock> blocks,
             int targetIndex,
             Boolean cascade,
             Integer difficulty,
@@ -648,14 +662,14 @@ public class ReaBlockchainService {
     }
 
     public record PeerInput(
-            String peerId,
-            String peerName,
-            List<EditableChainBlock> blocks
+            @Size(max = MAX_FIELD) String peerId,
+            @Size(max = MAX_FIELD) String peerName,
+            @NotEmpty @Size(max = MAX_BLOCKS) List<@Valid @NotNull EditableChainBlock> blocks
     ) {
     }
 
     public record DistributedEvaluateRequest(
-            List<PeerInput> peers,
+            @NotEmpty @Size(max = MAX_PEERS) List<@Valid @NotNull PeerInput> peers,
             Integer difficulty,
             Boolean enforceBalances
     ) {
