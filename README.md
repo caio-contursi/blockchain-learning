@@ -265,6 +265,230 @@ In PowerShell, use `curl.exe` instead of `curl`.
 
 See the [email setup guide](SETUP-EMAIL.md) and the [testing guide](TESTING.md) (both in Portuguese).
 
+## Swagger / API
+
+Use o Swagger para testar a API com um token JWT. Ele fica só em `http://localhost:8088/swagger-ui`, aberto apenas neste computador. Em `http://localhost:8080/swagger-ui` a resposta é `404`, de propósito. O passo a passo cria **duas contas**, porque o direito de Administrador vem da lista `BLOCKLAB_ADMIN_NICKNAMES` do `.env`, lida a cada chamada: quem entra na lista deixa de ter um token de usuário comum para mostrar o `403`. As senhas abaixo são exemplos: troque por outras e nunca use senhas reais.
+
+**1. Suba a aplicação** (como no passo 4 do tutorial acima):
+
+```bash
+docker compose up -d --build --wait
+```
+
+**2. Abra o Swagger:** `http://localhost:8088/swagger-ui`.
+
+**3. Cadastre duas contas.** A futura Administradora (`prof_ana`; evite apelidos reservados como `admin`, `root` ou `staff`) e um usuário comum (`aluno_beto`). Cada chamada responde `202`. Faça isso antes do passo 4: um apelido já listado como administrador não pode ser cadastrado.
+
+**Windows (cmd):**
+
+```bat
+curl.exe -X POST http://localhost:8088/api/auth/register -H "Content-Type: application/json" -d "{\"nickname\":\"prof_ana\",\"password\":\"Senha-Forte-2026!x\"}"
+curl.exe -X POST http://localhost:8088/api/auth/register -H "Content-Type: application/json" -d "{\"nickname\":\"aluno_beto\",\"password\":\"Outra-Senha-2026!y\"}"
+```
+
+**Windows (PowerShell):**
+
+```powershell
+$json = 'application/json'
+Invoke-RestMethod -Method Post -Uri http://localhost:8088/api/auth/register -ContentType $json -Body '{"nickname":"prof_ana","password":"Senha-Forte-2026!x"}'
+Invoke-RestMethod -Method Post -Uri http://localhost:8088/api/auth/register -ContentType $json -Body '{"nickname":"aluno_beto","password":"Outra-Senha-2026!y"}'
+```
+
+**macOS e Linux:**
+
+```bash
+curl -s -X POST http://localhost:8088/api/auth/register -H 'Content-Type: application/json' -d '{"nickname":"prof_ana","password":"Senha-Forte-2026!x"}'
+curl -s -X POST http://localhost:8088/api/auth/register -H 'Content-Type: application/json' -d '{"nickname":"aluno_beto","password":"Outra-Senha-2026!y"}'
+```
+
+**4. Torne `prof_ana` administradora.** Abra o `.env` e deixe só o apelido dela na linha `BLOCKLAB_ADMIN_NICKNAMES=prof_ana`. Depois recrie o contêiner (em qualquer sistema):
+
+```bash
+docker compose up -d --wait
+```
+
+**5. Entre com as duas contas.** A resposta traz `{"token": "...", "user": {...}}`. Guarde os dois tokens em variáveis.
+
+**Windows (cmd):** o `cmd` não lê JSON. Rode os dois comandos, copie o valor de `token` de cada resposta e cole nos `set`:
+
+```bat
+curl.exe -X POST http://localhost:8088/api/auth/login -H "Content-Type: application/json" -d "{\"nickname\":\"prof_ana\",\"password\":\"Senha-Forte-2026!x\"}"
+curl.exe -X POST http://localhost:8088/api/auth/login -H "Content-Type: application/json" -d "{\"nickname\":\"aluno_beto\",\"password\":\"Outra-Senha-2026!y\"}"
+set ADMIN_TOKEN=cole-o-token-de-prof_ana
+set USER_TOKEN=cole-o-token-de-aluno_beto
+```
+
+**Windows (PowerShell):**
+
+```powershell
+$admin = (Invoke-RestMethod -Method Post -Uri http://localhost:8088/api/auth/login -ContentType $json -Body '{"nickname":"prof_ana","password":"Senha-Forte-2026!x"}').token
+$user  = (Invoke-RestMethod -Method Post -Uri http://localhost:8088/api/auth/login -ContentType $json -Body '{"nickname":"aluno_beto","password":"Outra-Senha-2026!y"}').token
+```
+
+**macOS e Linux:**
+
+```bash
+ADMIN_TOKEN=$(curl -s -X POST http://localhost:8088/api/auth/login -H 'Content-Type: application/json' -d '{"nickname":"prof_ana","password":"Senha-Forte-2026!x"}' | sed -E 's/.*"token":"([^"]+)".*/\1/')
+USER_TOKEN=$(curl -s -X POST http://localhost:8088/api/auth/login -H 'Content-Type: application/json' -d '{"nickname":"aluno_beto","password":"Outra-Senha-2026!y"}' | sed -E 's/.*"token":"([^"]+)".*/\1/')
+```
+
+**6. Autorize no Swagger.** Na página, clique em **Authorize**, cole o token de `prof_ana` (sem escrever `Bearer `) e confirme. Agora **Try it out** nas rotas `/api/admin/**` e `/api/auth/me` usa esse token.
+
+**7. Crie uma conta Dev** com o token de Administradora. A resposta é `201`. No Swagger, use `POST /api/admin/devs`. No terminal:
+
+**Windows (cmd):**
+
+```bat
+curl.exe -i -X POST http://localhost:8088/api/admin/devs -H "Authorization: Bearer %ADMIN_TOKEN%" -H "Content-Type: application/json" -d "{\"nickname\":\"dev_carla\",\"password\":\"Dev-Senha-2026!z\"}"
+```
+
+**Windows (PowerShell):**
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://localhost:8088/api/admin/devs -Headers @{ Authorization = "Bearer $admin" } -ContentType $json -Body '{"nickname":"dev_carla","password":"Dev-Senha-2026!z"}'
+```
+
+**macOS e Linux:**
+
+```bash
+curl -i -X POST http://localhost:8088/api/admin/devs -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' -d '{"nickname":"dev_carla","password":"Dev-Senha-2026!z"}'
+```
+
+**8. Repita a chamada com o token do usuário comum.** A resposta é `403`: só a Administradora cria Devs. Troque o apelido (por exemplo, `dev_dora`) para ver o `403` e não um erro de apelido repetido.
+
+**Windows (cmd):**
+
+```bat
+curl.exe -i -X POST http://localhost:8088/api/admin/devs -H "Authorization: Bearer %USER_TOKEN%" -H "Content-Type: application/json" -d "{\"nickname\":\"dev_dora\",\"password\":\"Dev-Senha-2026!z\"}"
+```
+
+**Windows (PowerShell):**
+
+```powershell
+try { Invoke-RestMethod -Method Post -Uri http://localhost:8088/api/admin/devs -Headers @{ Authorization = "Bearer $user" } -ContentType $json -Body '{"nickname":"dev_dora","password":"Dev-Senha-2026!z"}' }
+catch { $_.Exception.Response.StatusCode.value__ }
+```
+
+**macOS e Linux:**
+
+```bash
+curl -i -X POST http://localhost:8088/api/admin/devs -H "Authorization: Bearer $USER_TOKEN" -H 'Content-Type: application/json' -d '{"nickname":"dev_dora","password":"Dev-Senha-2026!z"}'
+```
+
+Para apagar as contas de teste depois, veja `scripts/clean-slate.sh --confirm` na seção do painel da turma.
+
+## Swagger / API (English)
+
+Use Swagger to try the API with a JWT. It lives only at `http://localhost:8088/swagger-ui`, open on this computer only. `http://localhost:8080/swagger-ui` answers `404` by design. The steps create **two accounts**, because Admin rights come from the `BLOCKLAB_ADMIN_NICKNAMES` list in `.env`, read on every request: an account added to that list no longer has a plain-user token left to show the `403`. The passwords below are examples: use your own, and never real ones.
+
+**1. Start the app** (as in step 4 of the tutorial above):
+
+```bash
+docker compose up -d --build --wait
+```
+
+**2. Open Swagger:** `http://localhost:8088/swagger-ui`.
+
+**3. Register two accounts.** The future Admin (`prof_ana`; avoid reserved nicknames such as `admin`, `root` or `staff`) and a plain User (`aluno_beto`). Each call answers `202`. Do this before step 4: a nickname that is already listed as an admin cannot be registered.
+
+**Windows (cmd):**
+
+```bat
+curl.exe -X POST http://localhost:8088/api/auth/register -H "Content-Type: application/json" -d "{\"nickname\":\"prof_ana\",\"password\":\"Senha-Forte-2026!x\"}"
+curl.exe -X POST http://localhost:8088/api/auth/register -H "Content-Type: application/json" -d "{\"nickname\":\"aluno_beto\",\"password\":\"Outra-Senha-2026!y\"}"
+```
+
+**Windows (PowerShell):**
+
+```powershell
+$json = 'application/json'
+Invoke-RestMethod -Method Post -Uri http://localhost:8088/api/auth/register -ContentType $json -Body '{"nickname":"prof_ana","password":"Senha-Forte-2026!x"}'
+Invoke-RestMethod -Method Post -Uri http://localhost:8088/api/auth/register -ContentType $json -Body '{"nickname":"aluno_beto","password":"Outra-Senha-2026!y"}'
+```
+
+**macOS and Linux:**
+
+```bash
+curl -s -X POST http://localhost:8088/api/auth/register -H 'Content-Type: application/json' -d '{"nickname":"prof_ana","password":"Senha-Forte-2026!x"}'
+curl -s -X POST http://localhost:8088/api/auth/register -H 'Content-Type: application/json' -d '{"nickname":"aluno_beto","password":"Outra-Senha-2026!y"}'
+```
+
+**4. Make `prof_ana` an Admin.** Open `.env` and set only her nickname: `BLOCKLAB_ADMIN_NICKNAMES=prof_ana`. Then recreate the container (on any system):
+
+```bash
+docker compose up -d --wait
+```
+
+**5. Sign in with both accounts.** The reply is `{"token": "...", "user": {...}}`. Keep both tokens in variables.
+
+**Windows (cmd):** `cmd` cannot read JSON. Run both commands, copy the `token` value from each reply and paste it into the `set` lines:
+
+```bat
+curl.exe -X POST http://localhost:8088/api/auth/login -H "Content-Type: application/json" -d "{\"nickname\":\"prof_ana\",\"password\":\"Senha-Forte-2026!x\"}"
+curl.exe -X POST http://localhost:8088/api/auth/login -H "Content-Type: application/json" -d "{\"nickname\":\"aluno_beto\",\"password\":\"Outra-Senha-2026!y\"}"
+set ADMIN_TOKEN=paste-the-token-of-prof_ana
+set USER_TOKEN=paste-the-token-of-aluno_beto
+```
+
+**Windows (PowerShell):**
+
+```powershell
+$admin = (Invoke-RestMethod -Method Post -Uri http://localhost:8088/api/auth/login -ContentType $json -Body '{"nickname":"prof_ana","password":"Senha-Forte-2026!x"}').token
+$user  = (Invoke-RestMethod -Method Post -Uri http://localhost:8088/api/auth/login -ContentType $json -Body '{"nickname":"aluno_beto","password":"Outra-Senha-2026!y"}').token
+```
+
+**macOS and Linux:**
+
+```bash
+ADMIN_TOKEN=$(curl -s -X POST http://localhost:8088/api/auth/login -H 'Content-Type: application/json' -d '{"nickname":"prof_ana","password":"Senha-Forte-2026!x"}' | sed -E 's/.*"token":"([^"]+)".*/\1/')
+USER_TOKEN=$(curl -s -X POST http://localhost:8088/api/auth/login -H 'Content-Type: application/json' -d '{"nickname":"aluno_beto","password":"Outra-Senha-2026!y"}' | sed -E 's/.*"token":"([^"]+)".*/\1/')
+```
+
+**6. Authorize in Swagger.** On the page, click **Authorize**, paste `prof_ana`'s token (without typing `Bearer `) and confirm. **Try it out** on the `/api/admin/**` and `/api/auth/me` routes now uses that token.
+
+**7. Create a Dev account** with the Admin token. The reply is `201`. In Swagger, use `POST /api/admin/devs`. In a terminal:
+
+**Windows (cmd):**
+
+```bat
+curl.exe -i -X POST http://localhost:8088/api/admin/devs -H "Authorization: Bearer %ADMIN_TOKEN%" -H "Content-Type: application/json" -d "{\"nickname\":\"dev_carla\",\"password\":\"Dev-Senha-2026!z\"}"
+```
+
+**Windows (PowerShell):**
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://localhost:8088/api/admin/devs -Headers @{ Authorization = "Bearer $admin" } -ContentType $json -Body '{"nickname":"dev_carla","password":"Dev-Senha-2026!z"}'
+```
+
+**macOS and Linux:**
+
+```bash
+curl -i -X POST http://localhost:8088/api/admin/devs -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' -d '{"nickname":"dev_carla","password":"Dev-Senha-2026!z"}'
+```
+
+**8. Repeat the call with the plain User's token.** The reply is `403`: only an Admin creates Devs. Change the nickname (for example `dev_dora`) so you see the `403` and not a taken-nickname error.
+
+**Windows (cmd):**
+
+```bat
+curl.exe -i -X POST http://localhost:8088/api/admin/devs -H "Authorization: Bearer %USER_TOKEN%" -H "Content-Type: application/json" -d "{\"nickname\":\"dev_dora\",\"password\":\"Dev-Senha-2026!z\"}"
+```
+
+**Windows (PowerShell):**
+
+```powershell
+try { Invoke-RestMethod -Method Post -Uri http://localhost:8088/api/admin/devs -Headers @{ Authorization = "Bearer $user" } -ContentType $json -Body '{"nickname":"dev_dora","password":"Dev-Senha-2026!z"}' }
+catch { $_.Exception.Response.StatusCode.value__ }
+```
+
+**macOS and Linux:**
+
+```bash
+curl -i -X POST http://localhost:8088/api/admin/devs -H "Authorization: Bearer $USER_TOKEN" -H 'Content-Type: application/json' -d '{"nickname":"dev_dora","password":"Dev-Senha-2026!z"}'
+```
+
+To delete the test accounts afterwards, see `scripts/clean-slate.sh --confirm` in the class panel section.
+
 ## Conta com apelido e senha
 
 - **Padrão.** Quem chega cria a conta só com apelido e senha (a senha segue a regra forte de sempre) e entra na hora, sem e-mail. `POST /api/auth/register` aceita `{nickname, password}` e `POST /api/auth/login` aceita `{nickname, password}`; apelido ou senha errados dão a mesma resposta `401`, e o limite de tentativas continua.
