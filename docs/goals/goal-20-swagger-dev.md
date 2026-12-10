@@ -14,7 +14,7 @@
   - A Dev has the same rights as an Admin on every `/api/admin/**` endpoint, with two exceptions:
     - Only an Admin creates Devs (ACC-12).
     - A Dev cannot reset an Admin's password (403). Otherwise a Dev could take over an Admin and raise its own rights.
-  - Dev accounts are left out of the class counts, like Admins (Decision 15).
+  - Dev accounts are left out of the class counts, like Admins (Decision 15), in both `ClassProgressReportService` and `ClassCompletionService.finishedLearnersByClass()`.
   - `/api/auth/me` and the login response include `role` (`USER`, `DEV` or `ADMIN`).
 - **ACC-12:** `POST /api/admin/devs` with `{ "nickname", "password", "fullName"? }` creates a Dev account.
   - The same nickname and password rules as sign-up apply: reserved and taken nicknames get a 400 `FieldError`, like `/api/auth/register`.
@@ -35,12 +35,14 @@
 - **DOC-02:** the README (pt-BR, then English) has a "Swagger / API" section with the exact commands for Windows cmd, Windows PowerShell, macOS and Linux:
   1. Start the stack.
   2. Open Swagger.
-  3. Register a User.
-  4. Make that account an Admin: set `BLOCKLAB_ADMIN_NICKNAMES` in `.env`, then run `docker compose up -d`.
-  5. Log in.
-  6. Authorize.
-  7. Create a Dev.
-  8. Show the User's token getting 403.
+  3. Register two accounts: the future Admin (a nickname that is not reserved, so not `admin`) and a separate User.
+  4. Put only the Admin's nickname in `BLOCKLAB_ADMIN_NICKNAMES` in `.env`, then run `docker compose up -d`.
+  5. Log in as both and keep `<admin token>` and `<user token>`.
+  6. Authorize in Swagger with the Admin token.
+  7. Create a Dev with the Admin token (201).
+  8. Make the same call with the User token (403).
+
+  Two accounts are needed because Admin rights are read from `BLOCKLAB_ADMIN_NICKNAMES` on every request: an account promoted to Admin has no User token left to show the 403.
 
   It covers both the Swagger UI clicks and the terminal commands (`curl.exe` on cmd, `Invoke-RestMethod` on PowerShell, `curl` on macOS and Linux). DOC-01 still holds.
 - **BIZ-01:** `docs/business-rules.md` has the role rules (User, Dev, Admin; who creates whom; the password-reset exception; Swagger on 127.0.0.1 only).
@@ -66,7 +68,7 @@
 - [ ] **Swagger:**
   - Add `org.springdoc:springdoc-openapi-starter-webmvc-ui` (2.8.x, for Boot 3.4).
   - OpenAPI config: title, version, `bearerAuth`, and the paths to match.
-  - The second connector, plus a docs-port filter that sends 404 for the Swagger paths off 8088 and for non-docs paths on 8088.
+  - The second connector, plus a docs-port filter keyed on `request.getLocalPort()`, never the `Host` header. It sends 404 for `/swagger-ui`, `/swagger-ui.html`, `/swagger-ui/**`, `/v3/api-docs` and `/v3/api-docs/**` off 8088, and for non-docs paths on 8088.
   - Schema annotations on the four auth/Dev endpoints.
   - In compose: the port mapping and `BLOCKLAB_SWAGGER_PORT`. In `.env.example`: `SWAGGER_PORT`.
   - Tests:
@@ -76,7 +78,7 @@
     - `/api/status` on the docs port gives 200.
 
   (API-01)
-- [ ] **Docs:** `docs/business-rules.md` role rules, the new rows in `requirements.md`, and a decisions row when the goal closes. (BIZ-01)
+- [ ] **Docs:** `docs/business-rules.md` role rules and a decisions row when the goal closes. The four new rows (ACC-11, ACC-12, API-01, DOC-02) are already in `requirements.md` as Not met (G2 #146). (BIZ-01)
 - [ ] **README (Helper):** the DOC-02 section in both languages, from the endpoint shapes above. After the rebuild, the Helper runs the commands on its own OS (PowerShell and cmd) and reports the output, with no secrets. (DOC-02)
 - [ ] **Verify:**
   - Rebuild :8080 and :8088.
