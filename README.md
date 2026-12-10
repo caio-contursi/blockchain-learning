@@ -301,7 +301,7 @@ curl -s -X POST http://localhost:8088/api/auth/register -H 'Content-Type: applic
 curl -s -X POST http://localhost:8088/api/auth/register -H 'Content-Type: application/json' -d '{"nickname":"aluno_beto","password":"Outra-Senha-2026!y"}'
 ```
 
-**4. Torne `prof_ana` administradora.** Abra o `.env` e deixe só o apelido dela na linha `BLOCKLAB_ADMIN_NICKNAMES=prof_ana`. Depois recrie o contêiner (em qualquer sistema):
+**4. Torne `prof_ana` administradora.** Abra o `.env` e acrescente `prof_ana` à linha `BLOCKLAB_ADMIN_NICKNAMES` (separe por vírgula se a lista já tiver nomes, por exemplo `BLOCKLAB_ADMIN_NICKNAMES=prof_ana`). Depois recrie o contêiner (em qualquer sistema):
 
 ```bash
 docker compose up -d --wait
@@ -375,7 +375,35 @@ catch { $_.Exception.Response.StatusCode.value__ }
 curl -i -X POST http://localhost:8088/api/admin/devs -H "Authorization: Bearer $USER_TOKEN" -H 'Content-Type: application/json' -d '{"nickname":"dev_dora","password":"Dev-Senha-2026!z"}'
 ```
 
-Para apagar as contas de teste depois, veja `scripts/clean-slate.sh --confirm` na seção do painel da turma.
+**9. Apague as contas de teste.** Cada conta apaga a si mesma com `DELETE http://localhost:8088/api/account` e o próprio token (resposta `204`). Ordem: entre como `dev_carla` e apague a conta dela, depois apague `aluno_beto` com o token de usuário e `prof_ana` com o token de Administradora. Por fim, tire `prof_ana` de `BLOCKLAB_ADMIN_NICKNAMES` no `.env` e rode `docker compose up -d --wait`.
+
+**Windows (cmd):** o `cmd` não lê JSON. Copie o `token` da resposta do login de `dev_carla` para o `set`:
+
+```bat
+curl.exe -X POST http://localhost:8088/api/auth/login -H "Content-Type: application/json" -d "{\"nickname\":\"dev_carla\",\"password\":\"Dev-Senha-2026!z\"}"
+set DEV_TOKEN=cole-o-token-de-dev_carla
+curl.exe -i -X DELETE http://localhost:8088/api/account -H "Authorization: Bearer %DEV_TOKEN%"
+curl.exe -i -X DELETE http://localhost:8088/api/account -H "Authorization: Bearer %USER_TOKEN%"
+curl.exe -i -X DELETE http://localhost:8088/api/account -H "Authorization: Bearer %ADMIN_TOKEN%"
+```
+
+**Windows (PowerShell):**
+
+```powershell
+$dev = (Invoke-RestMethod -Method Post -Uri http://localhost:8088/api/auth/login -ContentType $json -Body '{"nickname":"dev_carla","password":"Dev-Senha-2026!z"}').token
+Invoke-RestMethod -Method Delete -Uri http://localhost:8088/api/account -Headers @{ Authorization = "Bearer $dev" }
+Invoke-RestMethod -Method Delete -Uri http://localhost:8088/api/account -Headers @{ Authorization = "Bearer $user" }
+Invoke-RestMethod -Method Delete -Uri http://localhost:8088/api/account -Headers @{ Authorization = "Bearer $admin" }
+```
+
+**macOS e Linux:**
+
+```bash
+DEV_TOKEN=$(curl -s -X POST http://localhost:8088/api/auth/login -H 'Content-Type: application/json' -d '{"nickname":"dev_carla","password":"Dev-Senha-2026!z"}' | sed -E 's/.*"token":"([^"]+)".*/\1/')
+curl -i -X DELETE http://localhost:8088/api/account -H "Authorization: Bearer $DEV_TOKEN"
+curl -i -X DELETE http://localhost:8088/api/account -H "Authorization: Bearer $USER_TOKEN"
+curl -i -X DELETE http://localhost:8088/api/account -H "Authorization: Bearer $ADMIN_TOKEN"
+```
 
 ## Swagger / API (English)
 
@@ -413,7 +441,7 @@ curl -s -X POST http://localhost:8088/api/auth/register -H 'Content-Type: applic
 curl -s -X POST http://localhost:8088/api/auth/register -H 'Content-Type: application/json' -d '{"nickname":"aluno_beto","password":"Outra-Senha-2026!y"}'
 ```
 
-**4. Make `prof_ana` an Admin.** Open `.env` and set only her nickname: `BLOCKLAB_ADMIN_NICKNAMES=prof_ana`. Then recreate the container (on any system):
+**4. Make `prof_ana` an Admin.** Open `.env` and add `prof_ana` to the `BLOCKLAB_ADMIN_NICKNAMES` line (comma-separated if the list already has names, for example `BLOCKLAB_ADMIN_NICKNAMES=prof_ana`). Then recreate the container (on any system):
 
 ```bash
 docker compose up -d --wait
@@ -487,7 +515,35 @@ catch { $_.Exception.Response.StatusCode.value__ }
 curl -i -X POST http://localhost:8088/api/admin/devs -H "Authorization: Bearer $USER_TOKEN" -H 'Content-Type: application/json' -d '{"nickname":"dev_dora","password":"Dev-Senha-2026!z"}'
 ```
 
-To delete the test accounts afterwards, see `scripts/clean-slate.sh --confirm` in the class panel section.
+**9. Delete the test accounts.** Each account deletes itself with `DELETE http://localhost:8088/api/account` and its own token (reply `204`). Order: sign in as `dev_carla` and delete it, then delete `aluno_beto` with the User token and `prof_ana` with the Admin token. Finally, remove `prof_ana` from `BLOCKLAB_ADMIN_NICKNAMES` in `.env` and run `docker compose up -d --wait`.
+
+**Windows (cmd):** `cmd` cannot read JSON. Copy the `token` from `dev_carla`'s login reply into the `set` line:
+
+```bat
+curl.exe -X POST http://localhost:8088/api/auth/login -H "Content-Type: application/json" -d "{\"nickname\":\"dev_carla\",\"password\":\"Dev-Senha-2026!z\"}"
+set DEV_TOKEN=paste-the-token-of-dev_carla
+curl.exe -i -X DELETE http://localhost:8088/api/account -H "Authorization: Bearer %DEV_TOKEN%"
+curl.exe -i -X DELETE http://localhost:8088/api/account -H "Authorization: Bearer %USER_TOKEN%"
+curl.exe -i -X DELETE http://localhost:8088/api/account -H "Authorization: Bearer %ADMIN_TOKEN%"
+```
+
+**Windows (PowerShell):**
+
+```powershell
+$dev = (Invoke-RestMethod -Method Post -Uri http://localhost:8088/api/auth/login -ContentType $json -Body '{"nickname":"dev_carla","password":"Dev-Senha-2026!z"}').token
+Invoke-RestMethod -Method Delete -Uri http://localhost:8088/api/account -Headers @{ Authorization = "Bearer $dev" }
+Invoke-RestMethod -Method Delete -Uri http://localhost:8088/api/account -Headers @{ Authorization = "Bearer $user" }
+Invoke-RestMethod -Method Delete -Uri http://localhost:8088/api/account -Headers @{ Authorization = "Bearer $admin" }
+```
+
+**macOS and Linux:**
+
+```bash
+DEV_TOKEN=$(curl -s -X POST http://localhost:8088/api/auth/login -H 'Content-Type: application/json' -d '{"nickname":"dev_carla","password":"Dev-Senha-2026!z"}' | sed -E 's/.*"token":"([^"]+)".*/\1/')
+curl -i -X DELETE http://localhost:8088/api/account -H "Authorization: Bearer $DEV_TOKEN"
+curl -i -X DELETE http://localhost:8088/api/account -H "Authorization: Bearer $USER_TOKEN"
+curl -i -X DELETE http://localhost:8088/api/account -H "Authorization: Bearer $ADMIN_TOKEN"
+```
 
 ## Conta com apelido e senha
 
@@ -511,7 +567,7 @@ Consulte a [documentação do GitHub para criar um OAuth App](https://docs.githu
 - **Redefinição de senha.** Com o token Bearer de uma conta administradora, envie `POST /api/admin/users/{apelido}/password/reset`, sem corpo. Leia em particular ao estudante a senha de `temporaryPassword`. A redefinição encerra as sessões anteriores e cancela links de recuperação pendentes. O estudante entra com o apelido e essa senha e pode trocá-la nas configurações.
 - **Contas antigas.** Quem se cadastrou com e-mail, apelido e senha pode entrar com o apelido e a mesma senha.
 - **Painel.** Quem é administrador abre `#painel` (Progresso da turma) ou `GET /api/admin/class-progress`. A página mostra cadastros, diagnósticos concluídos, entradas nas últimas 24 horas, aulas e testes concluídos por aula, médias dos testes, contagem de ações registradas e a lista de estudantes **só com apelido**. Contas administradoras ficam fora dos números. As outras pessoas recebem `403`.
-- **Limpar os dados de teste.** `scripts/clean-slate.sh --confirm` apaga todas as contas que não são administradoras, com progresso, diagnósticos, respostas, sessões e registro de atividade. O banco de questões, a calibração e os contadores anônimos continuam. Sem `--confirm` o comando recusa e não apaga nada. O comando usa o perfil Spring `clean-slate` (`SPRING_PROFILES_ACTIVE=clean-slate`) e precisa de `BLOCKLAB_ADMIN_NICKNAMES` para saber quem preservar.
+- **Limpar os dados de teste.** `scripts/clean-slate.sh --confirm` apaga todas as contas, exceto as listadas em `BLOCKLAB_ADMIN_NICKNAMES` e as contas Dev (Goal 20), com progresso, diagnósticos, respostas, sessões e registro de atividade. O banco de questões, a calibração e os contadores anônimos continuam. **Isso apaga dados reais de estudantes e não serve para remover as contas do passo a passo do Swagger** (use o passo 9). Sem `--confirm` o comando recusa e não apaga nada. O comando usa o perfil Spring `clean-slate` (`SPRING_PROFILES_ACTIVE=clean-slate`) e precisa de `BLOCKLAB_ADMIN_NICKNAMES` para saber quem preservar.
 
 ## Principais Endpoints REST
 
