@@ -59,9 +59,12 @@ services:
       PRIVACY_CONTROLLER: ${PRIVACY_CONTROLLER:-BlockLab}
       PRIVACY_EMAIL: ${PRIVACY_EMAIL:-blocklab@gmail.com}
       SERVER_PORT: 8080
+      BLOCKLAB_SWAGGER_PORT: 8088
       TZ: America/Sao_Paulo
     ports:
       - "${APP_PORT:-8080}:8080"
+      # Swagger UI for developers: this computer only.
+      - "127.0.0.1:${SWAGGER_PORT:-8088}:8088"
 
 volumes:
   postgres_data:

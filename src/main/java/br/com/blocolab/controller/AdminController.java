@@ -1,5 +1,10 @@
 package br.com.blocolab.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import br.com.blocolab.domain.AppUserEntity;
 import br.com.blocolab.service.AdminAccess;
 import br.com.blocolab.service.AuthService;
@@ -18,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.Map;
 
 @RestController
+@Tag(name = "Admin", description = "Admin and Dev endpoints")
 public class AdminController {
     private final AdminAccess admin;
     private final ClassProgressReportService reports;
@@ -35,6 +41,15 @@ public class AdminController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(reports.report());
     }
 
+    @Operation(summary = "Create a Dev account (Admin only)",
+            description = "A Dev has the same rights as an Admin, but cannot create Devs or reset an Admin's password. "
+                    + "Same nickname and password rules as sign-up.")
+    @ApiResponse(responseCode = "201", description = "Dev created",
+            content = @Content(schema = @Schema(implementation = AuthService.DevAccount.class)))
+    @ApiResponse(responseCode = "400", description = "Nickname or password breaks a rule",
+            content = @Content(schema = @Schema(implementation = AuthService.FieldError.class)))
+    @ApiResponse(responseCode = "401", description = "No valid token", content = @Content)
+    @ApiResponse(responseCode = "403", description = "The token is not an Admin's", content = @Content)
     @PostMapping("/api/admin/devs")
     public ResponseEntity<?> createDev(@AuthenticationPrincipal AppUserEntity user,
                                        @RequestBody(required = false) AuthService.CreateDevRequest request) {

@@ -1,5 +1,11 @@
 package br.com.blocolab.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import br.com.blocolab.domain.AppUserEntity;
 import br.com.blocolab.service.AuthFeatures;
 import br.com.blocolab.service.AuthService;
@@ -26,6 +32,7 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/auth")
+@Tag(name = "Auth", description = "User accounts: sign up, log in and read your profile")
 public class AuthController {
 
     private final AuthService authService;
@@ -41,6 +48,12 @@ public class AuthController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(features.config());
     }
 
+    @Operation(summary = "Register a User account (nickname and password)",
+            description = "Answers 202; the account can log in right away. A nickname listed as Admin cannot be registered.")
+    @SecurityRequirements
+    @ApiResponse(responseCode = "202", description = "Account created")
+    @ApiResponse(responseCode = "400", description = "Nickname or password breaks a rule",
+            content = @Content(schema = @Schema(implementation = AuthService.FieldError.class)))
     @PostMapping("/register")
     public ResponseEntity<?> register(@RequestBody RegistrationRequest request, HttpServletRequest httpRequest) {
         var fieldError = authService.register(request, httpRequest.getRemoteAddr());
@@ -62,6 +75,13 @@ public class AuthController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(availability.get());
     }
 
+    @Operation(summary = "Log in and get a JWT", description = "Copy `token` and press Authorize to use it.")
+    @SecurityRequirements
+    @ApiResponse(responseCode = "200", description = "Signed in",
+            content = @Content(schema = @Schema(implementation = AuthService.AuthResponse.class)))
+    @ApiResponse(responseCode = "401", description = "Incorrect nickname or password",
+            content = @Content(schema = @Schema(implementation = LoginError.class)))
+    @ApiResponse(responseCode = "429", description = "Too many attempts", content = @Content)
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody LoginRequest request, HttpServletRequest httpRequest) {
         var result = authService.login(request.nickname(), request.email(), request.password(), httpRequest.getRemoteAddr());
@@ -100,6 +120,9 @@ public class AuthController {
         return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
     }
 
+    @Operation(summary = "Your profile, including your role (USER, DEV or ADMIN)")
+    @ApiResponse(responseCode = "200", description = "The signed-in account")
+    @ApiResponse(responseCode = "401", description = "No valid token", content = @Content)
     @GetMapping("/me")
     public ResponseEntity<UserProfileDto> me(
             @AuthenticationPrincipal AppUserEntity user

@@ -20,9 +20,10 @@ A guest is a visitor who is not signed in. The browser route decides what a gues
 | Assessments (`#avaliacoes`) | Sent to sign in | Needs the first diagnostic done | Goal 12, Goal 14, ASM-01 |
 | Privacy, sign-in, password reset | Opens | Opens | Goal 12 |
 | Settings (`#configuracoes`) | Page opens, account data needs sign-in | Opens | Goal 3 |
-| Admin panel (`#painel`) | API returns `403` or `401` | Only accounts with the admin role see data | Goal 12 |
+| Admin panel (`#painel`) | API returns `403` or `401` | Only Admins and Devs see data | Goal 12, Goal 20 |
+| Swagger UI (`http://localhost:8088/swagger-ui`) | Opens on this computer only; protected calls need a token | Same | Goal 20, API-01 |
 
-Server side, `/api/auth/**`, the simulator API `/api/rea/**` and a few public endpoints are open, `/api/admin/**` needs the admin role, and every other `/api/**` call needs a signed-in user (Goal 12, Goal 19, ASM-01).
+Server side, `/api/auth/**`, the simulator API `/api/rea/**` and a few public endpoints are open, `/api/admin/**` needs an Admin or Dev token (`POST /api/admin/devs` needs an Admin), and every other `/api/**` call needs a signed-in user (Goal 12, Goal 19, ASM-01).
 
 - **Simulator API limits (PLT-07, Goal 19):** request bodies are capped at 12 blocks, 6 peers, 50 transactions per block, 5,000 characters of hash text and 2,000 of block data (`400` above that). Each client address gets 40 mining calls and 1,200 other `POST /api/rea/**` calls a minute; over that the API answers `429` with `Retry-After: 60` and the Lab shows a wait message.
 - **Finishing a class (Goal 19):** at the end of a class a guest is invited to sign in and a learner without the first diagnostic is invited to take it. Neither sends anything to `/api/lab-classes/**`, and Lab missions are not credited until both are done.
@@ -72,7 +73,19 @@ Server side, `/api/auth/**`, the simulator API `/api/rea/**` and a few public en
 - Password: 10 or more characters, upper and lower case, a digit and a symbol, not a common password, not containing the nickname or email part, at most 72 UTF-8 bytes. Stored with BCrypt cost 12 (ACC-07, Goal 3).
 - Wrong credentials give one generic error. Five failed attempts in 15 minutes lock the sign-in with `Retry-After` (Goal 3).
 - Changing the password by email recovery ends every session. Changing it while signed in keeps only the current session (Goal 3).
-- Accounts listed in `BLOCKLAB_ADMIN_NICKNAMES` get the admin role. Admins can reset a learner's password, read class progress and run a confirmation-gated clean slate. Admins are not counted in class totals (Goal 12, Goal 15).
+- There are three roles (Goal 20, ACC-11, ACC-12):
+  - **User:** any account created by sign-up. This is the default stored role.
+  - **Admin:** an account whose nickname is listed in `BLOCKLAB_ADMIN_NICKNAMES`. Admin is never stored, so the list is the only way to become one, and the role is checked again on every request. A listed nickname is reserved, so the account has to be registered before its nickname goes on the list.
+  - **Dev:** stored on the account (V21). Only an Admin creates one, with `POST /api/admin/devs` (201). A User or Dev token gets 403 there, and no token gets 401. The same nickname and password rules as sign-up apply, and the new Dev can log in at once.
+- What an Admin can do: reset another account's password, read class progress and run a clean slate, which asks for confirmation (Goal 12, Goal 15).
+- A Dev can do the same, except two things, so that a Dev cannot raise its own rights:
+  - create Devs
+  - reset an Admin's password
+- Admins and Devs are staff:
+  - They are not counted in class totals.
+  - The clean slate keeps their accounts.
+- `/api/auth/me` and the login response show the role: `USER`, `DEV` or `ADMIN`.
+- Swagger UI and the OpenAPI spec are served only on port 8088, which Docker publishes on 127.0.0.1. They list the auth, admin and Lab endpoints, and the Authorize button takes a JWT from login. On port 8080 those paths answer 404, and port 8088 serves only Swagger and `/api/**` (Goal 20, API-01).
 - The app will not start without a 32-byte `BLOCKLAB_JWT_SECRET` (Goal 17, PLT-03).
 
 ## Data handling

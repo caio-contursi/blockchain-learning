@@ -59,8 +59,19 @@ management:
     health:
       show-details: always
 
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui
+    persist-authorization: false
+  paths-to-match: /api/auth/**,/api/admin/**,/api/rea/**
+
 blocolab:
   trust-proxy: false
+  swagger:
+    # Swagger UI and /v3/api-docs answer only on this port (Goal 20, API-01); 0 turns the port off.
+    port: ${BLOCKLAB_SWAGGER_PORT:8088}
   activity:
     retention-days: 365
   jwt:
