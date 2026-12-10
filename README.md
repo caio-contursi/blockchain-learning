@@ -324,3 +324,11 @@ Os endpoints usam o token de sessão da conta. Envie `Accept-Language: pt-BR` ou
 O estado `in_progress` inclui somente a pergunta atual. `completed` inclui o relatório e a revisão das 40 respostas. As respostas, os tempos, as trocas e a confiança são usados para estimar a habilidade e melhorar o banco. A exclusão da conta apaga as respostas e as decisões de seleção ligadas à sua sessão. As estatísticas já agregadas por questão permanecem.
 
 O orientador Gemini é opcional. Defina `GEMINI_API_KEY` e, se desejar, `GEMINI_MODEL` no ambiente da aplicação. O orientador usa estimativas por tópico, sinais anonimizados das respostas mais recentes e uma lista de até cinco candidatas. O seletor estatístico escolhe a pergunta se a IA estiver desativada, atrasada ou devolver uma opção fora da lista. O resumo final usa pontuação e níveis gerais, com um texto local quando o provedor fica indisponível. Consulte os critérios de autoria e a calibração noturna no [guia de questões](docs/question-guide.md).
+
+## Créditos
+
+As seis estações do Laboratório adaptam o Blockchain Demo de Anders Brownworth, publicado sob a licença MIT. Veja o aviso de licença completo em [docs/CREDITS.md](docs/CREDITS.md).
+
+## Credits
+
+The six Lab workstations adapt Anders Brownworth's Blockchain Demo, released under the MIT License. The full license notice is in [docs/CREDITS.md](docs/CREDITS.md).
