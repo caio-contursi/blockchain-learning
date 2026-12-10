@@ -20,8 +20,8 @@ This file lists what BlockLab must do, with one ID per requirement. Goals, tasks
 | ACC-08 | The header shows the nickname | Must | Manual | Sign in and look at the header | Met | Goal 3 |
 | ACC-09 | Visitor progress merges into the account at sign-in | Must | Test | Make progress as a visitor, sign in, progress is kept | Met | Goal 19; progress saves before the first diagnostic |
 | ACC-10 | Sign in with email and password | Must | Test | Sign in with an email address | Partly met | Off by default (`BLOCKLAB_EMAIL_LOGIN_ENABLED`) |
-| ACC-11 | A Dev account has the same rights as an Admin, stored with the account; a Dev cannot create Devs or reset an Admin's password | Must | Test | Dev token: 200 on the class report and on a User password reset, 403 on create-Dev and on an Admin reset; `/api/auth/me` shows `DEV` | Not met | Goal 20 |
-| ACC-12 | Only an Admin creates Dev accounts | Must | Test | `POST /api/admin/devs`: Admin 201, User or Dev 403, no token 401, weak password or taken nickname 400 | Not met | Goal 20 |
+| ACC-11 | A Dev account has the same rights as an Admin, stored with the account; a Dev cannot create Devs or reset an Admin's password | Must | Test | Dev token: 200 on the class report and on a User password reset, 403 on create-Dev and on an Admin reset; `/api/auth/me` shows `DEV` | Met | Goal 20 |
+| ACC-12 | Only an Admin creates Dev accounts | Must | Test | `POST /api/admin/devs`: Admin 201, User or Dev 403, no token 401, weak password or taken nickname 400 | Met | Goal 20 |
 | LAB-01 | Six workstations: SHA-256 hash, block and PoW mining, 5-block chain, peers A, B and C, tokens, coinbase and balances | Must | Manual | Open each workstation | Met | Works, but behind sign-in. Goal 5 |
 | LAB-02 | 18 practical tests across the workstations | Must | Manual | Count the practical tests in the Lab | Not checked | The repo has 7 classes with adaptive tests |
 | LAB-03 | Credit and MIT license notice for Anders Brownworth's Blockchain Demo | Must | Manual | README and `docs/CREDITS.md` carry the credit and the license notice | Met | Goal 19, verbatim MIT notice in `docs/CREDITS.md` |
@@ -38,11 +38,11 @@ This file lists what BlockLab must do, with one ID per requirement. Goals, tasks
 | PLT-05 | All text in Portuguese and English | Should | Manual | Switch the language on each page | Met | Goals 3 to 16 |
 | PLT-06 | Keyboard and screen-reader support | Should | Manual | The a11y smoke check in `src/test/e2e` | Met | Goal 5 |
 | PLT-07 | The public simulator API validates request size and limits request rate per client | Must | Test | Oversized `/api/rea/**` body gets 400; a burst over the limit gets 429 | Met | Goal 19: 400 on oversized bodies, 40 mines and 1,200 other POSTs per address per minute |
-| API-01 | Swagger UI and the OpenAPI spec are served only on 127.0.0.1:8088, list the auth, admin and Lab endpoints and accept a bearer JWT | Must | Test | `/v3/api-docs` 200 on 8088 with `bearerAuth`; `/swagger-ui` and `/v3/api-docs` 404 on 8080 | Not met | Goal 20 |
+| API-01 | Swagger UI and the OpenAPI spec are served only on 127.0.0.1:8088, list the auth, admin and Lab endpoints and accept a bearer JWT | Must | Test | `/v3/api-docs` 200 on 8088 with `bearerAuth`; `/swagger-ui` and `/v3/api-docs` 404 on 8080 | Met | Goal 20, springdoc on 127.0.0.1:8088 |
 | BIZ-01 | Project business rules are documented in `docs/business-rules.md` and traceable to requirements and Accepted decisions | Must | Manual | Compare access, progress and assessment rules to their sources and check the Home visibility table | Met | Goal 18, Operator request |
 | BIZ-02 | Home shows Retake (completed profile) and Continue (saved lesson, Lab or diagnostic activity) only to the signed-in learner who has that progress | Must | Test | Guest, empty account, profile-only, learning-only, both, sign-out and account switch | Met | Goal 18, Operator decision #1122 |
 | DOC-01 | The README explains, in pt-BR and English, how to run BlockLab with Docker on Windows, macOS and Linux, with copy-paste commands | Should | Manual | Fresh clone, follow the README for your system, `/actuator/health` returns `UP` | Met | Goal 17. #130 fresh clone on Windows, Linux `.env` step in Debian, #131 approved |
-| DOC-02 | The README lists, in pt-BR and English, the commands per OS to start the stack, open Swagger, register a User, log in as Admin, authorize and create a Dev | Should | Manual | Follow the README: Dev created with 201, the User's token gets 403 | Not met | Goal 20 |
+| DOC-02 | The README lists, in pt-BR and English, the commands per OS to start the stack, open Swagger, register a User, log in as Admin, authorize and create a Dev | Should | Manual | Follow the README: Dev created with 201, the User's token gets 403 | Met | Goal 20. #151/#153 ran the Windows cmd and PowerShell walkthrough |
 
 ## Backlog
 

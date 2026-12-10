@@ -117,12 +117,14 @@
 
 ## Requirement matrix (filled by the Reviewer at gate G4)
 
+G4 by the Lead Developer (Operator moved it from the Reviewer): BLOCK #151 on README cleanup, APPROVE #153 at `4da7d42`. Reports: coral://artifacts/7ba6d86703256c883a8980834fadbc8ca396e944ea37afbf1715933da443ae03 and coral://artifacts/7ca8cf031f636335daa1899449b7a75c261d83569b1cc8dc94f076b655aa77f0
+
 | ID | Check | Result | Build time |
 | --- | --- | --- | --- |
-| ACC-11 | Test | | |
-| ACC-12 | Test | | |
-| API-01 | Test | | |
-| DOC-02 | Manual | | |
-| BIZ-01 | Manual | | |
-| PLT-07 | Test | | |
-| DOC-01 | Manual | | |
+| ACC-11 | Test | Met: Dev: class report 200, reset User 200, reset Admin 403, create-Dev 403, role DEV; not counted | 2026-12-10T03:18:25Z |
+| ACC-12 | Test | Met: Admin 201, User 403, no token 401, taken or weak 400; new Dev logs in | 2026-12-10T03:18:25Z |
+| API-01 | Test | Met: Swagger and spec only on 127.0.0.1:8088; 404 on 8080 (Host spoof too); Authorize and Try it out work | 2026-12-10T03:18:25Z |
+| DOC-02 | Manual | Met: Windows cmd and PowerShell walkthrough 201/403; per-account cleanup 204 (after #151 block, fixed in 4da7d42) | 2026-12-10T03:18:25Z |
+| BIZ-01 | Manual | Met: Role rules match the code | 2026-12-10T03:18:25Z |
+| PLT-07 | Test | Met: On 8088: 13-block body 400, mining 429 with Retry-After 60, hash 200 | 2026-12-10T03:18:25Z |
+| DOC-01 | Manual | Met: /actuator/health UP on 8080 | 2026-12-10T03:18:25Z |
