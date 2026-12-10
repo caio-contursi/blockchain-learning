@@ -19,14 +19,16 @@ export async function loadFinishedClasses() {
   return null;
 }
 
-export function renderLabClass(root, { route, header, steps, completed, mountWorkshop, tourMarkup = '', bindTour }) {
+export function renderLabClass(root, {
+  route, header, steps, completed, mountWorkshop, tourMarkup = '', bindTour, completionGate = null, onSignIn,
+}) {
   const classId = labClassId(route);
   root.innerHTML = `
     ${header}
     <section class="learning-panel lab-class-panel" aria-labelledby="class-step-title">
       <p class="learning-step" data-class-counter></p>
       <h2 id="class-step-title" tabindex="-1"></h2>
-      <p data-class-instruction></p>
+      <p id="class-step-instruction" data-class-instruction></p>
       <details data-class-concepts>
         <summary>${message('labClass.concepts')}</summary>
         <p data-class-definition></p>
@@ -35,6 +37,10 @@ export function renderLabClass(root, { route, header, steps, completed, mountWor
         <button class="button button-secondary" type="button" data-class-back>${message('labTutorial.back')}</button>
         <button class="button button-primary" type="button" data-class-next>${message('labTutorial.next')}</button>
         <button class="button button-primary" type="button" data-class-finish hidden>${message('labClass.finish')}</button>
+        <button class="button button-primary" type="button" data-class-signin hidden
+                aria-describedby="class-step-instruction">${message('labClass.signInToSave')}</button>
+        <a class="button button-primary" href="#diagnostico" data-class-diagnostic hidden
+           aria-describedby="class-step-instruction">${message('labClass.takeDiagnostic')}</a>
       </div>
       <p role="status" data-class-status></p>
     </section>
@@ -56,6 +62,8 @@ export function renderLabClass(root, { route, header, steps, completed, mountWor
   const back = root.querySelector('[data-class-back]');
   const next = root.querySelector('[data-class-next]');
   const finish = root.querySelector('[data-class-finish]');
+  const signIn = root.querySelector('[data-class-signin]');
+  const takeDiagnostic = root.querySelector('[data-class-diagnostic]');
   const status = root.querySelector('[data-class-status]');
   const requestedStep = new URLSearchParams(location.hash.split('?')[1]).get('step');
   let index = requestedStep === 'finish' ? steps.length : Math.max(0, steps.findIndex(({ id }) => id === requestedStep));
@@ -76,7 +84,8 @@ export function renderLabClass(root, { route, header, steps, completed, mountWor
     counter.hidden = !step;
     counter.textContent = message('labClass.step', { current: index + 1, total: steps.length });
     heading.textContent = step?.title ?? message('labClass.finishTitle');
-    instruction.textContent = step?.instruction ?? message('labClass.finishInstruction');
+    instruction.textContent = step?.instruction ?? message(completionGate === 'signin' ? 'labClass.signInInstruction'
+      : completionGate === 'diagnostic' ? 'labClass.diagnosticInstruction' : 'labClass.finishInstruction');
     concepts.hidden = !step?.concept;
     concepts.open = false;
     definition.textContent = step?.concept ?? '';
@@ -84,7 +93,9 @@ export function renderLabClass(root, { route, header, steps, completed, mountWor
     panel.dataset.classStep = step?.id ?? 'finish';
     back.hidden = index === 0;
     next.hidden = !step;
-    finish.hidden = Boolean(step);
+    finish.hidden = Boolean(step) || Boolean(completionGate);
+    signIn.hidden = Boolean(step) || completionGate !== 'signin';
+    takeDiagnostic.hidden = Boolean(step) || completionGate !== 'diagnostic';
     finish.disabled = finished;
     finish.textContent = message(finished ? 'labClass.finished' : 'labClass.finish');
     status.textContent = '';
@@ -108,7 +119,9 @@ export function renderLabClass(root, { route, header, steps, completed, mountWor
 
   back.addEventListener('click', () => { index--; showStep(true); });
   next.addEventListener('click', () => { index++; showStep(true); });
+  signIn.addEventListener('click', () => onSignIn?.());
   finish.addEventListener('click', async () => {
+    if (completionGate) return;
     finish.disabled = true;
     back.disabled = true;
     try {

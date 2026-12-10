@@ -15,20 +15,21 @@ A guest is a visitor who is not signed in. The browser route decides what a gues
 | Profile quiz (`#comecar`) | Opens and completes it | Opens | ACC-01, Goal 4 |
 | First diagnostic (`#primeiro-diagnostico`, and the old `#diagnostico-inicial`) | Opens the Home page section. Starting needs sign-in | Runs it on Home | Goal 14 |
 | Adaptive diagnostic (`#diagnostico-adaptativo`) | Sent to sign in | Needs the first diagnostic done | Goal 12, Goal 14 |
-| Lab (`#laboratorio` and the six `#lab-*` workshops) | Sent to sign in | Needs the first diagnostic done | Goal 12, Goal 14, ACC-03 (Not met) |
-| Lesson 1 (`#aula-1`) | Sent to sign in | Needs the first diagnostic done | Goal 12, Goal 14, ACC-02 (Not met) |
+| Lab (`#laboratorio`, the six `#lab-*` workshops and the old `#hash`, `#block`, `#chain`) | Opens and uses every simulator | Opens, with or without the first diagnostic | Goal 19, ACC-03, Operator #1121 |
+| Lesson 1 (`#aula-1`) | Opens and does every step | Opens, with or without the first diagnostic | Goal 19, ACC-02, Operator #1121 |
 | Assessments (`#avaliacoes`) | Sent to sign in | Needs the first diagnostic done | Goal 12, Goal 14, ASM-01 |
 | Privacy, sign-in, password reset | Opens | Opens | Goal 12 |
 | Settings (`#configuracoes`) | Page opens, account data needs sign-in | Opens | Goal 3 |
 | Admin panel (`#painel`) | API returns `403` or `401` | Only accounts with the admin role see data | Goal 12 |
 
-Server side, `/api/auth/**` and a few public endpoints are open, `/api/admin/**` needs the admin role, and every other `/api/**` call needs a signed-in user (Goal 12, ASM-01).
+Server side, `/api/auth/**`, the simulator API `/api/rea/**` and a few public endpoints are open, `/api/admin/**` needs the admin role, and every other `/api/**` call needs a signed-in user (Goal 12, Goal 19, ASM-01).
 
-**Planned (Goal 19):** guests and learners who have not finished the diagnostic can use Lesson 1 and all six simulators. Graded tests, class completion and reports keep their gates. This would meet ACC-02 and ACC-03. Operator #1121.
+- **Simulator API limits (PLT-07, Goal 19):** request bodies are capped at 12 blocks, 6 peers, 50 transactions per block, 5,000 characters of hash text and 2,000 of block data (`400` above that). Each client address gets 40 mining calls and 1,200 other `POST /api/rea/**` calls a minute; over that the API answers `429` with `Retry-After: 60` and the Lab shows a wait message.
+- **Finishing a class (Goal 19):** at the end of a class a guest is invited to sign in and a learner without the first diagnostic is invited to take it. Neither sends anything to `/api/lab-classes/**`, and Lab missions are not credited until both are done.
 
-**Planned (Goal 20):** visitors see only the diagnostic introduction and sign in to start. Operator #1123.
+**Planned (diagnostic-intro goal, not yet numbered):** visitors see only the diagnostic introduction and sign in to start. Operator #1123.
 
-**Planned (Goal 21):** a public About (Sobre) page in the main menu, with placeholders for the Operator's text.
+**Planned (About-page goal, not yet numbered):** a public About (Sobre) page in the main menu, with placeholders for the Operator's text.
 
 ## Profile quiz
 
@@ -40,14 +41,14 @@ Server side, `/api/auth/**` and a few public endpoints are open, `/api/admin/**`
 ## Progress and merge
 
 - **Browser progress:** a guest's profile, lessons, quiz scores and streak live in `localStorage`. Clearing local data or deleting the account clears the browser markers (Goal 4, Goal 5).
-- **Account progress:** a signed-in learner's progress is saved on the server and read back on any device (Goal 4, ACC-04 is Not checked).
-- **Merge at sign-in:** guest progress is sent to `/api/progress/merge` and combined with the account's progress, so the learner keeps it (ACC-09, Partly met; Goal 3). Only data that exists is sent (`hasGuestProgress`).
+- **Account progress:** a signed-in learner's progress is saved on the server and read back on any device, before or after the first diagnostic (Goal 4, Goal 19, ACC-04).
+- **Merge at sign-in:** guest progress is sent to `/api/progress/merge` and combined with the account's progress, so the learner keeps it, whether or not the account has taken the diagnostic. After a successful merge the browser's guest copy is cleared, so a second account on the same device gets no copy (ACC-09; Goal 3, Goal 19). Only data that exists is sent (`hasGuestProgress`).
 - **Continue card:** Goal 4 let a guest see Continue from a browser visit. Goal 13 limited it to after learning started. Goal 18 limits it to the signed-in learner (see the Home table).
 - **Class completion:** saved per learner in `class_completions`, kept across reloads and devices (Goal 15).
 
 ## Lab and class unlocks
 
-- **First diagnostic gate:** the Lab and Assessments stay locked until the learner has a completed `FIRST_DIAGNOSTIC` run. The alert links to Home. Protected APIs answer `403` with `FIRST_DIAGNOSTIC_REQUIRED` (Goal 14).
+- **First diagnostic gate:** Assessments, the adaptive diagnostic, class completion, class tests and Lab mission credit stay locked until the learner has a completed `FIRST_DIAGNOSTIC` run. The alert links to Home. Those APIs answer `403` with `FIRST_DIAGNOSTIC_REQUIRED` (Goal 14). The Lab, Lesson 1 and saved progress are open before it (Goal 19, Operator #1121).
 - **Classes:** there are seven classes with a shared step template (Goal 15). Finishing a class is saved and suggests the next class (Goal 15).
 - **Class tests:** finishing a class unlocks its 15-question adaptive test. The test can pause and resume. The results link to the exact class steps (Goal 16).
 - **Recommended workshop:** the diagnostic report recommends a workshop, shown on Home and in the Lab (Goal 6).
@@ -107,7 +108,4 @@ Operator #1122. Take stays public. Retake needs a signed-in learner with a compl
 | --- | --- | --- |
 | Legacy endpoints | The old `/api/sessions/{sid}/` endpoints for answers, experiments, attempts and perception lack the first-diagnostic gate. The front end no longer calls them | ASM-06 (Not met), Goal 14 |
 | Lab test count | The repo has 7 classes with adaptive tests, not 18 practical tests | LAB-02 (Not checked) |
-| License notice | `docs/CREDITS.md` credits Anders Brownworth's Blockchain Demo but has no MIT license notice | LAB-03 (Partly met) |
-| Guest access | Guests cannot open Lesson 1 or the simulators | ACC-02, ACC-03 (Not met). Planned (Goal 19) |
-| Guest progress | Guest progress cannot grow, since guests reach little content | ACC-04, ACC-09 |
 | Local DB password | The local database password has a default value | PLT-03 (Partly met) |

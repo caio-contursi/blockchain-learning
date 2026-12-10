@@ -97,6 +97,9 @@ export async function apiFetch(url, options = {}) {
     headers.Authorization = `Bearer ${token}`;
   }
   const response = await fetch(url, { ...options, headers });
+  if (response.status === 429 && String(url).startsWith('/api/rea/')) {
+    window.dispatchEvent(new CustomEvent('blocklab:rate-limited'));
+  }
   if (response.status === 401 && token && currentToken === token) {
     clearAuthSession();
     if (unauthorizedHandler) unauthorizedHandler();

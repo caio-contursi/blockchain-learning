@@ -1,6 +1,6 @@
 import { icon } from './icons.js';
 import { initExplanations } from './explain.js';
-import { afterLoginHash, requiresFirstDiagnostic, requiresLogin, resolveRoute, resolveSection } from './routes.js';
+import { afterLoginHash, classCompletionGate, requiresFirstDiagnostic, requiresLogin, resolveRoute, resolveSection } from './routes.js';
 import {
   apiFetch,
   clearAuthSession,
@@ -294,7 +294,8 @@ async function refreshDashboard() {
 
 async function completeMissionCallback(missionId) {
   const user = getCurrentUser();
-  if (!isAuthenticated() || !user?.learnerSessionId) return null;
+  // Guests and learners before the first diagnostic use the Lab, but mission credit waits for both (Goal 19).
+  if (!isAuthenticated() || !user?.learnerSessionId || firstDiagnostic?.status !== 'completed') return null;
   try {
     const res = await apiFetch(`/api/assessments/sessions/${user.learnerSessionId}/lab-missions/${missionId}`, {
       method: 'POST',
@@ -604,7 +605,17 @@ async function render(focusMain = false) {
     if (version !== renderVersion) return;
     updateChrome();
   }
+  if (loggedIn && CLASS_ROUTES.includes(requestedRoute) && firstDiagnostic?.status !== 'completed') {
+    // The class decides between saving and the diagnostic invitation, so confirm the status first.
+    await refreshFirstDiagnostic();
+    if (version !== renderVersion) return;
+  }
   const diagnosticLocked = diagnosticGatedRoute && firstDiagnostic?.status !== 'completed';
+  const completionGate = classCompletionGate(loggedIn, firstDiagnostic?.status);
+  const signInToSaveClass = () => {
+    rememberReturnRoute(`${requestedRoute}?step=finish`);
+    void openSignIn({ view: 'signin' });
+  };
   let classCompletions = null;
   if (loggedIn && !diagnosticLocked && firstDiagnostic?.status === 'completed'
       && (homeRoute || ['laboratorio', ...CLASS_ROUTES].includes(requestedRoute))) {
@@ -644,6 +655,8 @@ async function render(focusMain = false) {
       mountWorkshop: renderLessonWorkshop,
       tourMarkup: renderLabTour(),
       bindTour: (workshop) => bindLabTour(workshop, requestedRoute),
+      completionGate,
+      onSignIn: signInToSaveClass,
     });
   } else if (requestedRoute === 'entrar') {
     renderSignInLanding(main);
@@ -681,6 +694,8 @@ async function render(focusMain = false) {
         tourMarkup: renderLabTour(),
         bindTour: (workshop) => bindLabTour(workshop, requestedRoute),
         mountWorkshop: (mount) => labMenu.renderFn(mount, { dashboard, onCompleteMission: completeMissionCallback }),
+        completionGate,
+        onSignIn: signInToSaveClass,
       });
     }
   }
@@ -694,6 +709,11 @@ async function render(focusMain = false) {
     highlightElement(main.firstElementChild);
   }
 }
+
+window.addEventListener('blocklab:rate-limited', () => {
+  const status = main.querySelector('[data-class-status]');
+  if (status) status.textContent = message('labClass.rateLimited');
+});
 
 main.addEventListener('lab-class-finished', ({ detail: classId }) => {
   finishedClasses = [classId, ...finishedClasses.filter(id => id !== classId)];

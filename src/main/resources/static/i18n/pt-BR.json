@@ -203,7 +203,12 @@
     "finished": "Aula concluída",
     "saved": "Seu progresso foi salvo.",
     "saveError": "Não foi possível salvar seu progresso. Tente novamente.",
-    "workshopError": "Não foi possível carregar a oficina. Recarregue a página para tentar de novo."
+    "workshopError": "Não foi possível carregar a oficina. Recarregue a página para tentar de novo.",
+    "signInToSave": "Entrar para salvar esta aula",
+    "signInInstruction": "Você terminou a aula. Entre ou crie uma conta em poucos segundos para salvá-la como concluída; seu progresso no Laboratório vai junto.",
+    "takeDiagnostic": "Fazer o diagnóstico",
+    "diagnosticInstruction": "Você terminou a aula. Faça o primeiro diagnóstico na página inicial para salvar aulas como concluídas e liberar os testes delas.",
+    "rateLimited": "Muitas requisições ao simulador em um minuto. Aguarde um pouco e tente de novo."
   },
   "firstDiagnostic": {
     "howItWorks": "A IA escolhe cada próxima pergunta com base nas suas respostas. São 40 perguntas, e você pode pausar e continuar depois.",
@@ -909,11 +914,11 @@
   "privacy": "Aviso de privacidade",
   "loginWall": {
     "title": "Entre para continuar",
-    "body": "O Diagnóstico, o Laboratório e as Avaliações são para quem está com a conta. Entre com seu apelido e senha, ou crie uma conta em poucos segundos, e você volta para esta página."
+    "body": "O Diagnóstico adaptativo e as Avaliações são para quem está com a conta. Entre com seu apelido e senha, ou crie uma conta em poucos segundos, e você volta para esta página."
   },
   "diagnosticGate": {
     "title": "Conclua o diagnóstico primeiro",
-    "body": "Conclua o primeiro diagnóstico na página inicial para desbloquear o Laboratório e as Avaliações.",
+    "body": "Conclua o primeiro diagnóstico na página inicial para desbloquear as Avaliações.",
     "action": "Ir para o diagnóstico"
   },
   "classTests": {

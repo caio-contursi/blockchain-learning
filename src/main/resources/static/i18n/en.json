@@ -203,7 +203,12 @@
     "finished": "Class finished",
     "saved": "Your progress was saved.",
     "saveError": "Your progress could not be saved. Try again.",
-    "workshopError": "The workshop could not load. Reload to try again."
+    "workshopError": "The workshop could not load. Reload to try again.",
+    "signInToSave": "Sign in to save this class",
+    "signInInstruction": "You finished the class. Sign in or create an account in a few seconds to save it as finished; your Lab progress comes with you.",
+    "takeDiagnostic": "Take the diagnostic",
+    "diagnosticInstruction": "You finished the class. Take the first diagnostic on Home to save classes as finished and unlock their tests.",
+    "rateLimited": "Too many simulator requests in a minute. Wait a moment and try again."
   },
   "firstDiagnostic": {
     "report": {
@@ -909,11 +914,11 @@
   "privacy": "Privacy notice",
   "loginWall": {
     "title": "Sign in to continue",
-    "body": "The Diagnostic, the Laboratory and the Assessments are for signed-in classmates. Sign in with your nickname and password, or create an account in a few seconds, and you will come back to this page."
+    "body": "The adaptive Diagnostic and the Assessments are for signed-in classmates. Sign in with your nickname and password, or create an account in a few seconds, and you will come back to this page."
   },
   "diagnosticGate": {
     "title": "Finish the diagnostic first",
-    "body": "Complete the first diagnostic on Home to unlock the Laboratory and Assessments.",
+    "body": "Complete the first diagnostic on Home to unlock the Assessments.",
     "action": "Go to the diagnostic"
   },
   "classTests": {

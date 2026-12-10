@@ -27,17 +27,22 @@ export function resolveSection(route, labRoutes) {
   return route;
 }
 
-const LOGIN_SECTIONS = ['diagnostico', 'laboratorio', 'avaliacoes'];
+const LOGIN_SECTIONS = ['diagnostico', 'avaliacoes'];
 
-/** Diagnostic, Laboratory and Assessments need a signed-in learner; the Home page and the rest stay public. */
+/** The adaptive Diagnostic and Assessments need a signed-in learner; Home and the Laboratory (Lesson 1 and the six simulators, Goal 19) stay public. */
 export function requiresLogin(route, labRoutes) {
   return LOGIN_SECTIONS.includes(resolveSection(route, labRoutes));
 }
 
-/** Lab and assessment work stay locked until the learner completes the first diagnostic on Home. */
+/** Assessment work stays locked until the learner completes the first diagnostic on Home; the Laboratory is open before it (Goal 19). */
 export function requiresFirstDiagnostic(route, labRoutes) {
-  const section = resolveSection(route, labRoutes);
-  return section === 'laboratorio' || section === 'avaliacoes' || route === 'diagnostico-adaptativo';
+  return resolveSection(route, labRoutes) === 'avaliacoes' || route === 'diagnostico-adaptativo';
+}
+
+/** Who may save a finished class: a guest is invited to sign in, a learner without the first diagnostic to take it. */
+export function classCompletionGate(signedIn, firstDiagnosticStatus) {
+  if (!signedIn) return 'signin';
+  return firstDiagnosticStatus === 'completed' ? null : 'diagnostic';
 }
 
 /** Where to go after signing in: the route the visitor asked for, else the usual landing page. */
