@@ -35,8 +35,9 @@ public class ClassProgressReportService {
     @Transactional(readOnly = true)
     public Report report() {
         Set<String> admins = admin.nicknames();
-        String notAdmin = admins.isEmpty() ? "1 = 1"
-                : "u.nickname_lower not in (" + String.join(",", admins.stream().map(a -> "?").toList()) + ")";
+        // Admins (env-listed) and Devs (stored role) are staff, not learners.
+        String notAdmin = "u.role <> 'DEV'" + (admins.isEmpty() ? ""
+                : " and u.nickname_lower not in (" + String.join(",", admins.stream().map(a -> "?").toList()) + ")");
         Object[] adminArgs = admins.toArray();
 
         long signUps = count("select count(*) from app_users u where " + notAdmin, adminArgs);

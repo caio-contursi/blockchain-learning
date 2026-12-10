@@ -49,6 +49,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
         var context = SecurityContextHolder.createEmptyContext();
         var authorities = adminAccess.isAdmin(user) ? List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))
+                : adminAccess.isDev(user) ? List.of(new SimpleGrantedAuthority("ROLE_DEV"))
                 : List.<SimpleGrantedAuthority>of();
         context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(user, null, authorities));
         SecurityContextHolder.setContext(context);

@@ -48,6 +48,10 @@ public class AppUserEntity {
     @Column(name = "last_login_at")
     private Instant lastLoginAt;
 
+    /** USER or DEV (V21). Admin is not stored: see AdminAccess. */
+    @Column(nullable = false, length = 8)
+    private String role = "USER";
+
     public AppUserEntity() {
     }
 
@@ -145,5 +149,13 @@ public class AppUserEntity {
 
     public void setLastLoginAt(Instant lastLoginAt) {
         this.lastLoginAt = lastLoginAt;
+    }
+
+    public String getRole() {
+        return role;
+    }
+
+    public void setRole(String role) {
+        this.role = role;
     }
 }

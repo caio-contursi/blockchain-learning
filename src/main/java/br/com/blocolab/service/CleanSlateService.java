@@ -23,7 +23,10 @@ public class CleanSlateService {
 
     @Transactional
     public Result run() {
-        return run(admin.nicknames());
+        // Staff accounts survive: env-listed Admins and stored Devs.
+        Set<String> keep = new java.util.HashSet<>(admin.nicknames());
+        keep.addAll(jdbc.queryForList("select nickname_lower from app_users where role = 'DEV'", String.class));
+        return run(keep);
     }
 
     @Transactional

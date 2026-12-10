@@ -61,7 +61,7 @@ public class ClassCompletionService implements ClassProgress {
     public Map<String, Long> finishedLearnersByClass() {
         Map<String, Long> counts = new HashMap<>();
         var adminNicknames = admin.nicknames();
-        String filter = adminNicknames.isEmpty() ? "" : "where u.nickname_lower not in (:admins)";
+        String filter = "where u.role <> 'DEV'" + (adminNicknames.isEmpty() ? "" : " and u.nickname_lower not in (:admins)");
         var parameters = adminNicknames.isEmpty() ? Map.<String, Object>of() : Map.<String, Object>of("admins", adminNicknames);
         new NamedParameterJdbcTemplate(jdbc).query("""
                 select c.lab_class, count(*) from class_completions c

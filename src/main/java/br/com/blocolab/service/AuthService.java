@@ -295,11 +295,44 @@ public class AuthService {
         return Optional.empty();
     }
 
+    /** Admin-only: creates a Dev account with the sign-up nickname and password rules. */
+    @Transactional
+    public CreateDevResult createDev(AppUserEntity actor, CreateDevRequest request) {
+        adminAccess.requireAdmin(actor);
+        String nickname = Objects.requireNonNullElse(request == null ? null : request.nickname(), "").strip();
+        List<String> nicknameProblems = validateAvailableNickname(nickname);
+        if (!nicknameProblems.isEmpty()) {
+            return new CreateDevResult(null, new FieldError("nickname", nicknameProblems));
+        }
+        String password = request.password();
+        List<String> passwordProblems = PasswordPolicy.validate(password, null, nickname);
+        if (!passwordProblems.isEmpty()) {
+            return new CreateDevResult(null, new FieldError("password", passwordProblems));
+        }
+        String name = Objects.requireNonNullElse(request.fullName(), "").strip();
+        Optional<FieldError> nameError = name.isEmpty() ? Optional.empty() : validateFullName(name);
+        if (nameError.isPresent()) return new CreateDevResult(null, nameError.get());
+
+        Instant now = Instant.now();
+        AppUserEntity user = createUserWithLearningSession(null, now);
+        if (!insertUser(user, name.isEmpty() ? null : name, nickname, passwords.encode(password), now)) {
+            sessionRepository.deleteById(user.getLearnerSessionId());
+            return new CreateDevResult(null, new FieldError("nickname", List.of("nickname.taken")));
+        }
+        jdbc.update("update app_users set role = ? where id = ?", AdminAccess.DEV, user.getId());
+        activity.record("ADMIN_DEV_CREATED", actor.getId(), "account", user.getId().toString(), Map.of());
+        return new CreateDevResult(new DevAccount(user.getId(), nickname, AdminAccess.DEV), null);
+    }
+
     @Transactional
     public String adminResetPassword(AppUserEntity actor, String nickname) {
         adminAccess.require(actor);
         AppUserEntity target = userRepository.findLockedByNicknameLower(NicknamePolicy.normalize(nickname.strip()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (adminAccess.isAdmin(target) && !adminAccess.isAdmin(actor)) {
+            // A Dev must not take over an Admin account (and with it the right to create Devs).
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Acesso restrito a administradores.");
+        }
 
         String password;
         do {
@@ -335,7 +368,7 @@ public class AuthService {
         jdbc.update("update app_users set full_name = ?, nickname = ?, nickname_lower = ? where id = ?",
                 name.isEmpty() ? null : name, nickname, nicknameLower, userId);
         return new ProfileUpdate(new UserProfileDto(userId, user.getEmail(), name.isEmpty() ? null : name, nickname,
-                user.getLearnerSessionId()), null);
+                user.getLearnerSessionId(), adminAccess.roleOf(user)), null);
     }
 
     @Transactional
@@ -414,7 +447,7 @@ public class AuthService {
 
     public UserProfileDto toProfileDto(AppUserEntity user) {
         return new UserProfileDto(user.getId(), user.getEmail(), user.getFullName(), user.getNickname(),
-                user.getLearnerSessionId());
+                user.getLearnerSessionId(), adminAccess.roleOf(user));
     }
 
     private String issueToken(AppUserEntity user) {
@@ -461,7 +494,11 @@ public class AuthService {
     }
 
     // Owner-only profile. Any future public or other-user API must expose only the nickname.
-    public record UserProfileDto(UUID id, String email, String fullName, String nickname, UUID learnerSessionId) {}
+    public record UserProfileDto(UUID id, String email, String fullName, String nickname, UUID learnerSessionId,
+                                 String role) {}
+    public record CreateDevRequest(String nickname, String password, String fullName) {}
+    public record DevAccount(UUID id, String nickname, String role) {}
+    public record CreateDevResult(DevAccount account, FieldError error) {}
     public record ProfileUpdate(UserProfileDto user, FieldError error) {}
     public record AuthResponse(String token, UserProfileDto user) {}
     public record RegistrationRequest(String fullName, String nickname, String email, String password, String language) {}
