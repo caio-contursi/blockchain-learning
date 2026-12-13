@@ -41,7 +41,7 @@ import { renderHome } from './home.js';
 import { CLASS_ROUTES, labClassId, loadFinishedClasses, renderLabClass } from './lab-class.js';
 import { classStepsFor } from './lab-class-curriculum.js';
 import { renderLessonWorkshop } from './lab-lesson.js';
-import { highlightElement, jumpToElement } from './anchors.js';
+import { jumpToElement } from './anchors.js';
 import { DESTINATIONS, activatePanel, applyAccessDecision, beginNavigation, initMenu, panelViewFor, parseHash } from './navigation.js';
 import { hideSkeleton, initMotion, showSkeleton, slideTrack } from './motion.js';
 import { renderAdminProgress } from './admin-progress.js';
@@ -803,8 +803,8 @@ async function renderRoute(focusMain, nav) {
     const heading = (homeRoute ? main.querySelector(`.painel[data-vista="${trackView}"]`) : main)?.querySelector('h1');
     const target = heading ?? main;
     if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+    // Goal 22 (D1): no page change animation or highlight; focus moves to the new heading at once.
     target.focus({ preventScroll: true });
-    highlightElement(homeRoute ? heading : main.firstElementChild);
   }
   nav.complete();
 }

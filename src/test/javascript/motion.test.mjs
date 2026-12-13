@@ -1,7 +1,7 @@
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  TIMINGS, createIndicatorController, createTrackSlider, hideSkeleton, routeIdOf, showSkeleton, skeletonShape, transitionPage,
+  TIMINGS, createIndicatorController, createTrackSlider, hideSkeleton, routeIdOf, showSkeleton, skeletonShape,
 } from '../../main/resources/static/motion.js';
 import { createCarouselController } from '../../main/resources/static/hero-carousel.js';
 
@@ -18,18 +18,19 @@ function indicator(overrides = {}) {
 }
 
 test('UX-04 the TIMINGS match the brief', () => {
-  assert.equal(TIMINGS.trackMs, 780);
-  assert.equal(TIMINGS.trackEasing, 'cubic-bezier(.22, 1, .36, 1)');
   assert.equal(TIMINGS.carouselIntervalMs, 5000);
   assert.equal(TIMINGS.carouselCrossfadeMs, 1200);
-  assert.deepEqual([TIMINGS.pageExitMs, TIMINGS.pageEnterMs, TIMINGS.pageOffsetPx], [180, 340, 22]);
   assert.deepEqual([TIMINGS.overlayEnterMs, TIMINGS.overlaySpinMsPerTurn, TIMINGS.overlayExitMs], [220, 850, 340]);
   assert.equal(TIMINGS.routeMinimumMs, 0);
   assert.equal(TIMINGS.safetyTimeoutMs, 10000);
   assert.equal(TIMINGS.anchorScrollMs, 700);
-  assert.equal(TIMINGS.underlineMs, 220);
   assert.equal(TIMINGS.themeThumbMs, 300);
-  assert.equal(TIMINGS.exploreBackgroundMs, 500);
+});
+
+test('UX-05 Goal 22 removed the page fade, the track slide and the menu underline timings', () => {
+  for (const key of ['trackMs', 'trackEasing', 'exploreBackgroundMs', 'pageExitMs', 'pageEnterMs', 'pageOffsetPx', 'pageScale', 'underlineMs']) {
+    assert.equal(key in TIMINGS, false, key);
+  }
 });
 
 test('UX-10 late completion of an older navigation keeps the newest indicator', () => {
@@ -188,83 +189,26 @@ function fakeJanela(vista = 'inicio') {
   return { janela, track, listeners };
 }
 
-test('UX-03 the track slide reserves the taller height, then releases it on transitionend', async () => {
-  mock.timers.enable({ apis: ['setTimeout'] });
-  const { janela, track, listeners } = fakeJanela();
-  const slide = createTrackSlider({ reduced: () => false });
-  const done = slide(janela, 'explorar');
-  assert.equal(janela.dataset.vista, 'explorar');
-  assert.equal(janela.style.minHeight, '900px');
-  listeners.transitionend({ target: track, propertyName: 'transform' });
-  await done;
-  assert.equal(janela.style.minHeight, '');
-  mock.timers.reset();
-});
-
-test('UX-03 the track slide still ends when transitionend never fires', async () => {
-  mock.timers.enable({ apis: ['setTimeout'] });
+test('UX-03 the track switches panels at once and releases any reserved height', async () => {
   const { janela } = fakeJanela();
-  const slide = createTrackSlider({ reduced: () => false });
-  const done = slide(janela, 'explorar');
-  mock.timers.tick(TIMINGS.trackMs + 120);
-  await done;
-  assert.equal(janela.style.minHeight, '');
-  mock.timers.reset();
-});
-
-test('UX-03 reduced motion switches the panel at once with no reserved height', async () => {
-  const { janela } = fakeJanela();
-  const slide = createTrackSlider({ reduced: () => true });
+  janela.style.minHeight = '900px';
+  const slide = createTrackSlider();
   await slide(janela, 'explorar');
   assert.equal(janela.dataset.vista, 'explorar');
   assert.equal(janela.style.minHeight, '');
-});
-
-test('UX-03 a zero duration switches at once', async () => {
-  const { janela } = fakeJanela();
-  const slide = createTrackSlider({ reduced: () => false, timings: { ...TIMINGS, trackMs: 0 } });
-  await slide(janela, 'explorar');
-  assert.equal(janela.dataset.vista, 'explorar');
-});
-
-test('UX-03 a newer slide cancels the older one and the height is released', async () => {
-  mock.timers.enable({ apis: ['setTimeout'] });
-  const { janela } = fakeJanela();
-  const slide = createTrackSlider({ reduced: () => false });
-  const first = slide(janela, 'explorar');
-  const second = slide(janela, 'inicio');
-  await first;
+  await slide(janela, 'inicio');
   assert.equal(janela.dataset.vista, 'inicio');
-  mock.timers.tick(TIMINGS.trackMs + 120);
-  await second;
-  assert.equal(janela.style.minHeight, '');
-  mock.timers.reset();
 });
 
-test('UX-04 transitionPage swaps once between the fade out and the fade in', async () => {
+test('UX-05 the track switch is instant for everyone: no timer, no transitionend wait', async () => {
   mock.timers.enable({ apis: ['setTimeout'] });
-  const classes = new Set();
-  const element = { classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c) } };
-  let swaps = 0;
-  const done = transitionPage(element, () => { swaps += 1; }, { reduced: () => false });
-  assert.equal(classes.has('page-exit'), true);
-  assert.equal(swaps, 0);
-  mock.timers.tick(TIMINGS.pageExitMs);
-  assert.equal(swaps, 1);
-  assert.equal(classes.has('page-enter'), true);
-  mock.timers.tick(TIMINGS.pageEnterMs);
-  await done;
-  assert.equal(classes.size, 0);
+  const { janela, listeners } = fakeJanela();
+  let settled = false;
+  createTrackSlider()(janela, 'explorar').then(() => { settled = true; });
+  await Promise.resolve();
+  assert.equal(settled, true, 'resolved without ticking any timer');
+  assert.deepEqual(Object.keys(listeners), [], 'no transition listener');
   mock.timers.reset();
-});
-
-test('UX-05 reduced motion swaps the page at once with no classes', async () => {
-  const classes = new Set();
-  const element = { classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c) } };
-  let swaps = 0;
-  await transitionPage(element, () => { swaps += 1; }, { reduced: () => true });
-  assert.equal(swaps, 1);
-  assert.equal(classes.size, 0);
 });
 
 test('UX-05 the carousel advances every 5 seconds and wraps around', () => {

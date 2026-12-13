@@ -190,6 +190,55 @@ const box = (locator) => locator.boundingBox();
     }
   }
 
+  // ---------------------------------------------------------------- D. Page changes
+  if (wants('D')) {
+    // Animations or transitions running inside <main>, apart from the hero background, loading skeletons and the
+    // Lab tutorial's illustration (Goal 5 content, not a page change).
+    const runningAnimations = (page) => page.evaluate(() => document.getAnimations()
+      .map((a) => ({ el: a.effect?.target, name: a.animationName || a.transitionProperty || a.constructor.name }))
+      .filter(({ el }) => el && el.closest?.('main') && !el.closest('.home-hero, .motion-skeleton, .lab-tutorial-visual, [class*="lab-tutorial"]'))
+      .map(({ el, name }) => `${el.tagName.toLowerCase()}.${[...el.classList].join('.')} ${name}`));
+
+    await journey('UX-05', 'page changes have no fade or highlight: Lab, Lesson 1, a simulator, Assessments and sign-in', async () => {
+      const page = await openPage(browser, { hash: '#inicio', lang: 'en' });
+      for (const hash of ['#laboratorio', '#aula-1', '#lab-hash', '#avaliacoes', '#entrar', '#inicio']) {
+        await page.evaluate((h) => { location.hash = h; }, hash);
+        await settle(page);
+        const seen = await runningAnimations(page);
+        const highlighted = await page.locator('main .anchor-highlight, main .page-enter, main .page-exit').count();
+        assert.deepEqual(seen, [], `${hash} running animations`);
+        assert.equal(highlighted, 0, `${hash} highlight or page classes`);
+      }
+      assert.deepEqual(page.errors, []);
+      await page.context().close();
+    });
+
+    await journey('UX-03', 'Home <-> Laboratory switches at once and keeps inert, focus, URL and history', async () => {
+      const page = await openPage(browser, { hash: '#inicio', lang: 'en' });
+      const track = page.locator('.trilho');
+      assert.match(await track.evaluate((el) => getComputedStyle(el).transitionDuration), /^0s(, 0s)*$/);
+      const before = await page.evaluate(() => history.length);
+      await page.locator('#navigation a[href="#laboratorio"]').click();
+      await page.waitForFunction(() => document.querySelector('.janela')?.dataset.vista === 'explorar');
+      const state = await page.evaluate(() => ({
+        hash: location.hash,
+        moved: getComputedStyle(document.querySelector('.trilho')).transform,
+        homeInert: document.querySelector('.painel[data-vista="inicio"]').inert,
+        labInert: document.querySelector('.painel[data-vista="explorar"]').inert,
+        focus: document.activeElement?.closest('.painel')?.dataset.vista,
+        history: history.length,
+      }));
+      assert.equal(state.hash, '#laboratorio');
+      assert.notEqual(state.moved, 'none', 'track already at the Laboratory panel');
+      assert.deepEqual([state.homeInert, state.labInert, state.focus], [true, false, 'explorar']);
+      assert.equal(state.history, before + 1, 'one history entry');
+      await page.goBack();
+      await page.waitForFunction(() => document.querySelector('.janela')?.dataset.vista === 'inicio');
+      assert.equal(await page.evaluate(() => location.hash), '#inicio');
+      await page.context().close();
+    });
+  }
+
   if (token) {
     const response = await api('/api/account', { method: 'DELETE', headers: { Authorization: `Bearer ${await tokenFor()}` } });
     console.log(`cleanup ${nickname}: ${response.status}`);

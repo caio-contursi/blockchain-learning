@@ -6,11 +6,10 @@
   transition: transform var(--mov-theme-thumb, 300ms) ease;
 }
 
-/* Home <-> Explore track. The window clips; the track is two panels wide. */
+/* Home <-> Explore track. The window clips; the track is two panels wide. Goal 22 (D2): the switch is instant. */
 .janela {
   position: relative;
   overflow: hidden;
-  transition: background-color var(--mov-explore-bg, 500ms) ease;
 }
 
 .janela[data-vista="explorar"] {
@@ -23,8 +22,6 @@
   display: flex;
   align-items: flex-start;
   transform: translate3d(0, 0, 0);
-  transition: transform var(--mov-track, 780ms cubic-bezier(.22, 1, .36, 1));
-  will-change: transform;
 }
 
 .janela[data-vista="explorar"] .trilho {
@@ -55,29 +52,6 @@
 
 .painel[inert][data-vista="explorar"] {
   left: 50%;
-}
-
-/* Page fade: out 180 ms to the left, in 340 ms from the right. */
-.page-exit {
-  opacity: 0;
-  transform: translate3d(calc(var(--mov-page-offset, 22px) * -1), 0, 0) scale(var(--mov-page-scale, .995));
-  transition: opacity var(--mov-page-exit, 180ms) ease, transform var(--mov-page-exit, 180ms) ease;
-}
-
-.page-enter {
-  animation: mov-page-enter var(--mov-page-enter, 340ms) cubic-bezier(.22, 1, .36, 1) both;
-}
-
-@keyframes mov-page-enter {
-  from {
-    opacity: 0;
-    transform: translate3d(var(--mov-page-offset, 22px), 0, 0) scale(var(--mov-page-scale, .995));
-  }
-
-  to {
-    opacity: 1;
-    transform: none;
-  }
 }
 
 /* Global route indicator. */
@@ -313,9 +287,6 @@
 /* Reduced motion: everything is instant, the spinner stays still, and the slides switch without a fade. */
 @media (prefers-reduced-motion: reduce) {
   .theme-switch .theme-switch-thumb,
-  .janela,
-  .trilho,
-  .page-exit,
   .motion-overlay,
   .motion-overlay.is-visible,
   .hero-carousel-slide,
@@ -323,15 +294,9 @@
     transition: none;
   }
 
-  .page-enter,
   .motion-spinner,
   .motion-skeleton-line,
   .motion-skeleton-card {
     animation: none;
-  }
-
-  .page-exit {
-    opacity: 1;
-    transform: none;
   }
 }
