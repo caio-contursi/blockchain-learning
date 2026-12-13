@@ -1,0 +1,90 @@
+:where(.auth-shell) {
+  display: grid;
+  min-height: min(42rem, calc(100dvh - var(--topo, 4.5rem)));
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--surface);
+}
+
+:where(.auth-intro, .auth-form-area) {
+  min-width: 0;
+  padding: clamp(1.25rem, 5vw, 3.5rem);
+}
+
+:where(.auth-intro) {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  background: var(--tinted-surface, var(--accent-soft));
+}
+
+:where(.auth-form-area) {
+  display: grid;
+  align-content: center;
+  gap: 1rem;
+}
+
+.auth-form-area > :is(h1, [data-auth-content]) {
+  width: min(100%, 32rem);
+  justify-self: center;
+}
+
+.auth-form-area h1 {
+  font-size: clamp(1.875rem, 4vw, 2.5rem);
+  line-height: 1.15;
+}
+
+.auth-brand,
+.auth-back {
+  display: inline-flex;
+  width: fit-content;
+  min-height: 44px;
+  align-items: center;
+  gap: .5rem;
+}
+
+.auth-brand {
+  font-weight: 750;
+}
+
+.auth-brand svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.auth-shell .auth-tabs {
+  margin-block-end: 1rem;
+}
+
+.auth-shell .auth-tab.is-active {
+  color: var(--accent-ink, var(--accent));
+}
+
+.auth-shell .auth-form :is(input, button, .button) {
+  min-height: 3rem;
+}
+
+.auth-shell .auth-form .learning-actions {
+  flex-wrap: wrap;
+}
+
+.auth-shell .auth-form[data-pending] button[type="submit"] {
+  cursor: progress;
+}
+
+.auth-shell [data-github-sign-in],
+.auth-shell [data-auth-followup] form {
+  margin-block-start: 1rem;
+}
+
+@media (min-width: 64rem) {
+  :where(.auth-shell) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    border-radius: 2rem;
+  }
+
+  :where(.auth-intro) {
+    align-content: center;
+  }
+}

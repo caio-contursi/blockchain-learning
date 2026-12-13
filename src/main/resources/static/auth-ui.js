@@ -1,4 +1,6 @@
+import { icon } from './icons.js';
 import { message } from './onboarding.js';
+import { safeReturnRoute, sessionVersion, setAuthSession, signInHash, verifyStoredSession, withinSession } from './session.js';
 import { validateNickname, validatePassword } from './validation.js';
 
 const DISMISSAL_KEY = 'blocolab.save-progress-dismissed.v1';
@@ -15,10 +17,12 @@ export function getAuthConfig() {
 }
 
 export async function loadAuthConfig() {
+  const version = sessionVersion();
   try {
-    const response = await fetch('/api/auth/config', { cache: 'no-store' });
+    const response = await withinSession(version, () => fetch('/api/auth/config', { cache: 'no-store' }));
     if (response.ok) {
-      const config = await response.json();
+      const config = await withinSession(version, () => response.json());
+      if (version !== sessionVersion()) return authConfig;
       authConfig = { emailLoginEnabled: Boolean(config.emailLoginEnabled), githubEnabled: Boolean(config.githubEnabled) };
     }
   } catch {
@@ -28,12 +32,12 @@ export async function loadAuthConfig() {
 }
 
 function postAccount(path, body, headers = {}) {
-  return fetch('/api/auth/' + path, {
+  return withinSession(sessionVersion(), () => fetch('/api/auth/' + path, {
     method: 'POST',
     cache: 'no-store',
     headers: { 'Accept-Language': document.documentElement.lang, 'Content-Type': 'application/json', ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
-  });
+  }));
 }
 
 function emailField(id, autocomplete = 'email') {
@@ -93,41 +97,120 @@ export function bindPassword(form, identity = () => ({
   update();
 }
 
-export function formError(form, text, field) {
-  form.querySelector('[role="alert"]').textContent = text;
+
+function setPageFieldError(form, field, text) {
   const input = field && form.elements.namedItem(field);
+  const description = input?.id && form.querySelector('#' + input.id + '-error');
+  if (!description) return false;
+  description.textContent = text;
+  if (text) input.setAttribute('aria-invalid', 'true');
+  else input.removeAttribute('aria-invalid');
+  return true;
+}
+
+export function formError(form, text, field) {
+  const alert = form.querySelector('[role="alert"]');
+  const input = field && form.elements.namedItem(field);
+  if (setPageFieldError(form, field, text)) {
+    input.focus();
+    return;
+  }
+  alert.textContent = text;
   if (input instanceof HTMLInputElement) {
+    if (form.id && !alert.id) alert.id = form.id + '-error';
+    if (alert.id) describe(input, alert.id);
     input.setAttribute('aria-invalid', 'true');
     input.focus();
   }
 }
 
-export async function reportFieldError(form, response) {
-  const { field, rules } = await response.json();
-  formError(form, Array.isArray(rules) ? rules.map(ruleText).join(' ') : auth('requestError'), field);
+function describe(input, id) {
+  const existing = (input.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean);
+  if (!existing.includes(id)) input.setAttribute('aria-describedby', [...existing, id].join(' '));
 }
 
-export function bindForm(form, onSubmit) {
+export async function reportFieldError(form, response) {
+  const version = sessionVersion();
+  const { field, rules } = await withinSession(version, () => response.json());
+  if (form.isConnected) {
+    formError(form, Array.isArray(rules) ? rules.map(ruleText).join(' ') : auth('requestError'), field);
+  }
+}
+
+function validateEntryForm(form) {
+  const errors = new Map();
+  for (const input of form.elements) {
+    if (!input.required) continue;
+    const value = input.name === 'password' ? input.value : input.value.trim();
+    if (!value) {
+      errors.set(input.name, auth('fieldRequired'));
+    } else if (input.type === 'email' && input.validity.typeMismatch) {
+      errors.set(input.name, auth('invalidEmail'));
+    } else if (form.id === 'signup-form') {
+      const rules = input.name === 'nickname' ? validateNickname(input.value)
+        : input.name === 'password' ? validatePassword(value, form.elements.email?.value, form.elements.nickname.value)
+        : [];
+      if (rules.length) errors.set(input.name, rules.map(ruleText).join(' '));
+    }
+  }
+  return errors;
+}
+
+export function bindForm(form, onSubmit, { validate } = {}) {
   const submit = form.querySelector('[type="submit"]');
   const alert = form.querySelector('[role="alert"]');
   const status = form.querySelector('[data-form-status]');
+  let attempted = false;
+
+  if (validate) {
+    for (const input of form.elements) {
+      if (input.id && form.querySelector('#' + input.id + '-error')) describe(input, input.id + '-error');
+    }
+  }
+
+  function updateErrors() {
+    const errors = validate?.(form);
+    if (errors) {
+      for (const input of form.elements) {
+        if (input.name) setPageFieldError(form, input.name, errors.get(input.name) ?? '');
+      }
+    }
+    return errors?.keys().next().value;
+  }
+
   form.addEventListener('input', (event) => {
-    event.target.removeAttribute('aria-invalid');
+    if (attempted && validate) updateErrors();
+    else event.target.removeAttribute('aria-invalid');
     alert.textContent = '';
     if (status) status.textContent = '';
   });
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (submit.disabled) return;
-    submit.disabled = true;
+    attempted = true;
     alert.textContent = '';
     if (status) status.textContent = '';
+    const field = updateErrors();
+    if (field) {
+      form.elements.namedItem(field).focus();
+      return;
+    }
+
+    const version = sessionVersion();
+    const values = new FormData(form);
+    submit.disabled = true;
+    form.setAttribute('aria-busy', 'true');
+    form.setAttribute('data-pending', '');
     try {
-      await onSubmit(new FormData(form));
-    } catch {
-      formError(form, auth('requestError'));
+      await onSubmit(values);
+    } catch (error) {
+      if (form.isConnected && version === sessionVersion() && error?.name !== 'AbortError') {
+        formError(form, auth('requestError'));
+      }
     } finally {
       submit.disabled = false;
+      form.removeAttribute('aria-busy');
+      form.removeAttribute('data-pending');
     }
   });
 }
@@ -191,197 +274,278 @@ export function bindNickname(form, { dialog, ownNickname = () => '' } = {}) {
   return check;
 }
 
+
+const GITHUB_RETURN_KEY = 'blocolab.github-return.v1';
+let signInDraft;
+
+export function signInPageOptions(hash) {
+  const params = new URLSearchParams(hash.startsWith('#entrar?') ? hash.slice(8) : '');
+  const target = params.get('proximo');
+  const view = params.get('view');
+  return {
+    proximo: target?.startsWith('#') ? safeReturnRoute(target) : null,
+    view: ['register', 'forgot'].includes(view) ? view : 'signin',
+    githubFailed: params.get('github') === 'error',
+  };
+}
+
+export function openSignIn({ view = 'signin', email = '', githubFailed = false, proximo } = {}) {
+  const previous = signInPageOptions(location.hash);
+  const target = safeReturnRoute(proximo ?? location.hash) ?? previous.proximo;
+  const params = new URLSearchParams();
+  if (view === 'signup') view = 'register';
+  if (view === 'register' || view === 'forgot') params.set('view', view);
+  if (githubFailed) params.set('github', 'error');
+  if (email) signInDraft = { email, version: sessionVersion() };
+  const hash = signInHash(target);
+  if (params.size) location.hash = hash + (target ? '&' : '?') + params;
+  else location.hash = hash;
+}
+
+export function takeGitHubReturnRoute() {
+  try {
+    const target = safeReturnRoute(sessionStorage.getItem(GITHUB_RETURN_KEY));
+    sessionStorage.removeItem(GITHUB_RETURN_KEY);
+    return target;
+  } catch {
+    return null;
+  }
+}
+
+function fieldError(id) {
+  return '<p id="' + id + '-error" class="auth-error" data-field-error></p>';
+}
+
 function signInPanels(config) {
-  const github = config.githubEnabled ? `<div data-github-sign-in hidden>
-    <div class="learning-actions">
-      <a class="button button-secondary" href="/api/auth/github">${auth('continueWithGitHub')}</a>
-    </div>
-  </div>` : '';
-  return `<div data-auth-entry>
-    <div class="auth-tabs" role="tablist" aria-label="${auth('entryOptions')}">
+  const optionalEmail = config.emailLoginEnabled;
+  return `<div class="auth-tabs" role="tablist" aria-label="${auth('entryOptions')}">
       <button type="button" class="auth-tab" role="tab" id="signin-tab" aria-controls="signin-panel">${message('signIn')}</button>
       <button type="button" class="auth-tab" role="tab" id="signup-tab" aria-controls="signup-panel">${auth('createAccount')}</button>
     </div>
     <section role="tabpanel" id="signin-panel" aria-labelledby="signin-tab">
-      <form class="auth-form" id="signin-form">
-        <label for="login-nickname">${auth(config.emailLoginEnabled ? 'nicknameOrEmail' : 'nickname')}</label>
+      <form class="auth-form" id="signin-form" novalidate>
+        <label for="login-nickname">${auth(optionalEmail ? 'nicknameOrEmail' : 'nickname')}</label>
         <input class="lab-field" id="login-nickname" name="nickname" autocomplete="username" maxlength="160"
           autocapitalize="none" spellcheck="false" required>
+        ${fieldError('login-nickname')}
         ${passwordField('login-password', 'password', auth('password'), 'current-password')}
+        ${fieldError('login-password')}
         <p class="auth-error" role="alert"></p>
         <div class="learning-actions">
           <button class="button button-primary" type="submit">${message('signIn')}</button>
-          ${config.emailLoginEnabled ? `<button class="button button-secondary" type="button" data-forgot>${auth('forgotPassword')}</button>` : ''}
+          ${optionalEmail ? `<button class="button button-secondary" type="button" data-forgot>${auth('forgotPassword')}</button>` : ''}
         </div>
       </form>
-      ${github}
     </section>
-    <section role="tabpanel" id="signup-panel" aria-labelledby="signup-tab">
-      <form class="auth-form" id="signup-form">
-        ${config.emailLoginEnabled ? `<label for="signup-name">${auth('fullName')}</label>
-        <input class="lab-field" id="signup-name" name="fullName" autocomplete="name" maxlength="100" required>` : ''}
+    <section role="tabpanel" id="signup-panel" aria-labelledby="signup-tab" hidden>
+      <form class="auth-form" id="signup-form" novalidate>
+        ${optionalEmail ? `<label for="signup-name">${auth('fullName')}</label>
+          <input class="lab-field" id="signup-name" name="fullName" autocomplete="name" maxlength="100" required>
+          ${fieldError('signup-name')}` : ''}
         <label for="signup-nickname">${auth('nickname')}</label>
         <input class="lab-field" id="signup-nickname" name="nickname" autocomplete="username" minlength="3" maxlength="20"
           autocapitalize="none" spellcheck="false" aria-describedby="nickname-feedback" required>
         <p id="nickname-feedback" class="auth-hint" role="status"></p>
-        ${config.emailLoginEnabled ? emailField('signup-email') : ''}
+        ${fieldError('signup-nickname')}
+        ${optionalEmail ? emailField('signup-email') + fieldError('signup-email') : ''}
         ${passwordField('signup-password', 'password', auth('password'), 'new-password', true)}
+        ${fieldError('signup-password')}
         <p class="auth-error" role="alert"></p>
         <div class="learning-actions"><button class="button button-primary" type="submit">${auth('createAccount')}</button></div>
       </form>
-      ${github}
     </section>
-  </div>`;
-}
-
-export async function openSignIn({ view = 'signin', email = '', githubFailed = false } = {}) {
-  if (document.querySelector('dialog.auth-modal[open]')) return;
-  const config = await loadAuthConfig();
-  if (document.querySelector('dialog.auth-modal[open]')) return;
-  const opener = document.activeElement;
-  const dialog = document.createElement('dialog');
-  dialog.className = 'auth-modal';
-  dialog.setAttribute('aria-labelledby', 'auth-dialog-title');
-  dialog.innerHTML = `<header class="auth-modal-header">
-      <h2 id="auth-dialog-title">${auth('accountTitle')}</h2>
-      <button class="button button-secondary" type="button" data-close>${message('close')}</button>
-    </header>
-    ${signInPanels(config)}
-    <div data-auth-followup hidden></div>`;
-  document.body.append(dialog);
-  const entry = dialog.querySelector('[data-auth-entry]');
-  const followup = dialog.querySelector('[data-auth-followup]');
-  const tabs = [...dialog.querySelectorAll('[role="tab"]')];
-  const login = dialog.querySelector('#signin-form');
-  const signup = dialog.querySelector('#signup-form');
-  const checkNickname = bindNickname(signup, { dialog });
-  let completed = false;
-
-  function select(tab, focus = false) {
-    followup.hidden = true;
-    followup.replaceChildren();
-    entry.hidden = false;
-    for (const option of tabs) {
-      const selected = option === tab;
-      option.setAttribute('aria-selected', String(selected));
-      option.tabIndex = selected ? 0 : -1;
-      option.classList.toggle('is-active', selected);
-      dialog.querySelector('#' + option.getAttribute('aria-controls')).hidden = !selected;
-    }
-    if (focus) tab.focus();
-  }
-
-  function showFollowup() {
-    login.elements.password.value = '';
-    signup.elements.password.value = '';
-    signup.elements.password.dispatchEvent(new Event('input', { bubbles: true }));
-    entry.hidden = true;
-    followup.hidden = false;
-  }
-
-  function showLogin(address) {
-    login.elements.nickname.value = address;
-    select(tabs[0]);
-    login.elements.nickname.focus();
-  }
-
-  function showForgot(address) {
-    showFollowup();
-    followup.innerHTML = `<h3>${auth('forgotTitle')}</h3>
+    ${optionalEmail ? `<section data-auth-followup aria-labelledby="auth-page-title" hidden>
       <p>${auth('forgotDescription')}</p>
-      <form class="auth-form">
+      <form class="auth-form" id="forgot-form" novalidate>
         ${emailField('forgot-email')}
-        <p class="auth-hint" role="status"></p><p class="auth-error" role="alert"></p>
+        ${fieldError('forgot-email')}
+        <p class="auth-hint" data-form-status role="status"></p>
+        <p class="auth-error" role="alert"></p>
         <div class="learning-actions">
           <button class="button button-primary" type="submit">${auth('sendResetLink')}</button>
           <button class="button button-secondary" type="button" data-back>${message('signIn')}</button>
         </div>
-      </form>`;
-    const form = followup.querySelector('form');
-    form.elements.email.value = address;
-    form.elements.email.focus();
-    followup.querySelector('[data-back]').addEventListener('click', () => showLogin(form.elements.email.value));
-    bindForm(form, async (values) => {
-      const response = await postAccount('password/forgot', { email: values.get('email'), language: document.documentElement.lang });
-      if (!response.ok) throw new Error();
-      form.querySelector('[role="status"]').textContent = auth('resetRequested');
+      </form>
+    </section>` : ''}
+    ${config.githubEnabled ? `<div class="learning-actions" data-github-sign-in hidden>
+      <a class="button button-secondary" href="/api/auth/github">${auth('continueWithGitHub')}</a>
+    </div>` : ''}`;
+}
+
+export async function renderSignInPage(container, { proximo, view = 'signin', onSignedIn, githubFailed = false } = {}) {
+  const target = safeReturnRoute(proximo);
+  const email = signInDraft?.version === sessionVersion() ? signInDraft.email : '';
+  signInDraft = undefined;
+  const version = sessionVersion();
+  container.innerHTML = `<section class="auth-shell" aria-labelledby="auth-page-title">
+    <div class="auth-intro">
+      <a class="auth-brand" href="#inicio" aria-label="${message('brand')}">${icon('layers')} <span>BlockLab</span></a>
+      <p>${auth('signInDescription')}</p>
+    </div>
+    <div class="auth-form-area">
+      <a class="auth-back" href="#inicio">${auth('backHome')}</a>
+      <h1 id="auth-page-title" tabindex="-1">${message('signIn')}</h1>
+      <div data-auth-content aria-busy="true"><p role="status">${auth('loadingSignIn')}</p></div>
+    </div>
+  </section>`;
+  const shell = container.querySelector('.auth-shell');
+  const config = await loadAuthConfig();
+  if (!shell.isConnected || version !== sessionVersion()) return;
+  const content = shell.querySelector('[data-auth-content]');
+  const heading = shell.querySelector('h1');
+  content.innerHTML = signInPanels(config);
+  content.removeAttribute('aria-busy');
+
+  const tabList = content.querySelector('[role="tablist"]');
+  const tabs = [...tabList.querySelectorAll('[role="tab"]')];
+  const login = content.querySelector('#signin-form');
+  const signup = content.querySelector('#signup-form');
+  const forgot = content.querySelector('#forgot-form');
+  const github = content.querySelector('[data-github-sign-in]');
+  let githubReady = false;
+  let activeForm;
+
+  function select(next, focus = false) {
+    if (activeForm?.hasAttribute('data-pending')) return;
+    activeForm = next;
+    tabList.hidden = next === forgot;
+    heading.textContent = next === signup ? auth('createAccount')
+      : next === forgot ? auth('forgotTitle') : message('signIn');
+    tabs.forEach((tab, index) => {
+      const form = index === 0 ? login : signup;
+      const selected = next === form;
+      tab.setAttribute('aria-selected', String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+      tab.classList.toggle('is-active', selected);
+      form.closest('[role="tabpanel"]').hidden = !selected;
+      if (selected && focus) tab.focus();
     });
+    if (forgot) forgot.parentElement.hidden = next !== forgot;
+    if (github) github.hidden = !githubReady || next === forgot;
+  }
+
+  async function complete(response, form) {
+    if (!response.ok) {
+      if (response.status === 429) showRateLimit(form, response);
+      else formError(form, auth(response.status === 401 ? 'incorrectCredentials' : 'requestError'));
+      return;
+    }
+    const session = await withinSession(version, () => response.json());
+    if (!form.isConnected || version !== sessionVersion()) return;
+    setAuthSession(session.token, session.user);
+    if (onSignedIn) await onSignedIn(target);
+    else await signedIn(session, target);
+  }
+
+  const submitOptions = { validate: validateEntryForm };
+  bindPassword(login);
+  bindPassword(signup);
+  bindNickname(signup);
+  bindForm(login, async (values) => {
+    const response = await postAccount('login', credentials(config, values.get('nickname').trim(), values.get('password')));
+    if (login.isConnected && version === sessionVersion()) await complete(response, login);
+  }, submitOptions);
+  bindForm(signup, async (values) => {
+    const details = Object.fromEntries(values);
+    const response = await postAccount('register', { ...details, language: document.documentElement.lang });
+    if (!signup.isConnected || version !== sessionVersion()) return;
+    if (response.status === 400) {
+      await reportFieldError(signup, response);
+    } else if (response.ok) {
+      const signedInResponse = await postAccount('login', credentials(config, details.nickname, details.password));
+      if (signup.isConnected && version === sessionVersion()) await complete(signedInResponse, signup);
+    } else if (response.status === 429) {
+      showRateLimit(signup, response);
+    } else {
+      formError(signup, auth('requestError'));
+    }
+  }, submitOptions);
+
+  if (forgot) {
+    login.querySelector('[data-forgot]').addEventListener('click', () => {
+      forgot.elements.email.value = login.elements.nickname.value;
+      select(forgot);
+      if (activeForm === forgot) forgot.elements.email.focus();
+    });
+    forgot.querySelector('[data-back]').addEventListener('click', () => {
+      select(login);
+      if (activeForm === login) {
+        login.elements.nickname.value = forgot.elements.email.value;
+        login.elements.nickname.focus();
+      }
+    });
+    bindForm(forgot, async (values) => {
+      const response = await postAccount('password/forgot', { email: values.get('email'), language: document.documentElement.lang });
+      if (!forgot.isConnected || version !== sessionVersion()) return;
+      if (response.status === 429) showRateLimit(forgot, response);
+      else if (!response.ok) formError(forgot, auth('requestError'));
+      else forgot.querySelector('[data-form-status]').textContent = auth('resetRequested');
+    }, submitOptions);
   }
 
   tabs.forEach((tab, index) => {
-    tab.addEventListener('click', () => select(tab));
+    const forms = [login, signup];
+    tab.addEventListener('click', () => select(forms[index]));
     tab.addEventListener('keydown', (event) => {
       if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
       event.preventDefault();
       const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (index + 1) % tabs.length;
-      select(tabs[next], true);
+      select(forms[next], true);
     });
   });
-  dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close());
-  dialog.addEventListener('close', () => {
-    dialog.remove();
-    if (!completed && opener?.isConnected) opener.focus();
-  });
-  login.querySelector('[data-forgot]')?.addEventListener('click', () => showForgot(login.elements.nickname.value));
-  bindPassword(login);
-  bindPassword(signup);
-  bindForm(login, async (values) => {
-    const identifier = values.get('nickname').trim();
-    const response = await postAccount('login', credentials(config, identifier, values.get('password')));
-    if (!dialog.open) return;
-    if (response.ok) {
-      const session = await response.json();
-      completed = true;
-      dialog.close();
-      await signedIn(session);
-    } else {
-      const key = response.status === 401 ? 'incorrectCredentials'
-        : response.status === 429 ? 'loginRateLimited' : 'requestError';
-      formError(login, auth(key));
-    }
-  });
-  bindForm(signup, async (values) => {
-    const details = Object.fromEntries(values);
-    const problems = validatePassword(details.password, details.email ?? '', details.nickname);
-    if (problems.length) {
-      formError(signup, problems.map(ruleText).join(' '), 'password');
-      return;
-    }
-    if (!await checkNickname(details.nickname)) {
-      if (signup.elements.nickname.value === details.nickname) signup.elements.nickname.focus();
-      return;
-    }
-    if (!dialog.open) return;
-    const response = await postAccount('register', { ...details, language: document.documentElement.lang });
-    if (!dialog.open) return;
-    if (response.status === 400) await reportFieldError(signup, response);
-    else if (response.ok) {
-      const signedInResponse = await postAccount('login', credentials(config, details.nickname, details.password));
-      if (!dialog.open) return;
-      if (signedInResponse.ok) {
-        completed = true;
-        dialog.close();
-        await signedIn(await signedInResponse.json());
-      } else {
-        formError(signup, auth('requestError'));
+
+  if (github) {
+    github.querySelector('a').addEventListener('click', () => {
+      try {
+        if (target) sessionStorage.setItem(GITHUB_RETURN_KEY, target);
+        else sessionStorage.removeItem(GITHUB_RETURN_KEY);
+      } catch {
+        // Sign-in still works without a return destination.
       }
-    }
-    else formError(signup, auth('requestError'));
-  });
+    });
+    void fetch('/api/auth/github/status', { cache: 'no-store' })
+      .then((response) => response.ok ? response.json() : null)
+      .then((status) => {
+        if (github.isConnected && version === sessionVersion()) {
+          githubReady = Boolean(status?.enabled);
+          github.hidden = !githubReady || activeForm === forgot;
+        }
+      })
+      .catch(() => {});
+  }
   login.elements.nickname.value = email;
-  select(tabs[view === 'signup' ? 1 : 0]);
-  dialog.showModal();
-  if (config.githubEnabled) void fetch('/api/auth/github/status', { cache: 'no-store' })
-    .then((response) => response.ok ? response.json() : null)
-    .then((status) => {
-      if (dialog.open && status?.enabled) {
-        dialog.querySelectorAll('[data-github-sign-in]').forEach((element) => { element.hidden = false; });
-      }
-    })
-    .catch(() => {});
+  if (forgot) forgot.elements.email.value = email;
+  select(view === 'register' ? signup : view === 'forgot' && forgot ? forgot : login);
   if (githubFailed) formError(login, auth('githubSignInError'));
-  if (view === 'forgot' && config.emailLoginEnabled) showForgot(email);
-  else (view === 'signup' ? (signup.elements.fullName ?? signup.elements.nickname) : login.elements.nickname).focus();
+  return heading;
+}
+
+function showRateLimit(form, response) {
+  const header = response.headers.get('Retry-After');
+  const seconds = /^\d+$/.test(header ?? '') ? Number(header) : 0;
+  formError(form, seconds ? auth('retryAfter', { seconds }) : auth('loginRateLimited'));
+}
+
+export function renderSessionGate(container, { action, showSkeleton, hideSkeleton, onRetry = verifyStoredSession }) {
+  hideSkeleton?.(container);
+  if (action === 'wait') {
+    container.replaceChildren();
+    if (showSkeleton) showSkeleton(container, 'dashboard');
+    else container.innerHTML = `<p role="status">${auth('sessionChecking')}</p>`;
+    return;
+  }
+
+  const retry = action === 'retry';
+  container.innerHTML = `<section class="learning-panel" aria-labelledby="session-status-title">
+    <h1 id="session-status-title" tabindex="-1">${auth(retry ? 'sessionOfflineTitle' : 'sessionRestrictedTitle')}</h1>
+    <p>${auth(retry ? 'sessionOfflineBody' : 'sessionRestrictedBody')}</p>
+    <div class="learning-actions">
+      ${retry ? `<button class="button button-primary" type="button" data-retry-session>${message('retry')}</button>` : ''}
+      <a class="button button-secondary" href="#inicio">${auth('backHome')}</a>
+    </div>
+  </section>`;
+  container.querySelector('[data-retry-session]')?.addEventListener('click', onRetry);
+  return container.querySelector('h1');
 }
 
 function credentials(config, identifier, password) {
@@ -391,15 +555,16 @@ function credentials(config, identifier, password) {
 }
 
 export async function redeemGitHubSession() {
+  const version = sessionVersion();
   const response = await postAccount('github/session', undefined, { 'X-BlockLab-OAuth': 'github' });
   if (!response.ok) throw new Error('GitHub sign-in did not complete');
-  return response.json();
+  return withinSession(version, () => response.json());
 }
 
 
 let savePromptDismissed = false;
 try {
-  savePromptDismissed = localStorage.getItem(DISMISSAL_KEY) === '1';
+  savePromptDismissed = globalThis.window?.localStorage?.getItem(DISMISSAL_KEY) === '1';
 } catch {
   // Dismissal can still apply to the open page.
 }
@@ -449,14 +614,8 @@ function renderAccountLinkPanel(container, title, description, actions) {
 }
 
 export function renderSignInLanding(container) {
-  const panel = renderAccountLinkPanel(container, message('signIn'), auth('signInDescription'),
-    `<div class="learning-actions">
-      <button class="button button-primary" type="button">${message('signIn')}</button>
-      <a class="button button-secondary" href="#inicio">${message('home')}</a>
-    </div>`);
-  panel.querySelector('button').addEventListener('click', openSignIn);
+  return renderSignInPage(container, signInPageOptions(location.hash));
 }
-
 export function renderPasswordReset(container, token, onReset, completed = false) {
   if (!token || completed) {
     const panel = renderAccountLinkPanel(container, auth(completed ? 'resetComplete' : 'resetTitle'),

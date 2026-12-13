@@ -1,108 +1,35 @@
-const AUTH_TOKEN_KEY = 'bloco-lab-auth-token';
-let currentToken = readStoredToken();
-let currentUser = null;
-let unauthorizedHandler = null;
+import { assertCurrentSession, expireSession, getAuthToken, sessionVersion, withinSession } from './session.js';
 
-function readStoredToken() {
-  try {
-    localStorage.removeItem('bloco-lab-auth-user');
-    return localStorage.getItem(AUTH_TOKEN_KEY);
-  } catch {
-    return null;
-  }
-}
+export {
+  clearAuthSession, getAuthToken, getCurrentUser, isAuthenticated, logoutSession,
+  onUnauthorized, setAuthSession, updateSessionUser, verifyStoredSession,
+} from './session.js';
 
-export function onUnauthorized(callback) {
-  unauthorizedHandler = callback;
-}
-
-window.addEventListener('storage', (event) => {
-  if (event.key === AUTH_TOKEN_KEY && event.newValue === null && currentToken) {
-    currentToken = null;
-    currentUser = null;
-    unauthorizedHandler?.();
-  }
-});
-
-export function getAuthToken() {
-  return currentToken;
-}
-
-export function getCurrentUser() {
-  return currentUser;
-}
-
-export function isAuthenticated() {
-  return Boolean(currentToken && currentUser);
-}
-
-export function setAuthSession(token, user) {
-  currentToken = token;
-  currentUser = user;
-  try {
-    localStorage.setItem(AUTH_TOKEN_KEY, token);
-  } catch {
-    // Ignora falha de quota local
-  }
-}
-
-export function clearAuthSession() {
-  currentToken = null;
-  currentUser = null;
-  try {
-    localStorage.removeItem(AUTH_TOKEN_KEY);
-  } catch {
-    // Ignora falha
-  }
-}
-
-export async function verifyStoredSession() {
-  if (!currentToken) {
-    clearAuthSession();
-    return null;
-  }
-  try {
-    const res = await fetch('/api/auth/me', {
-      headers: { Authorization: `Bearer ${currentToken}` },
-    });
-    if (res.status === 401) {
-      clearAuthSession();
-      return null;
-    }
-    if (res.ok) currentUser = await res.json();
-    return currentUser;
-  } catch {
-    return currentUser;
-  }
-}
-
-export async function logoutSession() {
-  if (currentToken) {
-    try {
-      await fetch('/api/auth/logout', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${currentToken}` },
-      });
-    } catch {
-      // Ignora erro de rede ao sair
-    }
-  }
-  clearAuthSession();
-}
+const BODY_METHODS = new Set(['arrayBuffer', 'blob', 'bytes', 'formData', 'json', 'text']);
 
 export async function apiFetch(url, options = {}) {
-  const headers = { ...(options.headers ?? {}) };
-  const token = currentToken;
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  }
-  const response = await fetch(url, { ...options, headers });
+  const started = sessionVersion();
+  const token = getAuthToken();
+  const headers = { ...options.headers };
+  if (token) headers.Authorization = 'Bearer ' + token;
+  const response = await withinSession(started, () => fetch(url, { ...options, headers }));
+  assertCurrentSession(started);
+  if (response.status === 401 && token) expireSession(started);
   if (response.status === 429 && String(url).startsWith('/api/rea/')) {
-    window.dispatchEvent(new CustomEvent('blocklab:rate-limited'));
+    globalThis.window?.dispatchEvent(new CustomEvent('blocklab:rate-limited'));
   }
-  if (response.status === 401 && token && currentToken === token) {
-    clearAuthSession();
-    if (unauthorizedHandler) unauthorizedHandler();
-  }
-  return response;
+  return guardResponse(response, started);
+}
+
+/** fetch resolves at headers; callers also need a version check after reading the body. */
+function guardResponse(response, started) {
+  return new Proxy(response, {
+    get(target, key) {
+      const value = Reflect.get(target, key, target);
+      if (typeof value !== 'function') return value;
+      if (BODY_METHODS.has(key)) return (...args) => withinSession(started, () => value.apply(target, args));
+      if (key === 'clone') return () => guardResponse(target.clone(), started);
+      return value.bind(target);
+    },
+  });
 }
