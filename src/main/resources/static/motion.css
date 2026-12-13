@@ -1,0 +1,318 @@
+/* Goal 21 MOV. Link after styles.css. Every timing comes from TIMINGS in motion.js (--mov-* variables);
+   the fallbacks below match TIMINGS so the file also works before initMotion() runs. */
+
+/* Menu underline: 2 px, scales from the left; the current item stays underlined. */
+.navigation .nav-item {
+  position: relative;
+}
+
+.navigation .nav-item::after {
+  content: "";
+  position: absolute;
+  inset-inline: .75rem;
+  bottom: .2rem;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--mov-underline, 220ms ease);
+  pointer-events: none;
+}
+
+.navigation .nav-item:is(:hover, :focus-visible, .active, [aria-current]:not([aria-current="false"]))::after {
+  transform: scaleX(1);
+}
+
+/* Theme switch thumb (#theme-toggle, see onboarding.css). */
+.theme-switch .theme-switch-thumb {
+  transition: transform var(--mov-theme-thumb, 300ms) ease;
+}
+
+/* Home <-> Explore track. The window clips; the track is two panels wide. */
+.janela {
+  position: relative;
+  overflow: hidden;
+  transition: background-color var(--mov-explore-bg, 500ms) ease;
+}
+
+.janela[data-vista="explorar"] {
+  background-color: var(--explore-background, var(--surface-alt, transparent));
+}
+
+.trilho {
+  position: relative;
+  width: 200%;
+  display: flex;
+  align-items: flex-start;
+  transform: translate3d(0, 0, 0);
+  transition: transform var(--mov-track, 780ms cubic-bezier(.22, 1, .36, 1));
+  will-change: transform;
+}
+
+.janela[data-vista="explorar"] .trilho {
+  transform: translate3d(-50%, 0, 0);
+}
+
+.painel {
+  flex: none;
+  width: 50%;
+  min-width: 0;
+}
+
+.painel[data-vista="explorar"] {
+  position: relative;
+  left: 50%;
+}
+
+/* The inactive panel leaves the flow, so the active one sets the height. */
+.painel[inert] {
+  position: absolute;
+  top: 0;
+  pointer-events: none;
+}
+
+.painel[inert][data-vista="inicio"] {
+  left: 0;
+}
+
+.painel[inert][data-vista="explorar"] {
+  left: 50%;
+}
+
+/* Page fade: out 180 ms to the left, in 340 ms from the right. */
+.page-exit {
+  opacity: 0;
+  transform: translate3d(calc(var(--mov-page-offset, 22px) * -1), 0, 0) scale(var(--mov-page-scale, .995));
+  transition: opacity var(--mov-page-exit, 180ms) ease, transform var(--mov-page-exit, 180ms) ease;
+}
+
+.page-enter {
+  animation: mov-page-enter var(--mov-page-enter, 340ms) cubic-bezier(.22, 1, .36, 1) both;
+}
+
+@keyframes mov-page-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--mov-page-offset, 22px), 0, 0) scale(var(--mov-page-scale, .995));
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Global route indicator. */
+.motion-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1rem;
+  background: color-mix(in srgb, var(--surface, #fff) 55%, transparent);
+  backdrop-filter: blur(var(--mov-blur, 9px));
+  -webkit-backdrop-filter: blur(var(--mov-blur, 9px));
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--mov-overlay-out, 340ms) ease, visibility 0s linear var(--mov-overlay-out, 340ms);
+}
+
+.motion-overlay.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity var(--mov-overlay-in, 220ms) ease, visibility 0s;
+}
+
+/* After the safety timeout the page is usable again: let clicks through. */
+.motion-overlay.is-slow {
+  pointer-events: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: transparent;
+  place-content: end center;
+  padding-bottom: 2rem;
+}
+
+.motion-spinner {
+  width: var(--mov-spinner, 52px);
+  height: var(--mov-spinner, 52px);
+  border: var(--mov-spinner-border, 3px) solid color-mix(in srgb, var(--accent, #0b6b61) 25%, transparent);
+  border-top-color: var(--accent, #0b6b61);
+  border-radius: 50%;
+  animation: mov-spin var(--mov-spin, 850ms) linear infinite;
+}
+
+.motion-overlay.is-slow .motion-spinner {
+  display: none;
+}
+
+.motion-status {
+  margin: 0;
+  color: var(--text, inherit);
+  font-weight: 600;
+  text-align: center;
+}
+
+.motion-overlay.is-slow .motion-status {
+  padding: .6rem 1rem;
+  border: 1px solid var(--line, currentColor);
+  border-radius: 999px;
+  background: var(--surface, #fff);
+}
+
+@keyframes mov-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Skeletons: reserve the space and pulse. */
+[aria-busy="true"] > .motion-skeleton {
+  display: grid;
+}
+
+.motion-skeleton {
+  display: none;
+  gap: 1rem;
+  width: 100%;
+}
+
+.motion-skeleton-line,
+.motion-skeleton-card {
+  max-width: 100%;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--muted, #777) 22%, transparent);
+  animation: mov-pulse 1.4s ease-in-out infinite;
+}
+
+.motion-skeleton-cards {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+}
+
+@media (min-width: 48rem) {
+  .motion-skeleton-page .motion-skeleton-cards {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .motion-skeleton-dashboard .motion-skeleton-cards {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .motion-skeleton-dashboard .motion-skeleton-card:nth-child(n + 5) {
+    grid-column: span 2;
+  }
+}
+
+@keyframes mov-pulse {
+  50% {
+    opacity: .5;
+  }
+}
+
+/* Hero carousel: six slides in one frame, crossfaded. */
+.hero-carousel {
+  display: grid;
+  gap: .75rem;
+}
+
+.hero-carousel-frame {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 1.05;
+  border-radius: 32px;
+  background: var(--surface-alt, transparent);
+}
+
+@media (min-width: 40rem) {
+  .hero-carousel-frame {
+    aspect-ratio: 1.15;
+  }
+}
+
+@media (min-width: 64rem) {
+  .hero-carousel-frame {
+    aspect-ratio: 1.2;
+  }
+}
+
+.hero-carousel-slide {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity var(--mov-crossfade, 1200ms) ease;
+}
+
+.hero-carousel-slide.is-active {
+  opacity: 1;
+}
+
+.hero-carousel-slide img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.hero-carousel-caption {
+  margin: 0;
+  color: var(--muted, inherit);
+  font-size: .9rem;
+  text-align: center;
+}
+
+.hero-carousel-controls {
+  display: flex;
+  justify-content: center;
+  gap: .5rem;
+}
+
+.hero-carousel-button {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border: 1px solid var(--control-border, currentColor);
+  border-radius: 999px;
+  background: var(--surface, transparent);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.hero-carousel-button:hover {
+  border-color: var(--accent, currentColor);
+}
+
+.hero-carousel-button:focus-visible {
+  outline: 3px solid var(--accent, currentColor);
+  outline-offset: 2px;
+}
+
+/* Reduced motion: everything is instant, the spinner stays still, and the slides switch without a fade. */
+@media (prefers-reduced-motion: reduce) {
+  .navigation .nav-item::after,
+  .theme-switch .theme-switch-thumb,
+  .janela,
+  .trilho,
+  .page-exit,
+  .motion-overlay,
+  .motion-overlay.is-visible,
+  .hero-carousel-slide {
+    transition: none;
+  }
+
+  .page-enter,
+  .motion-spinner,
+  .motion-skeleton-line,
+  .motion-skeleton-card {
+    animation: none;
+  }
+
+  .page-exit {
+    opacity: 1;
+    transform: none;
+  }
+}
