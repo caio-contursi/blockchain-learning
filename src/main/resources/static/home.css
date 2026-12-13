@@ -339,3 +339,112 @@
 @media (prefers-reduced-motion: reduce) {
   .anchor-highlight { animation: none; }
 }
+
+/* Goal 21 LAY: hero, steps and the Laboratory panel on the shared container. */
+.home-hero.apresentacao {
+  align-content: center;
+}
+
+.home-hero-content {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 1.25rem;
+}
+
+.home-hero-content h1 {
+  margin-block: 0;
+}
+
+.home-hero-lead {
+  max-width: 38rem;
+  margin: 0;
+  font-size: clamp(1rem, .95rem + .3vw, 1.2rem);
+  line-height: 1.55;
+}
+
+.home-hero-gallery {
+  min-width: 0;
+  padding-block: 0 clamp(1.5rem, 4vw, 3rem);
+}
+
+@media (width < 64rem) {
+  .home-hero-gallery {
+    padding-top: 0;
+  }
+}
+
+/* The hero is dark: the carousel controls and caption need light colours there. */
+.home-hero .hero-carousel-caption {
+  color: #d8d0f0;
+}
+
+.home-hero .hero-carousel-button {
+  border-color: rgb(255 255 255 / .45);
+  background: rgb(255 255 255 / .12);
+  color: #fff;
+}
+
+.home-hero .hero-carousel-button:hover {
+  background: rgb(255 255 255 / .22);
+}
+
+.home-hero .hero-carousel-button:focus-visible {
+  outline-color: #fff;
+}
+
+.home-diagnostic .first-diagnostic {
+  width: 100%;
+}
+
+.home-steps > .home-section-title {
+  margin-bottom: 1.5rem;
+}
+
+.home-step {
+  display: grid;
+  gap: .4rem;
+  align-content: start;
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.home-step h3,
+.home-step p {
+  margin: 0;
+}
+
+.home-step-number {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* The Laboratory panel sits in the full-width main; give it the same vertical rhythm as other pages. */
+.painel[data-vista="explorar"] {
+  padding-block: clamp(1.25rem, 3vw, 2.25rem);
+}
+
+/* Stacked hero (below 64rem): tighten the copy-to-gallery gap, and let actions fill a phone's width. */
+@media (width < 64rem) {
+  .home-hero-content {
+    padding-block: clamp(2rem, 6vw, 3.5rem) 0;
+  }
+
+  .home-hero.apresentacao {
+    min-height: 0;
+    padding-bottom: 2rem;
+  }
+}
+
+@media (width < 40rem) {
+  .home-hero-content {
+    justify-items: stretch;
+  }
+}

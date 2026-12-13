@@ -20,7 +20,7 @@ fs.mkdirSync(outDir, { recursive: true });
 const PAGES = ['inicio', 'laboratorio', 'entrar', 'lab-hash', 'aula-1'];
 const SCREENSHOT_WIDTHS = new Set([320, 375, 768, 1024, 1280, 1440]);
 // The six widths plus one pixel either side of each breakpoint (40, 48, 64 and 80rem).
-const WIDTHS = [320, 375, 639, 640, 641, 767, 768, 769, 1023, 1024, 1025, 1279, 1280, 1281, 1440];
+const WIDTHS = process.env.QUICK ? [320, 375, 768, 1280, 1440] : [320, 375, 639, 640, 641, 767, 768, 769, 1023, 1024, 1025, 1279, 1280, 1281, 1440];
 const VIEWPORTS = [
   ...WIDTHS.map((width) => ({ name: String(width), width, height: 900, scale: 1 })),
   // 200% zoom of a 1280 px window: a 640 px viewport at device scale factor 2.
@@ -48,19 +48,21 @@ async function measure(page) {
     const left = (element) => (element ? Math.round(element.getBoundingClientRect().left * 10) / 10 : null);
     const inner = document.querySelector('.topbar-inner');
     const main = document.querySelector('#main');
-    const mainStyle = getComputedStyle(main);
     const footer = document.querySelector('.footer .footer-group');
-    const h1 = document.querySelector('#main h1');
+    // Panels of the Home/Laboratory track: only the one without inert is on screen.
+    const scope = document.querySelector('#main .painel:not([inert])') || document.querySelector('#main');
+    const h1 = scope.querySelector('h1');
+    // Content box: the panel's .container when there is one, else #main.
+    const box = scope.querySelector('.container') || main;
     return {
       scrollWidth: document.scrollingElement.scrollWidth,
       innerWidth: window.innerWidth,
       headerHeight: Math.round(inner.getBoundingClientRect().height),
       brandLeft: left(document.querySelector('.topbar-inner .brand')),
-      mainContentLeft: Math.round((main.getBoundingClientRect().left + parseFloat(mainStyle.paddingLeft)) * 10) / 10,
-      mainPadding: parseFloat(mainStyle.paddingLeft),
+      mainContentLeft: Math.round((box.getBoundingClientRect().left + parseFloat(getComputedStyle(box).paddingLeft)) * 10) / 10,
       h1Left: left(h1),
       footerLeft: left(footer),
-      home: Boolean(document.querySelector('#main .home-hero, #main .home-content')),
+      home: Boolean(scope.querySelector('.home-hero, .home-content')),
       menuButton: getComputedStyle(document.querySelector('#menu-toggle')).display,
     };
   });
@@ -78,7 +80,7 @@ async function measure(page) {
         });
         await context.addInitScript((lang) => {
           for (const lab of ['hash', 'block', 'chain', 'distributed', 'tokens', 'coinbase']) localStorage.setItem('blocolab.tour.lab-' + lab, 'seen');
-          localStorage.setItem('blocklab.language', lang);
+          localStorage.setItem('blocolab.language', lang);
         }, locale);
         await serveWorktree(context);
         const page = await context.newPage();
@@ -89,6 +91,7 @@ async function measure(page) {
           await page.goto(`${base}/#${name}`);
           await page.locator('#main').waitFor();
           await page.waitForLoadState('networkidle');
+          await page.waitForTimeout(1000); // the 780 ms track slide must have ended
           const m = await measure(page);
           check(label, m.scrollWidth <= m.innerWidth, `sideways scroll: scrollWidth ${m.scrollWidth} > innerWidth ${m.innerWidth}`);
           check(label, m.headerHeight === 72, `header height ${m.headerHeight}px, expected 72`);
