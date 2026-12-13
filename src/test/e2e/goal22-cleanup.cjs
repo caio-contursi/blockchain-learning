@@ -26,12 +26,13 @@ async function journey(id, name, fn) {
   }
 }
 
-async function openPage(browser, { width = 1280, height = 900, reducedMotion = 'no-preference', hash = '#inicio', lang = 'pt-BR', token = null } = {}) {
+async function openPage(browser, { width = 1280, height = 900, reducedMotion = 'no-preference', hash = '#inicio', lang = 'pt-BR', token = null, setup = null } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, reducedMotion });
   const page = await context.newPage();
   page.errors = [];
   page.on('pageerror', (error) => page.errors.push(error.message));
   if (process.env.STATIC_ROOT) await serveWorktree(page, process.env.STATIC_ROOT);
+  if (setup) await setup(page);
   await page.addInitScript(([language, value]) => {
     if (sessionStorage.getItem('g22-seeded')) return;
     sessionStorage.setItem('g22-seeded', '1');
@@ -106,8 +107,8 @@ const box = (locator) => locator.boundingBox();
     }
 
     await journey('PLT-06', 'the language button shows the error and keeps its state when the change fails', async () => {
-      const page = await openPage(browser, { lang: 'pt-BR' });
-      await page.route('**/i18n/en.json*', (route) => route.abort());
+      // en.json fails from the start: the page also preloads the other language (G1), so block it before loading.
+      const page = await openPage(browser, { lang: 'pt-BR', setup: (p) => p.route('**/i18n/en.json*', (route) => route.abort()) });
       await page.locator('#lang-toggle').click();
       await page.waitForSelector('#preferences [role="alert"]');
       assert.equal(await page.locator('#lang-toggle').getAttribute('data-active'), 'pt-BR');

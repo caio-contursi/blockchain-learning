@@ -42,7 +42,10 @@ import { CLASS_ROUTES, labClassId, loadFinishedClasses, renderLabClass } from '.
 import { renderLessonWorkshop } from './lab-lesson.js';
 import { jumpToElement } from './anchors.js';
 import { DESTINATIONS, activatePanel, applyAccessDecision, beginNavigation, initMenu, panelViewFor, parseHash, scrollToElement } from './navigation.js';
-import { hideSkeleton, initMotion, showSkeleton, slideTrack } from './motion.js';
+import {
+  MENU_ORDER, animateTrack, capturePage, finishPageSlide, finishTrackSlide, hideSkeleton, initMotion, menuSlideDirection,
+  playPageSlide, prefersReducedMotion, showSkeleton, slideTrack,
+} from './motion.js';
 import { renderAdminProgress } from './admin-progress.js';
 import { renderPrivacy, renderSettings } from './privacy.js';
 import {
@@ -283,6 +286,49 @@ async function restoreAccount(focusMain = true) {
 function currentRouteId() {
   return resolveRoute(location.hash, LAB_ROUTES);
 }
+
+// ---- Goal 22 G2: menu clicks (header, drawer, footer Main menu) and Back/Forward between menu pages slide ----
+
+/** Menu section of a hash; sign-in on its way to a menu page (`#entrar?proximo=%23avaliacoes`) counts as that page. */
+function menuSection(hash) {
+  let route = resolveRoute(hash, LAB_ROUTES);
+  if (route === 'entrar') {
+    const next = parseHash(hash).params.get('proximo');
+    if (next) route = resolveRoute(next, LAB_ROUTES);
+  }
+  return resolveSection(route, LAB_ROUTES);
+}
+
+const SLIDE_WINDOW_MS = 1500;
+let pendingSlide = null; // { route, direction, at }
+
+function queueMenuSlide(fromHash, toHash) {
+  const direction = menuSlideDirection(menuSection(fromHash), menuSection(toHash), { reducedMotion: prefersReducedMotion() });
+  pendingSlide = direction ? { route: resolveRoute(toHash, LAB_ROUTES), direction, at: Date.now() } : null;
+}
+
+/** The slide queued for this route, once; anything else (other links, the logo, a late or stale entry) is instant. */
+function takeMenuSlide(route) {
+  const slide = pendingSlide;
+  pendingSlide = null;
+  return slide && slide.route === route && Date.now() - slide.at < SLIDE_WINDOW_MS ? slide.direction : null;
+}
+
+// Capture phase, so it runs before anchors.js (which keeps a click on the current page's item from doing anything).
+document.addEventListener('click', (event) => {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const link = event.target.closest?.('a[href^="#"]');
+  if (!link?.closest('#navigation, #site-footer')) return;
+  const href = link.getAttribute('href');
+  if (!MENU_ORDER.includes(resolveRoute(href, LAB_ROUTES))) return;
+  queueMenuSlide(location.hash, href);
+}, true);
+
+// Back and Forward between menu pages use the same rule (Navigation API; where it is missing they stay instant).
+window.navigation?.addEventListener('navigate', (event) => {
+  if (event.navigationType !== 'traverse' || !event.hashChange) return;
+  queueMenuSlide(location.hash, new URL(event.destination.url).hash);
+});
 
 /** A `#<class>?step=finish` link lands on the class page's Finish bar (Goal 22, C3). */
 function landsOnFinish() {
@@ -619,14 +665,14 @@ function landOnHomeSection(route) {
   return Boolean(target);
 }
 
-async function switchTrackPanel(route) {
+async function switchTrackPanel(route, slide = null) {
   const janela = main.querySelector(':scope > .janela');
   const vista = trackViewFor(route);
   previousRoute = route;
   updateChrome();
   if (janela.dataset.vista !== vista) {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-    await activatePanel(janela, vista, { slide: slideTrack });
+    await activatePanel(janela, vista, { slide: slide ? animateTrack : slideTrack });
   }
   if (vista === 'inicio') landOnHomeSection(route);
   updateLaboratoryProgress();
@@ -634,24 +680,31 @@ async function switchTrackPanel(route) {
 
 async function render(focusMain = false) {
   const requestedRoute = currentRouteId();
+  const slide = takeMenuSlide(requestedRoute);
   const trackView = trackViewFor(requestedRoute);
   if (trackView && trackViewFor(previousRoute) && trackKey === currentTrackKey()
       && main.querySelector(':scope > .janela')) {
     ++renderVersion;
-    await switchTrackPanel(requestedRoute);
+    await switchTrackPanel(requestedRoute, slide);
     return;
   }
   const nav = beginNavigation('route', '#' + requestedRoute);
   try {
-    await renderRoute(focusMain, nav);
+    await renderRoute(focusMain, nav, slide);
   } catch (error) {
     nav.fail(error);
     throw error;
   }
 }
 
-async function renderRoute(focusMain, nav) {
+async function renderRoute(focusMain, nav, slide = null) {
   const version = ++renderVersion;
+  // G2: a menu slide starts from a still copy of the page on screen; any other change ends a running slide at once.
+  const snapshot = slide ? capturePage(main) : null;
+  if (!slide) {
+    finishTrackSlide();
+    finishPageSlide();
+  }
   const action = applyAccessDecision(accessDecision(currentRouteId()));
   if (action !== 'render') {
     // AUTH says wait (skeleton), retry (offline) or restricted (403): the gate replaces the page (UX-09).
@@ -816,6 +869,7 @@ async function renderRoute(focusMain, nav) {
     // Goal 22 (D1): no page change animation or highlight; focus moves to the new heading at once.
     target.focus({ preventScroll: true });
   }
+  if (snapshot) void playPageSlide(main, snapshot, slide);
   nav.complete();
 }
 

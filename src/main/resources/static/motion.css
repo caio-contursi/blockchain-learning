@@ -54,6 +54,30 @@
   left: 50%;
 }
 
+/* Goal 22 G2: menu clicks slide the page (motion.js animateTrack / playPageSlide; timings --mov-slide*).
+   The old page's copy sits over the top of main; main clips it below, the page clips sideways (no scrollbar). */
+html.is-page-sliding,
+html.is-page-sliding body {
+  overflow-x: clip;
+}
+
+.main.is-page-sliding {
+  position: relative;
+  clip-path: inset(0 -100vw);
+}
+
+.page-slide-ghost {
+  position: absolute;
+  top: 0;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.janela.is-sliding .painel,
+.main.is-page-sliding > * {
+  will-change: transform;
+}
+
 /* Global route indicator. */
 .motion-overlay {
   position: fixed;

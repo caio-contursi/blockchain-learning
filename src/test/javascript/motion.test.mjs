@@ -1,7 +1,7 @@
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  TIMINGS, createIndicatorController, createTrackSlider, hideSkeleton, routeIdOf, showSkeleton, skeletonShape,
+  MENU_ORDER, TIMINGS, createIndicatorController, menuSlideDirection, createTrackSlider, hideSkeleton, routeIdOf, showSkeleton, skeletonShape,
 } from '../../main/resources/static/motion.js';
 
 function indicator(overrides = {}) {
@@ -24,6 +24,34 @@ test('UX-04 the TIMINGS match the brief', () => {
   assert.equal(TIMINGS.safetyTimeoutMs, 10000);
   assert.equal(TIMINGS.anchorScrollMs, 700);
   assert.equal(TIMINGS.themeThumbMs, 300);
+});
+
+test('UX-03 Goal 22 G2: the menu slide lasts 500 ms with cubic-bezier(.22, 1, .36, 1)', () => {
+  assert.equal(TIMINGS.menuSlideMs, 500);
+  assert.equal(TIMINGS.menuSlideEasing, 'cubic-bezier(.22, 1, .36, 1)');
+});
+
+test('UX-03 menu slide direction follows the menu order Home, Laboratory, Assessments', () => {
+  assert.deepEqual(MENU_ORDER, ['inicio', 'laboratorio', 'avaliacoes']);
+  assert.equal(menuSlideDirection('inicio', 'laboratorio'), 'right', 'Home -> Laboratory');
+  assert.equal(menuSlideDirection('laboratorio', 'avaliacoes'), 'right', 'Laboratory -> Assessments');
+  assert.equal(menuSlideDirection('inicio', 'avaliacoes'), 'right', 'Home -> Assessments');
+  assert.equal(menuSlideDirection('avaliacoes', 'inicio'), 'left', 'Assessments -> Home');
+  assert.equal(menuSlideDirection('laboratorio', 'inicio'), 'left', 'Laboratory -> Home');
+  assert.equal(menuSlideDirection('avaliacoes', 'laboratorio'), 'left', 'Assessments -> Laboratory');
+});
+
+test('UX-03 no slide for the same menu page or a page outside the menu', () => {
+  for (const section of MENU_ORDER) assert.equal(menuSlideDirection(section, section), null, section);
+  assert.equal(menuSlideDirection('entrar', 'inicio'), null);
+  assert.equal(menuSlideDirection('inicio', 'configuracoes'), null);
+  assert.equal(menuSlideDirection(undefined, 'laboratorio'), null);
+});
+
+test('UX-05 under reduced motion every menu change is instant', () => {
+  for (const from of MENU_ORDER) {
+    for (const to of MENU_ORDER) assert.equal(menuSlideDirection(from, to, { reducedMotion: true }), null, `${from} -> ${to}`);
+  }
 });
 
 test('UX-05 Goal 22 removed the page fade, the track slide and the menu underline timings', () => {
