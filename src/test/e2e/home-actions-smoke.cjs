@@ -41,7 +41,7 @@ async function homeState(browser, locale, { token = null, progress = null }) {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto(base + '/#inicio');
-  const action = page.locator('.home-hero-action');
+  const action = page.locator('.home-hero-quiz'); // Goal 21: the profile quiz is the hero's second action
   await action.waitFor({ state: 'visible' });
   if (token) await page.waitForFunction(() => document.body.innerText.length > 0 && !document.querySelector('[data-auth-pending]'));
   await page.waitForTimeout(800);

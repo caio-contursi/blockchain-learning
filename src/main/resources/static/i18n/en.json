@@ -1243,6 +1243,7 @@
       "next": "Next workshop",
       "pause": "Pause rotation",
       "play": "Resume rotation",
-      "caption": "{name}: {n} of {total}"
+      "caption": "{name}: {n} of {total}",
+      "goTo": "Show workshop {n} of {total}: {name}"
     }
 }

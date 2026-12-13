@@ -32,6 +32,7 @@ export function createCarouselController({ count, intervalMs = TIMINGS.carouselI
     get state() { return snapshot(); },
     next: () => go(index + 1, true),
     previous: () => go(index - 1, true),
+    goTo: (target) => go(target, true),
     toggle() {
       playing = !playing;
       schedule();
@@ -52,7 +53,8 @@ export function createCarouselController({ count, intervalMs = TIMINGS.carouselI
 /**
  * Mounts the carousel into `element` and returns a cleanup function.
  * slides: [{ src, caption }] (decorative images; the live caption names the slide).
- * labels: { region, previous, next, pause, play, caption(index, total, slide) }.
+ * labels: { region, previous, next, pause, play, caption(index, total, slide), goTo?(index, total, slide) }.
+ * Keeps Goal 4's controls: arrow keys, swipe, one button per slide, and a pause while the tab is hidden.
  */
 export function mountHeroCarousel(element, slides, labels) {
   const doc = element.ownerDocument;
@@ -101,7 +103,18 @@ export function mountHeroCarousel(element, slides, labels) {
   previous.setAttribute('aria-label', labels.previous);
   next.setAttribute('aria-label', labels.next);
   controls.append(previous, toggle, next);
-  root.append(frame, caption, controls);
+  const dots = doc.createElement('div');
+  dots.className = 'hero-carousel-dots';
+  const dotButtons = slides.map((slide, position) => {
+    const dot = doc.createElement('button');
+    dot.type = 'button';
+    dot.className = 'hero-carousel-dot';
+    dot.dataset.slide = String(position);
+    dot.setAttribute('aria-label', (labels.goTo ?? labels.caption)(position, slides.length, slide));
+    dots.append(dot);
+    return dot;
+  });
+  root.append(frame, caption, controls, dots);
   element.append(root);
 
   let previousIndex = -1;
@@ -110,6 +123,9 @@ export function mountHeroCarousel(element, slides, labels) {
       const active = position === index;
       item.classList.toggle('is-active', active);
       if (active) item.removeAttribute('aria-hidden'); else item.setAttribute('aria-hidden', 'true');
+    });
+    dotButtons.forEach((dot, position) => {
+      if (position === index) dot.setAttribute('aria-current', 'true'); else dot.removeAttribute('aria-current');
     });
     toggle.firstChild.textContent = playing ? '⏸' : '▶';
     toggle.setAttribute('aria-label', playing ? labels.pause : labels.play);
@@ -125,8 +141,23 @@ export function mountHeroCarousel(element, slides, labels) {
   const controller = createCarouselController({ count: slides.length, reduced: prefersReducedMotion(), onChange: render });
   render({ ...controller.state, manual: false });
 
-  const on = (target, type, handler) => { target.addEventListener(type, handler); return () => target.removeEventListener(type, handler); };
+  const on = (target, type, handler, options) => { target.addEventListener(type, handler, options); return () => target.removeEventListener(type, handler, options); };
+  const SWIPE_PX = 40;
+  let swipeStart = null;
+  if (doc.hidden) controller.hold('hidden', true);
   const removers = [
+    ...dotButtons.map((dot, position) => on(dot, 'click', () => controller.goTo(position))),
+    on(frame, 'pointerdown', (event) => { if (event.pointerType !== 'mouse') swipeStart = { x: event.clientX, y: event.clientY }; }),
+    on(frame, 'pointercancel', () => { swipeStart = null; }),
+    on(frame, 'pointerup', (event) => {
+      if (!swipeStart) return;
+      const dx = event.clientX - swipeStart.x;
+      const dy = event.clientY - swipeStart.y;
+      swipeStart = null;
+      if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < Math.abs(dy)) return;
+      if (dx < 0) controller.next(); else controller.previous();
+    }),
+    on(doc, 'visibilitychange', () => controller.hold('hidden', doc.hidden)),
     on(previous, 'click', () => controller.previous()),
     on(next, 'click', () => controller.next()),
     on(toggle, 'click', () => controller.toggle()),

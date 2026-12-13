@@ -31,7 +31,7 @@ export function renderHome(container, labRoutes, firstDiagnostic, finishedClasse
           <a class="button button-primary home-hero-action" href="#laboratorio">
             ${message('homePage.exploreLab')} ${icon('separator')}
           </a>
-          <a class="button button-secondary" href="#comecar">
+          <a class="button button-secondary home-hero-quiz" href="#comecar">
             ${message(actions.retakeProfile ? 'homePage.retakeProfile' : 'homePage.takeProfile')}
           </a>
         </div>
@@ -202,5 +202,6 @@ function heroCarouselLabels() {
     pause: message('heroCarousel.pause'),
     play: message('heroCarousel.play'),
     caption: (index, total, slide) => message('heroCarousel.caption', { name: slide.caption, n: index + 1, total }),
+    goTo: (index, total, slide) => message('heroCarousel.goTo', { name: slide.caption, n: index + 1, total }),
   };
 }

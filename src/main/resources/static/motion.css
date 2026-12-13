@@ -291,6 +291,48 @@
   outline-offset: 2px;
 }
 
+.hero-carousel-frame {
+  touch-action: pan-y;
+}
+
+.hero-carousel-dots {
+  display: flex;
+  justify-content: center;
+  gap: .25rem;
+}
+
+/* A 24 px target around a 10 px dot; the current slide's dot is filled and wider. */
+.hero-carousel-dot {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.hero-carousel-dot::before {
+  content: '';
+  width: .625rem;
+  height: .625rem;
+  border: 2px solid var(--accent, currentColor);
+  border-radius: 999px;
+  transition: width 220ms ease, background-color 220ms ease;
+}
+
+.hero-carousel-dot[aria-current="true"]::before {
+  width: 1.25rem;
+  background: var(--accent, currentColor);
+}
+
+.hero-carousel-dot:focus-visible {
+  outline: 3px solid var(--accent, currentColor);
+  outline-offset: 1px;
+  border-radius: 999px;
+}
+
 /* Reduced motion: everything is instant, the spinner stays still, and the slides switch without a fade. */
 @media (prefers-reduced-motion: reduce) {
   .navigation .nav-item::after,
@@ -300,7 +342,8 @@
   .page-exit,
   .motion-overlay,
   .motion-overlay.is-visible,
-  .hero-carousel-slide {
+  .hero-carousel-slide,
+  .hero-carousel-dot::before {
     transition: none;
   }
 

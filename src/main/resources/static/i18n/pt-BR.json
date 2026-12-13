@@ -1243,6 +1243,7 @@
       "next": "Próxima oficina",
       "pause": "Pausar rotação",
       "play": "Retomar rotação",
-      "caption": "{name}: {n} de {total}"
+      "caption": "{name}: {n} de {total}",
+      "goTo": "Mostrar oficina {n} de {total}: {name}"
     }
 }

@@ -122,7 +122,9 @@ async function lockedAssessments(state, signedIn, where) {
     if (signedIn) {
       await page.locator('dialog.diagnostic-lock-dialog[open]').waitFor({ timeout: 5000 });
     } else {
-      assert.equal(await page.locator('#wall-login').count(), 1, `${where} #${hash}: sign-in wall`);
+      // Goal 21 (UX-07): a guest is sent to the full-page sign-in with a safe return route.
+      await page.locator('#signin-form').waitFor({ timeout: 5000 });
+      assert.ok((await page.evaluate(() => location.hash)).startsWith('#entrar?proximo='), `${where} #${hash}: redirected to #entrar`);
     }
     await page.keyboard.press('Escape');
   }
@@ -175,9 +177,10 @@ async function lockedAssessments(state, signedIn, where) {
 
       texts[locale].signin = await finishInvitation(guest, 'aula-1', 'signin', `${locale} guest finish`);
       await guest.page.locator('[data-class-signin]').press('Enter');
-      await guest.page.locator('dialog.auth-modal[open]').waitFor({ timeout: 5000 });
+      // Goal 21 (UX-07): Finish opens the full-page sign-in, which returns to the class.
+      await guest.page.locator('#signin-form').waitFor({ timeout: 5000 });
+      assert.ok((await guest.page.evaluate(() => location.hash)).startsWith('#entrar?proximo='), `${locale} guest finish: #entrar`);
       await guest.page.screenshot({ path: `target/e2e/goal19-${locale}-guest-signin-invitation.png` });
-      await guest.page.keyboard.press('Escape');
       await finishInvitation(guest, 'lab-coinbase', 'signin', `${locale} guest finish coinbase`);
       await lockedAssessments(guest, false, `${locale} guest`);
       assert.deepEqual(guest.log.gated, [], `${locale} guest: no class-completion or mission requests`);
