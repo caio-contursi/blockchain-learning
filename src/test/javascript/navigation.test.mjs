@@ -144,10 +144,11 @@ test('UX-03 switching panels focuses the new heading first, then makes the old p
   explore.querySelector = () => heading;
   const janela = { dataset: { vista: 'inicio' }, querySelectorAll: () => [intro, explore] };
   const slides = [];
-  const outcome = await activatePanel(janela, 'explorar', { slide: async (_, vista) => slides.push(vista) });
+  const slide = async (win, vista) => slides.push(`${win.dataset.vista}->${vista}`);
+  const outcome = await activatePanel(janela, 'explorar', { slide });
   assert.equal(outcome, 'complete');
   assert.equal(janela.dataset.vista, 'explorar');
-  assert.deepEqual(slides, ['explorar']);
+  assert.deepEqual(slides, ['inicio->explorar'], 'the slide starts before data-vista changes');
   const focusAt = log.findIndex((line) => line.startsWith('focus explorar-h1'));
   const hideAt = log.indexOf('inicio.aria-hidden=true');
   assert.ok(focusAt !== -1 && hideAt > focusAt, log.join('\n'));

@@ -36,7 +36,9 @@ import { renderHome } from './home.js';
 import { CLASS_ROUTES, labClassId, loadFinishedClasses, renderLabClass } from './lab-class.js';
 import { classStepsFor } from './lab-class-curriculum.js';
 import { renderLessonWorkshop } from './lab-lesson.js';
-import { highlightElement, jumpToElement, prefersCalm } from './anchors.js';
+import { highlightElement, jumpToElement } from './anchors.js';
+import { DESTINATIONS, activatePanel, beginNavigation, initMenu, panelViewFor, parseHash } from './navigation.js';
+import { initMotion, slideTrack } from './motion.js';
 import { renderAdminProgress } from './admin-progress.js';
 import { renderPrivacy, renderSettings } from './privacy.js';
 import {
@@ -136,11 +138,7 @@ const LAB_MENUS = [
   },
 ];
 
-const SECTION_MENUS = [
-  { id: 'inicio', label: 'menuHome', icon: 'house' },
-  { id: 'laboratorio', label: 'menuLaboratory', icon: 'layers' },
-  { id: 'avaliacoes', label: 'menuAssessments', icon: 'brain' },
-];
+const SECTION_MENUS = DESTINATIONS;
 
 const LAB_ROUTES = LAB_MENUS.map((lab) => lab.id);
 
@@ -250,9 +248,10 @@ function currentRouteId() {
   return resolveRoute(location.hash, LAB_ROUTES);
 }
 
+const menu = initMenu({ header: siteHeader, toggle: menuToggle, body: document.querySelector('#header-body') });
+
 function setMenu(open) {
-  siteHeader.classList.toggle('is-open', open);
-  menuToggle.setAttribute('aria-expanded', String(open));
+  menu.setOpen(open);
 }
 
 function rememberFirstDiagnostic(state) {
@@ -470,15 +469,15 @@ function laboratoryCard({ route, id = route, label, glyph, concept = '', difficu
     </li>`;
 }
 
-function renderLaboratoryLanding() {
+function renderLaboratoryLanding(container = main) {
   const labNames = message('labNames');
   const lesson = laboratoryCard({
     route: 'aula-1', id: 'lesson-1', label: message('lesson'), glyph: 'play', difficulty: 'beginner',
   });
   const labs = LAB_MENUS.map(({ id, icon: glyph, conceptId, difficulty }, index) =>
     laboratoryCard({ route: id, label: labNames[index], glyph, concept: conceptId, difficulty })).join('');
-  main.innerHTML = `
-    <section class="lab-home" aria-labelledby="section-title">
+  container.innerHTML = `
+    <section class="lab-home container" aria-labelledby="section-title">
       <header class="lab-home-header">
         <span class="page-emblem">${icon('layers')}</span>
         <div>
@@ -497,7 +496,7 @@ function renderLaboratoryLanding() {
       </div>
     </section>
   `;
-  bindLabTutorial(main);
+  bindLabTutorial(container);
   updateLaboratoryProgress();
 }
 
@@ -581,11 +580,64 @@ async function renderAssessmentRoute(diagnostic, loggedIn) {
   await load();
 }
 
+/** Home and the Laboratory share one sliding track (Goal 21, UX-03). It is rebuilt only when the account or language changes. */
+let trackKey = null;
+
+function currentTrackKey() {
+  return `${getCurrentUser()?.id ?? 'guest'}:${document.documentElement.lang}:${firstDiagnostic?.status ?? ''}`;
+}
+
+function trackViewFor(route) {
+  return route === 'diagnostico' || route === 'primeiro-diagnostico' ? 'inicio' : panelViewFor(route);
+}
+
+/** Landing spot inside the Home panel: the diagnostic, a `?secao=` section, or the top. */
+function landOnHomeSection(route) {
+  const sectionId = parseHash(location.hash).params.get('secao');
+  const target = route === 'diagnostico' || route === 'primeiro-diagnostico'
+    ? main.querySelector('#home-diagnostic')
+    : sectionId && main.querySelector(`.painel[data-vista="inicio"] [id="${CSS.escape(sectionId)}"]`);
+  if (target) jumpToElement(target);
+  return Boolean(target);
+}
+
+async function switchTrackPanel(route) {
+  const janela = main.querySelector(':scope > .janela');
+  const vista = trackViewFor(route);
+  previousRoute = route;
+  updateChrome();
+  if (janela.dataset.vista !== vista) {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    await activatePanel(janela, vista, { slide: slideTrack });
+  }
+  if (vista === 'inicio') landOnHomeSection(route);
+  updateLaboratoryProgress();
+}
+
 async function render(focusMain = false) {
+  const requestedRoute = currentRouteId();
+  const trackView = trackViewFor(requestedRoute);
+  if (trackView && trackViewFor(previousRoute) && trackKey === currentTrackKey()
+      && main.querySelector(':scope > .janela')) {
+    ++renderVersion;
+    await switchTrackPanel(requestedRoute);
+    return;
+  }
+  const nav = beginNavigation('route', '#' + requestedRoute);
+  try {
+    await renderRoute(focusMain, nav);
+  } catch (error) {
+    nav.fail(error);
+    throw error;
+  }
+}
+
+async function renderRoute(focusMain, nav) {
   const version = ++renderVersion;
   const requestedRoute = currentRouteId();
   const diagnosticHomeRoute = requestedRoute === 'diagnostico' || requestedRoute === 'primeiro-diagnostico';
-  const homeRoute = requestedRoute === 'inicio' || diagnosticHomeRoute;
+  const trackView = trackViewFor(requestedRoute);
+  const homeRoute = trackView !== null;
   const routeChanged = requestedRoute !== previousRoute;
   cleanupHome?.();
   cleanupHome = undefined;
@@ -593,6 +645,7 @@ async function render(focusMain = false) {
   cleanupClass = undefined;
   cleanupFirstDiagnostic?.();
   cleanupFirstDiagnostic = undefined;
+  trackKey = null;
   if (routeChanged && previousRoute === 'comecar') resetOnboardingDraft();
   previousRoute = requestedRoute;
   main.classList.toggle('home-main', homeRoute);
@@ -631,7 +684,23 @@ async function render(focusMain = false) {
   } else if (diagnosticLocked) {
     renderDiagnosticLock();
   } else if (homeRoute) {
-    cleanupHome = renderHome(main, LAB_ROUTES, firstDiagnostic, classCompletions, {
+    main.innerHTML = `
+      <div class="janela" data-vista="${trackView}">
+        <div class="trilho">
+          <div class="painel" data-vista="inicio"></div>
+          <div class="painel" data-vista="explorar"></div>
+        </div>
+      </div>`;
+    const [intro, explore] = main.querySelectorAll('.painel');
+    renderLaboratoryLanding(explore);
+    trackKey = currentTrackKey();
+    for (const panel of [intro, explore]) {
+      const open = panel.dataset.vista === trackView;
+      panel.inert = !open;
+      if (open) panel.removeAttribute('aria-hidden');
+      else panel.setAttribute('aria-hidden', 'true');
+    }
+    cleanupHome = renderHome(intro, LAB_ROUTES, firstDiagnostic, classCompletions, {
       signedIn: loggedIn,
       onState: (state) => {
         const completedNow = state.status === 'completed' && firstDiagnostic?.status !== 'completed';
@@ -674,8 +743,6 @@ async function render(focusMain = false) {
     });
   } else if (requestedRoute === 'diagnostico-inicial') {
     renderKnowledgeDiagnostic(main);
-  } else if (requestedRoute === 'laboratorio') {
-    renderLaboratoryLanding();
   } else if (requestedRoute === 'avaliacoes' || requestedRoute === 'diagnostico-adaptativo') {
     await renderAssessmentRoute(requestedRoute === 'diagnostico-adaptativo', loggedIn);
   } else {
@@ -700,14 +767,18 @@ async function render(focusMain = false) {
     }
   }
 
-  if (diagnosticHomeRoute && requestedRoute === currentRouteId()) {
-    jumpToElement(main.querySelector('#home-diagnostic'));
+  if (version !== renderVersion) return;
+  if (homeRoute && trackView === 'inicio' && landOnHomeSection(requestedRoute)) {
+    // Landed on a Home section below the header.
   } else if (focusMain && requestedRoute === currentRouteId()) {
-    const calm = prefersCalm();
-    window.scrollTo({ top: 0, left: 0, behavior: calm ? 'auto' : 'smooth' });
-    main.focus({ preventScroll: true });
-    highlightElement(main.firstElementChild);
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    const heading = (homeRoute ? main.querySelector(`.painel[data-vista="${trackView}"]`) : main)?.querySelector('h1');
+    const target = heading ?? main;
+    if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+    target.focus({ preventScroll: true });
+    highlightElement(homeRoute ? heading : main.firstElementChild);
   }
+  nav.complete();
 }
 
 window.addEventListener('blocklab:rate-limited', () => {
@@ -722,7 +793,6 @@ main.addEventListener('lab-class-finished', ({ detail: classId }) => {
 
 document.querySelector('#brand-mark').innerHTML = icon('layers');
 menuToggle.insertAdjacentHTML('beforeend', icon('menu', 'menu-open-icon') + icon('close', 'menu-close-icon'));
-menuToggle.addEventListener('click', () => setMenu(menuToggle.getAttribute('aria-expanded') !== 'true'));
 
 document.querySelector('.skip-link').addEventListener('click', (event) => {
   event.preventDefault();
@@ -740,18 +810,6 @@ accountProgress.addEventListener('click', async (event) => {
   render(true);
 });
 
-navigation.addEventListener('click', (event) => {
-  const link = event.target.closest('a');
-  if (!link) return;
-  setMenu(false);
-});
-
-siteHeader.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && menuToggle.getAttribute('aria-expanded') === 'true') {
-    setMenu(false);
-    menuToggle.focus();
-  }
-});
 
 function setLanguageSwitch(group, lang) {
   group.dataset.active = lang;
@@ -805,6 +863,8 @@ window.addEventListener('progress-sync', (event) => {
   syncStatus = event.detail;
   if (ready) updateLaboratoryProgress();
 });
+
+initMotion({ overlayRoutes: ['avaliacoes', 'diagnostico-adaptativo', 'configuracoes', 'painel', 'privacidade'] });
 
 (async function init() {
   const githubReturn = location.hash === '#github-sign-in';

@@ -184,12 +184,19 @@ export async function activatePanel(janela, vista, { slide, focus = true, headin
   }
   const nav = beginNavigation('panel', vista);
   const previous = panels.filter((panel) => panel !== target);
+  // MOV's slide measures both panels and sets data-vista itself, so it starts before the panels change.
+  let sliding = null;
+  try {
+    if (slide) sliding = slide(janela, vista);
+  } catch (error) {
+    sliding = Promise.reject(error);
+  }
   janela.dataset.vista = vista;
   setPanelOpen(target, true);
   if (focus) focusTarget(target.querySelector(heading) ?? target);
   for (const panel of previous) setPanelOpen(panel, false);
   try {
-    if (slide) await slide(janela, vista);
+    await sliding;
   } catch (error) {
     nav.fail(error);
     return 'error';

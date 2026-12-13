@@ -1018,6 +1018,23 @@
   "privacyContactTitle": "Contato de privacidade",
   "imageCredits": "Créditos das imagens. As ilustrações da página inicial foram criadas para o BlockLab.",
   "homePage": {
+      "lead": "Calcule hashes, minere blocos e quebre uma cadeia em seis simuladores práticos, depois confira o que aprendeu.",
+      "exploreLab": "Explorar o Laboratório",
+      "howItWorks": "Como funciona",
+      "steps": [
+        {
+          "title": "Descubra seu nível",
+          "body": "Faça o quiz de perfil e o primeiro diagnóstico para saber por onde começar."
+        },
+        {
+          "title": "Pratique no Laboratório",
+          "body": "Siga a Aula 1 e os seis simuladores, do hash SHA-256 aos saldos da coinbase."
+        },
+        {
+          "title": "Confira seu domínio",
+          "body": "Entre para fazer avaliações adaptativas e guardar seu progresso em qualquer aparelho."
+        }
+      ],
     "diagnostic": "Descubra seu nível inicial",
     "title": "Entenda blockchain na prática.",
     "continue": "Continue de onde parou",
@@ -1205,5 +1222,17 @@
     "Diagnóstico inicial",
     "Progressão de nível",
     "Estatísticas e IA"
-  ]
+  ],
+    "motion": {
+      "loading": "Carregando…",
+      "slow": "Está demorando mais que o esperado…"
+    },
+    "heroCarousel": {
+      "region": "Oficinas do Laboratório",
+      "previous": "Oficina anterior",
+      "next": "Próxima oficina",
+      "pause": "Pausar rotação",
+      "play": "Retomar rotação",
+      "caption": "{name}: {n} de {total}"
+    }
 }

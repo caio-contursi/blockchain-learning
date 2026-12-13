@@ -1018,6 +1018,23 @@
   "privacyContactTitle": "Privacy contact",
   "imageCredits": "Image credits. The home illustrations were created for BlockLab.",
   "homePage": {
+      "lead": "Hash text, mine blocks and break a chain in six hands-on simulators, then check what you learned.",
+      "exploreLab": "Explore the Laboratory",
+      "howItWorks": "How it works",
+      "steps": [
+        {
+          "title": "Find your level",
+          "body": "Take the short profile quiz and the first diagnostic to see where to start."
+        },
+        {
+          "title": "Practise in the Laboratory",
+          "body": "Follow Lesson 1 and the six simulators, from SHA-256 hashes to coinbase balances."
+        },
+        {
+          "title": "Check your mastery",
+          "body": "Sign in to take adaptive assessments and keep your progress across devices."
+        }
+      ],
     "title": "Learn blockchain by doing.",
     "diagnostic": "Find your starting level",
     "continue": "Continue where you left off",
@@ -1205,5 +1222,17 @@
     "Initial Diagnostic",
     "Level Progression",
     "AI Statistics"
-  ]
+  ],
+    "motion": {
+      "loading": "Loading…",
+      "slow": "This is taking longer than expected…"
+    },
+    "heroCarousel": {
+      "region": "Lab workshops",
+      "previous": "Previous workshop",
+      "next": "Next workshop",
+      "pause": "Pause rotation",
+      "play": "Resume rotation",
+      "caption": "{name}: {n} of {total}"
+    }
 }
