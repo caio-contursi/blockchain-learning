@@ -11,7 +11,7 @@ const testDir = join(root, 'src', 'test');
 
 const rows = readFileSync(reqFile, 'utf8')
   .split(/\r?\n/)
-  .filter((line) => /^\|\s*[A-Z]{3}-\d{2}\s*\|/.test(line))
+  .filter((line) => /^\|\s*[A-Z]{2,4}-\d{2}\s*\|/.test(line))
   .map((line) => line.split('|').slice(1, -1).map((cell) => cell.trim()))
   .map(([id, text, priority, check, , status]) => ({ id, text, priority, check, status }));
 
@@ -20,7 +20,7 @@ if (rows.length === 0) {
   process.exit(1);
 }
 
-const prefixes = [...new Set(rows.map((r) => r.id.slice(0, 3)))].join('|');
+const prefixes = [...new Set(rows.map((r) => r.id.split('-')[0]))].join('|');
 const idPattern = new RegExp(`\\b(?:${prefixes})-\\d{2}\\b`, 'g');
 const known = new Set(rows.map((r) => r.id));
 const found = new Map();
