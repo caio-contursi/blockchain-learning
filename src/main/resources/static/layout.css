@@ -176,10 +176,22 @@
     min-width: 0;
   }
 
+  /* The controls stay on one row and keep their full width (no min-width: 0). A 1fr track never
+     shrinks below its content, so when signed in the right column grows and the left one gives way:
+     the menu stays centred while it fits and moves left only as far as the controls need. */
+  .topbar-inner .topbar-controls,
+  .topbar-inner .topbar-auth,
+  .topbar-inner .preferences {
+    flex-wrap: nowrap;
+  }
+
   .topbar-inner .topbar-controls {
     justify-self: end;
     grid-column: 3;
-    min-width: 0;
+  }
+
+  .topbar-inner .topbar-controls :is(.button, .lab-button, .user-chip) {
+    white-space: nowrap;
   }
 
   .mobile-menu {

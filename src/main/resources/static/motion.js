@@ -46,8 +46,13 @@ export function prefersReducedMotion() {
  * - after the safety timeout the page is unblocked and the slow message shows.
  * `view` is { show(), hide(), slow() }.
  */
+/** Route id of a navigation target: '#avaliacoes?x=1', 'avaliacoes' and '#avaliacoes' all give 'avaliacoes'. */
+export function routeIdOf(to) {
+  return String(to ?? '').replace(/^#/, '').split('?')[0];
+}
+
 export function createIndicatorController({ overlayRoutes = [], timings = TIMINGS, view, now = () => Date.now() }) {
-  const routes = new Set(overlayRoutes);
+  const routes = new Set(overlayRoutes.map(routeIdOf));
   let latest = 0;
   let current = null;
   let shown = false;
@@ -101,7 +106,7 @@ export function createIndicatorController({ overlayRoutes = [], timings = TIMING
         if (detail.id <= latest) return;
         latest = detail.id;
         clearPending();
-        if (detail.type !== 'route' || !routes.has(detail.to)) {
+        if (detail.type !== 'route' || !routes.has(routeIdOf(detail.to))) {
           current = null;
           hideNow();
           return;

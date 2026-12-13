@@ -762,15 +762,18 @@ async function renderRoute(focusMain, nav) {
   } else if (requestedRoute === 'redefinir-senha') {
     renderPasswordReset(main, pendingAccountLink?.token, onPasswordReset, pendingAccountLink?.completed);
   } else if (requestedRoute === 'painel') {
-    void renderAdminProgress(main);
+    await renderAdminProgress(main);
+    if (version !== renderVersion) return;
   } else if (requestedRoute === 'privacidade') {
-    void renderPrivacy(main);
+    await renderPrivacy(main);
+    if (version !== renderVersion) return;
   } else if (requestedRoute === 'configuracoes') {
-    void renderSettings(main, finishAccountDeletion, (user) => {
+    await renderSettings(main, finishAccountDeletion, (user) => {
       updateSessionUser(user);
       renderTopbarAuth();
       main.querySelector('#new-password')?.dispatchEvent(new Event('input', { bubbles: true }));
     });
+    if (version !== renderVersion) return;
   } else if (requestedRoute === 'diagnostico-inicial') {
     renderKnowledgeDiagnostic(main);
   } else if (requestedRoute === 'avaliacoes' || requestedRoute === 'diagnostico-adaptativo') {

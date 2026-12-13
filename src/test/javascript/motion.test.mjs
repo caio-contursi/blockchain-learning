@@ -1,7 +1,7 @@
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  TIMINGS, createIndicatorController, createTrackSlider, hideSkeleton, showSkeleton, skeletonShape, transitionPage,
+  TIMINGS, createIndicatorController, createTrackSlider, hideSkeleton, routeIdOf, showSkeleton, skeletonShape, transitionPage,
 } from '../../main/resources/static/motion.js';
 import { createCarouselController } from '../../main/resources/static/hero-carousel.js';
 
@@ -350,5 +350,17 @@ test('UX-05 a slide button jumps to its slide and restarts the interval; a hidde
   mock.timers.tick(5000);
   assert.equal(carousel.state.index, 0);
   carousel.destroy();
+  mock.timers.reset();
+});
+
+test('UX-04 a route navigation to "#avaliacoes" (as NAV sends it) shows the indicator for the overlay route "avaliacoes"', () => {
+  assert.deepEqual(['#avaliacoes', 'avaliacoes', '#avaliacoes?x=1', '', undefined].map(routeIdOf), ['avaliacoes', 'avaliacoes', 'avaliacoes', '', '']);
+  const { controller, log, send } = indicator();
+  send(1, 'start', '#avaliacoes');
+  mock.timers.tick(TIMINGS.overlayShowDelayMs);
+  assert.deepEqual(log, ['show']);
+  send(1, 'complete', '#avaliacoes');
+  assert.deepEqual(log, ['show', 'hide']);
+  controller.reset();
   mock.timers.reset();
 });

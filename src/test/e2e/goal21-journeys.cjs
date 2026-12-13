@@ -1,4 +1,4 @@
-// Goal 21 journeys that cross module boundaries (NAV + MOV + LAY + AUTH): UX-02 to UX-10.
+// Goal 21 journeys that cross module boundaries (NAV + MOV + LAY + AUTH): UX-01 (signed-in header) to UX-10.
 // Usage: node goal21-journeys.cjs [baseUrl]   (default http://localhost:8080)
 // STATIC_ROOT=<repo root> serves that tree's front end over the running backend (see serve-worktree.cjs).
 // Screenshots go to src/test/e2e/target/e2e/goal21-journey-*.png.
@@ -178,7 +178,8 @@ const state = (page) => page.evaluate(() => ({
   // ---- Sign-in journeys (AUTH + NAV + MOV) with two throwaway accounts on the running backend ----
   const password = 'Bl0ck!Lab-Goal21x';
   const stamp = Date.now().toString(36).slice(-6);
-  const accounts = [`g21a${stamp}`, `g21b${stamp}`];
+  // B has the longest nickname allowed (20 characters), for the signed-in header check.
+  const accounts = [`g21a${stamp}`, `g21b${stamp}longnick1`];
   const api = async (url, options = {}) => fetch(base + url, { ...options, headers: { 'Content-Type': 'application/json', ...(options.headers ?? {}) } });
   const tokenFor = async (nickname) => (await (await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ nickname, password }) })).json()).token;
   for (const nickname of accounts) {
@@ -319,6 +320,60 @@ const state = (page) => page.evaluate(() => ({
     assert.equal(await page.evaluate(() => location.hash), landed, 'B keeps its destination');
     assert.equal(await page.locator('.motion-overlay.is-visible').count(), 0);
     assert.doesNotMatch(await page.locator('#account-progress').textContent(), /99%/, "A's late success is not shown to B");
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  });
+
+  await journey('UX-01', 'signed-in desktop header: one row inside 72 px, no overlap with the menu or the progress row (1280 and 1440 px, both languages)', async () => {
+    const token = await tokenFor(accounts[1]);
+    for (const language of ['pt-BR', 'en']) {
+      for (const width of [1280, 1440]) {
+        const context = await browser.newContext({ viewport: { width, height: 900 } });
+        await context.addInitScript(([lang, value]) => {
+          localStorage.setItem('blocolab.language', lang);
+          localStorage.setItem('bloco-lab-auth-token', value);
+        }, [language, token]);
+        const page = await context.newPage();
+        if (process.env.STATIC_ROOT) await serveWorktree(page, process.env.STATIC_ROOT);
+        await page.goto(`${base}/#inicio`);
+        await page.waitForFunction((nick) => document.querySelector('#account-name')?.textContent === nick, accounts[1]);
+        await page.waitForTimeout(300);
+        const box = await page.evaluate(() => {
+          const rect = (selector) => document.querySelector(selector)?.getBoundingClientRect();
+          const inner = rect('.topbar-inner'); const controls = rect('.topbar-controls'); const nav = rect('.navigation');
+          const progress = rect('#account-progress');
+          return { innerH: inner.height, innerBottom: inner.bottom, controlsH: controls.height, controlsBottom: controls.bottom,
+            gap: controls.left - nav.right, progressTop: progress?.top ?? null, topbarBottom: rect('.topbar').bottom,
+            scrollWidth: document.scrollingElement.scrollWidth, innerWidth: window.innerWidth };
+        });
+        const where = `${language} ${width}px ${JSON.stringify(box)}`;
+        assert.equal(Math.round(box.innerH), 72, `header height ${where}`);
+        assert.ok(box.controlsH <= 48 && box.controlsBottom <= box.innerBottom, `controls on one row inside the header ${where}`);
+        assert.ok(box.gap >= 8, `menu and controls do not touch ${where}`);
+        if (box.progressTop !== null) assert.ok(box.progressTop >= box.innerBottom - 1, `progress row below the header row ${where}`);
+        assert.ok(box.scrollWidth <= box.innerWidth, `no sideways scroll ${where}`);
+        if (width === 1280) await page.screenshot({ path: path.join(shots, `goal21-journey-ux01-header-${language}.png`), clip: { x: 0, y: 0, width, height: 140 } });
+        assert.deepEqual(page.errors ?? [], []);
+        await context.close();
+      }
+    }
+  });
+
+  await journey('UX-04', 'a slow route shows the indicator after the short delay and clears it when the page is ready', async () => {
+    const token = await tokenFor(accounts[0]);
+    const page = await openPage(browser);
+    await page.evaluate((value) => localStorage.setItem('bloco-lab-auth-token', value), token);
+    await page.reload();
+    await page.waitForFunction((nick) => document.querySelector('#account-name')?.textContent === nick, accounts[0]);
+    // From here on every API answer takes 900 ms, so #configuracoes waits on its account request.
+    await page.route('**/api/**', async (route) => { await new Promise((resolve) => setTimeout(resolve, 900)); await route.continue(); });
+    await page.evaluate(() => { window.__nav.length = 0; location.hash = '#configuracoes'; });
+    await page.locator('.motion-overlay.is-visible').waitFor({ state: 'attached', timeout: 3000 });
+    await page.screenshot({ path: path.join(shots, 'goal21-journey-ux04-indicator.png') });
+    await page.waitForFunction(() => window.__nav.some((line) => line.startsWith('complete') && line.endsWith('#configuracoes')), null, { timeout: 15000 });
+    await page.waitForTimeout(500);
+    assert.equal(await page.locator('.motion-overlay.is-visible').count(), 0, 'the indicator clears');
+    assert.equal(await page.locator('#settings-title').count(), 1, 'Settings rendered before complete');
     assert.deepEqual(page.errors, []);
     await page.context().close();
   });
