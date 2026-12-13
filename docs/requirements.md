@@ -43,6 +43,16 @@ This file lists what BlockLab must do, with one ID per requirement. Goals, tasks
 | BIZ-02 | Home shows Retake (completed profile) and Continue (saved lesson, Lab or diagnostic activity) only to the signed-in learner who has that progress | Must | Test | Guest, empty account, profile-only, learning-only, both, sign-out and account switch | Met | Goal 18, Operator decision #1122 |
 | DOC-01 | The README explains, in pt-BR and English, how to run BlockLab with Docker on Windows, macOS and Linux, with copy-paste commands | Should | Manual | Fresh clone, follow the README for your system, `/actuator/health` returns `UP` | Met | Goal 17. #130 fresh clone on Windows, Linux `.env` step in Debian, #131 approved |
 | DOC-02 | The README lists, in pt-BR and English, the commands per OS to start the stack, open Swagger, register a User, log in as Admin, authorize and create a Dev | Should | Manual | Follow the README: Dev created with 201, the User's token gets 403 | Met | Goal 20. #151/#153 ran the Windows cmd and PowerShell walkthrough |
+| UX-01 | Pages fit 320 to 1440 px and 200% zoom with one aligned container and no sideways scroll | Should | Test | `goal21-viewports.cjs` at 320, 375, 768, 1024, 1280, 1440 px and around each breakpoint | Not met | Goal 21 (T01) |
+| UX-02 | The mobile menu opens and closes from the keyboard, Escape returns focus, and a section lands just below the sticky header | Should | Test | Keyboard through the menu, then resize with it open | Not met | Goal 21 (T02) |
+| UX-03 | Home and the Laboratory are two panels of one sliding track; URL, panel, menu, focus and history always agree | Should | Test | Direct link, reload, Back and Forward on `#laboratorio` | Not met | Goal 21 (T03) |
+| UX-04 | Every navigation has an id and start, complete, cancel or error; a late older event never hides the newest screen or indicator | Should | Test | Start A, B, C with B delayed past C | Not met | Goal 21 (T04) |
+| UX-05 | User input stops programmatic scrolling; reduced motion makes changes instant and starts the carousel paused | Should | Test | Wheel, touch or key during a scroll; repeat with reduced motion | Not met | Goal 21 (T05) |
+| UX-06 | Slow content shows a skeleton that reserves its space; the carousel pauses, plays and steps from the keyboard | Should | Test | Delay a list; use the carousel controls by keyboard | Not met | Goal 21 (T06) |
+| UX-07 | A protected route sends a visitor to `#entrar?proximo=…`; after sign-in only an allowed internal route is opened, and Back skips sign-in | Must | Test | `#configuracoes` signed out on a phone, then an external and a looping `proximo` | Not met | Goal 21 (T07) |
+| UX-08 | The sign-in form focuses the first invalid field, links each error to its field, sends one request per attempt and keeps the nickname after a rejection | Must | Test | Empty submit, double click, wrong password | Not met | Goal 21 (T08) |
+| UX-09 | Session restore tells network failure (retry), 403 (session kept, restricted) and 401 (back to sign-in) apart | Must | Test | Simulate each during session restore | Not met | Goal 21 (T09) |
+| UX-10 | After sign-out, Back shows no private content, and late responses from an older session version are ignored | Must | Test | Sign out, Back; switch account with a pending request | Not met | Goal 21 (T10) |
 
 ## Backlog
 
