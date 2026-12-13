@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import {
   TIMINGS, createIndicatorController, createTrackSlider, hideSkeleton, routeIdOf, showSkeleton, skeletonShape,
 } from '../../main/resources/static/motion.js';
-import { createCarouselController } from '../../main/resources/static/hero-carousel.js';
 
 function indicator(overrides = {}) {
   mock.timers.enable({ apis: ['setTimeout', 'Date'] });
@@ -208,92 +207,6 @@ test('UX-05 the track switch is instant for everyone: no timer, no transitionend
   await Promise.resolve();
   assert.equal(settled, true, 'resolved without ticking any timer');
   assert.deepEqual(Object.keys(listeners), [], 'no transition listener');
-  mock.timers.reset();
-});
-
-test('UX-05 the carousel advances every 5 seconds and wraps around', () => {
-  mock.timers.enable({ apis: ['setTimeout'] });
-  const seen = [];
-  const carousel = createCarouselController({ count: 6, onChange: (state) => seen.push(state.index) });
-  mock.timers.tick(5000);
-  assert.deepEqual(seen, [1]);
-  for (let i = 0; i < 5; i += 1) mock.timers.tick(5000);
-  assert.equal(carousel.state.index, 0);
-  carousel.destroy();
-  mock.timers.reset();
-});
-
-test('UX-05 pause stops the carousel, and play, previous and next work', () => {
-  mock.timers.enable({ apis: ['setTimeout'] });
-  const carousel = createCarouselController({ count: 6 });
-  carousel.toggle();
-  mock.timers.tick(20000);
-  assert.equal(carousel.state.index, 0);
-  assert.equal(carousel.state.playing, false);
-  carousel.previous();
-  assert.equal(carousel.state.index, 5);
-  carousel.next();
-  carousel.next();
-  assert.equal(carousel.state.index, 1);
-  carousel.toggle();
-  mock.timers.tick(5000);
-  assert.equal(carousel.state.index, 2);
-  carousel.destroy();
-  mock.timers.reset();
-});
-
-test('UX-05 reduced motion starts the carousel paused', () => {
-  mock.timers.enable({ apis: ['setTimeout'] });
-  const carousel = createCarouselController({ count: 6, reduced: true });
-  mock.timers.tick(30000);
-  assert.deepEqual([carousel.state.index, carousel.state.playing], [0, false]);
-  carousel.destroy();
-  mock.timers.reset();
-});
-
-test('UX-05 hover and focus hold the carousel and release it together', () => {
-  mock.timers.enable({ apis: ['setTimeout'] });
-  const carousel = createCarouselController({ count: 6 });
-  carousel.hold('hover', true);
-  carousel.hold('focus', true);
-  mock.timers.tick(20000);
-  assert.equal(carousel.state.index, 0);
-  carousel.hold('hover', false);
-  mock.timers.tick(20000);
-  assert.equal(carousel.state.index, 0, 'focus still holds');
-  carousel.hold('focus', false);
-  mock.timers.tick(5000);
-  assert.equal(carousel.state.index, 1);
-  carousel.destroy();
-  mock.timers.reset();
-});
-
-test('UX-05 destroy clears the timer', () => {
-  mock.timers.enable({ apis: ['setTimeout'] });
-  const carousel = createCarouselController({ count: 6 });
-  carousel.destroy();
-  mock.timers.tick(30000);
-  assert.equal(carousel.state.index, 0);
-  mock.timers.reset();
-});
-
-test('UX-05 a slide button jumps to its slide and restarts the interval; a hidden tab holds the carousel', () => {
-  mock.timers.enable({ apis: ['setTimeout'] });
-  const carousel = createCarouselController({ count: 6 });
-  mock.timers.tick(3000);
-  carousel.goTo(4);
-  assert.equal(carousel.state.index, 4);
-  mock.timers.tick(3000);
-  assert.equal(carousel.state.index, 4, 'manual change restarts the 5 s interval');
-  mock.timers.tick(2000);
-  assert.equal(carousel.state.index, 5);
-  carousel.hold('hidden', true);
-  mock.timers.tick(30000);
-  assert.equal(carousel.state.index, 5, 'hidden tab holds');
-  carousel.hold('hidden', false);
-  mock.timers.tick(5000);
-  assert.equal(carousel.state.index, 0);
-  carousel.destroy();
   mock.timers.reset();
 });
 

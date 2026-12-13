@@ -281,7 +281,6 @@
     "consent": "O BlockLab guarda suas respostas, o tempo de resposta, as trocas de alternativa e seu grau de confiança para estimar seu nível e melhorar as perguntas. A IA opcional recebe apenas dados anonimizados. As estatísticas agregadas das perguntas permanecem após a exclusão da conta porque não identificam você.",
     "start": "Iniciar diagnóstico",
     "later": "Agora não",
-    "pause": "Pausar",
     "resume": "Continuar diagnóstico",
     "paused": "Seu progresso foi salvo. Você pode continuar na próxima pergunta.",
     "position": "Pergunta {current} de {total}",
@@ -1238,14 +1237,5 @@
     "motion": {
       "loading": "Carregando…",
       "slow": "Está demorando mais que o esperado…"
-    },
-    "heroCarousel": {
-      "region": "Oficinas do Laboratório",
-      "previous": "Oficina anterior",
-      "next": "Próxima oficina",
-      "pause": "Pausar rotação",
-      "play": "Retomar rotação",
-      "caption": "{name}: {n} de {total}",
-      "goTo": "Mostrar oficina {n} de {total}: {name}"
     }
 }

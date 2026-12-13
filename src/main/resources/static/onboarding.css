@@ -268,32 +268,6 @@
   transform: scale(1);
 }
 
-.first-diagnostic-confidence {
-  min-width: 0;
-  margin-block: 1rem;
-  padding: 0;
-  border: 0;
-}
-
-.first-diagnostic-confidence legend {
-  color: var(--ink);
-  font-size: .88rem;
-  font-weight: 650;
-}
-
-.first-diagnostic-confidence .confidence-bar {
-  margin-top: .45rem;
-  padding-top: 0;
-  border: 0;
-}
-
-.first-diagnostic-confidence .confidence-chip {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  border-color: var(--control-border);
-}
-
 .first-diagnostic .button:disabled {
   border-color: var(--line);
   background: var(--tinted-surface);

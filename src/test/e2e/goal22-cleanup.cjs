@@ -190,6 +190,55 @@ const box = (locator) => locator.boundingBox();
     }
   }
 
+  // ---------------------------------------------------------------- B. Home hero
+  if (wants('B')) {
+    for (const lang of ['pt-BR', 'en']) {
+      await journey('UX-01', `${lang}: the hero shows the six images as a background with no controls, a still title and readable text at 320-1280 px`, async () => {
+        for (const width of [320, 375, 1280]) {
+          const page = await openPage(browser, { width, lang });
+          const info = await page.evaluate(() => {
+            const hero = document.querySelector('.home-hero');
+            const layer = hero.querySelector('.hero-bg');
+            const title = document.querySelector('#home-title');
+            const r = (el) => el.getBoundingClientRect();
+            return {
+              slides: layer?.querySelectorAll('img').length,
+              controls: document.querySelectorAll('[class*="hero-carousel"]').length,
+              layerCovers: layer && r(layer).width >= r(hero).width - 1 && r(layer).height >= r(hero).height - 1,
+              behind: layer && Number(getComputedStyle(layer).zIndex || 0) <= Number(getComputedStyle(title).zIndex || 0),
+              titleAnimation: getComputedStyle(title).animationName,
+              titleRunning: document.getAnimations().filter((a) => a.effect?.target === title || title.contains(a.effect?.target)).length,
+              titleInside: r(title).right <= innerWidth && r(title).left >= 0,
+              scroll: document.documentElement.scrollWidth <= innerWidth,
+            };
+          });
+          assert.equal(info.slides, 6);
+          assert.equal(info.controls, 0, 'no caption, arrows, pause or dots');
+          assert.ok(info.layerCovers, `${width}: background fills the hero`);
+          assert.equal(info.titleAnimation, 'none', 'title not animated');
+          assert.equal(info.titleRunning, 0);
+          assert.ok(info.titleInside && info.scroll, `${width}: title fits, no sideways scroll`);
+          if (width !== 320) await page.locator('.home-hero').screenshot({ path: path.join(shots, `goal22-home-hero-${lang}-${width}.png`) });
+          await page.context().close();
+        }
+      });
+    }
+
+    await journey('UX-01', 'hero captured over each of the six images, light and dark, for the contrast review (ratios in the P2 report)', async () => {
+      for (const theme of ['light', 'dark']) {
+        const page = await openPage(browser, { width: 1280 });
+        if (theme === 'dark') await page.locator('#theme-toggle').click();
+        for (let i = 0; i < 6; i++) {
+          await page.evaluate((n) => document.querySelectorAll('.hero-bg-slide').forEach((img, k) => img.classList.toggle('is-active', k === n)), i);
+          await page.waitForTimeout(1300);
+          const shot = await page.locator('.home-hero').screenshot();
+          fs.writeFileSync(path.join(shots, `goal22-contrast-${theme}-${i}.png`), shot);
+        }
+        await page.context().close();
+      }
+    });
+  }
+
   // ---------------------------------------------------------------- C. Class pages
   if (wants('C')) {
     const finishBarAfterSimulator = (page) => page.evaluate(() => {
@@ -303,6 +352,27 @@ const box = (locator) => locator.boundingBox();
       assert.equal(await page.evaluate(() => location.hash), '#inicio');
       await page.context().close();
     });
+  }
+
+  // ---------------------------------------------------------------- E. Profile quiz
+  if (wants('E')) {
+    for (const lang of ['pt-BR', 'en']) {
+      await journey('ACC-01', `${lang}: the profile quiz question has no confidence question and no Pause link`, async () => {
+        const value = await account();
+        for (const width of [375, 1280]) {
+          const page = await openPage(browser, { width, lang, token: value, hash: '#diagnostico' });
+          const start = page.locator('[data-diagnostic-start]');
+          if (await start.isVisible().catch(() => false)) await start.click();
+          await page.waitForSelector('.first-diagnostic .quiz-choice', { timeout: 15000 });
+          assert.equal(await page.locator('.first-diagnostic-confidence, .first-diagnostic input[name="confidence"]').count(), 0, 'no confidence question');
+          assert.equal(await page.locator('.first-diagnostic a[href="#inicio"].button').count(), 0, 'no Pause link');
+          assert.ok(await page.locator('.first-diagnostic button[type="submit"]').count() >= 1, 'Submit kept');
+          await page.locator('.first-diagnostic').first().screenshot({ path: path.join(shots, `goal22-profile-quiz-${lang}-${width}.png`) });
+          assert.deepEqual(page.errors, []);
+          await page.context().close();
+        }
+      });
+    }
   }
 
   // ---------------------------------------------------------------- F. Footer

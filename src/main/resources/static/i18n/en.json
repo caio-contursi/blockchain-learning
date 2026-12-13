@@ -281,7 +281,6 @@
     "consent": "BlockLab saves your answers, response times, answer changes and confidence to estimate your level and improve the questions. The optional AI advisor receives only anonymized data. Aggregate question statistics remain after account deletion because they cannot identify you.",
     "start": "Start diagnostic",
     "later": "Not now",
-    "pause": "Pause",
     "resume": "Continue diagnostic",
     "paused": "Your place is saved. You can continue from your next question.",
     "position": "Question {current} of {total}",
@@ -1238,14 +1237,5 @@
     "motion": {
       "loading": "Loading…",
       "slow": "This is taking longer than expected…"
-    },
-    "heroCarousel": {
-      "region": "Lab workshops",
-      "previous": "Previous workshop",
-      "next": "Next workshop",
-      "pause": "Pause rotation",
-      "play": "Resume rotation",
-      "caption": "{name}: {n} of {total}",
-      "goTo": "Show workshop {n} of {total}: {name}"
     }
 }

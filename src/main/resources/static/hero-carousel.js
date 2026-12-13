@@ -6,7 +6,7 @@ export const HERO_SLIDES = ['hash', 'block', 'chain', 'distributed', 'tokens', '
 
 /**
  * Index and timer logic with no DOM. The next slide comes every intervalMs while playing and not held
- * (hover or focus inside). A manual change restarts the interval. onChange gets the new state.
+ * (hover, focus inside or a hidden tab). Goal 22 removed the manual controls. onChange gets the new state.
  */
 export function createCarouselController({ count, intervalMs = TIMINGS.carouselIntervalMs, reduced = false, onChange = () => {} }) {
   let index = 0;
@@ -19,29 +19,21 @@ export function createCarouselController({ count, intervalMs = TIMINGS.carouselI
     if (timer !== null) clearTimeout(timer);
     timer = null;
     if (!playing || holds.size > 0 || count < 2) return;
-    timer = setTimeout(() => { go(index + 1, false); }, intervalMs);
+    timer = setTimeout(() => { go(index + 1); }, intervalMs);
   };
-  const go = (target, manual) => {
+  const go = (target) => {
     index = ((target % count) + count) % count;
     schedule();
-    onChange({ ...snapshot(), manual });
+    onChange(snapshot());
   };
 
   schedule();
   return {
     get state() { return snapshot(); },
-    next: () => go(index + 1, true),
-    previous: () => go(index - 1, true),
-    goTo: (target) => go(target, true),
-    toggle() {
-      playing = !playing;
-      schedule();
-      onChange({ ...snapshot(), manual: true });
-    },
     hold(reason, on) {
       if (on) holds.add(reason); else holds.delete(reason);
       schedule();
-      onChange({ ...snapshot(), manual: false });
+      onChange(snapshot());
     },
     destroy() {
       if (timer !== null) clearTimeout(timer);
