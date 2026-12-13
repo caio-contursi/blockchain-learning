@@ -48,7 +48,7 @@ async function measure(page) {
     const left = (element) => (element ? Math.round(element.getBoundingClientRect().left * 10) / 10 : null);
     const inner = document.querySelector('.topbar-inner');
     const main = document.querySelector('#main');
-    const footer = document.querySelector('.footer .footer-group');
+    const footer = document.querySelector('.footer :is(.footer-about, .footer-group)'); // Goal 22: the first footer column
     // Panels of the Home/Laboratory track: only the one without inert is on screen.
     const scope = document.querySelector('#main .painel:not([inert])') || document.querySelector('#main');
     const h1 = scope.querySelector('h1');

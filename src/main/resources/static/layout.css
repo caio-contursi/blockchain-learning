@@ -154,6 +154,22 @@
   }
 }
 
+/* Goal 22 G1: a label as wide as its longer translation (steadyLabel in onboarding.js). Both labels share one
+   grid cell; the other language's label is invisible and aria-hidden, so the menu does not move on a language change. */
+.steady-label {
+  display: inline-grid;
+  justify-items: center;
+}
+
+.steady-label > * {
+  grid-area: 1 / 1;
+  white-space: nowrap;
+}
+
+.steady-label > .steady-label-alt {
+  visibility: hidden;
+}
+
 /* Full navigation from 80rem: brand left, menu centred, controls right. */
 @media (width >= 80rem) {
   .topbar-inner {

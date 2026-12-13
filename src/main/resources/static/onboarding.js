@@ -54,10 +54,27 @@ async function getJson(url) {
   return response.json();
 }
 
+const dictionaries = new Map();
+function loadDictionary(code) {
+  if (!dictionaries.has(code)) {
+    dictionaries.set(code, getJson(`./i18n/${code}.json`).catch((error) => {
+      dictionaries.delete(code);
+      throw error;
+    }));
+  }
+  return dictionaries.get(code);
+}
+let otherMessages;
+const otherLanguage = (code) => (code === 'en' ? 'pt-BR' : 'en');
+
 export async function changeLanguage(next) {
   if (!LANGUAGES.includes(next)) return;
-  const dictionary = await getJson(`./i18n/${next}.json`);
+  const [dictionary, other] = await Promise.all([
+    loadDictionary(next),
+    loadDictionary(otherLanguage(next)).catch(() => null), // only for steady widths (G1); the page works without it
+  ]);
   messages = dictionary;
+  otherMessages = other;
   language = next;
   document.documentElement.lang = next;
   writeSetting('language', next);
@@ -89,6 +106,18 @@ export function toggleTheme() {
 export function message(key, values = {}) {
   const value = key.split('.').reduce((entry, token) => entry?.[token], messages);
   return typeof value === 'string' ? value.replace(/\{(\w+)\}/g, (match, token) => values[token] ?? match) : value;
+}
+
+/**
+ * Goal 22 G1: a label that keeps the width of its longer translation. Both labels share one grid cell; the other
+ * language's label is invisible and aria-hidden, so only the active one is read out and the header does not move.
+ */
+export function steadyLabel(key) {
+  const active = message(key);
+  const other = key.split('.').reduce((entry, token) => entry?.[token], otherMessages);
+  const alt = typeof other === 'string' && other !== active
+    ? `<span class="steady-label-alt" aria-hidden="true" lang="${otherLanguage(language)}">${other}</span>` : '';
+  return `<span class="steady-label"><span>${active}</span>${alt}</span>`;
 }
 
 /** A2: the one language button switches to the other language; its name is written in that language. */

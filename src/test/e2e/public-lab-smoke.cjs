@@ -103,7 +103,8 @@ async function finishInvitation(state, route, kind, where) {
   const label = (await action.innerText()).trim();
   assert.ok(invitation.length > 20 && label.length > 3, `${where}: invitation text`);
   if (kind === 'diagnostic') assert.equal(await action.getAttribute('href'), '#diagnostico', `${where}: diagnostic link`);
-  await page.locator('#main').focus();
+  // Goal 22: the bar sits after the whole simulator, and ?step=finish focuses it; Tab on from there.
+  await page.locator('[data-class-finish-bar]').focus();
   let reached = false;
   for (let i = 0; i < 40 && !reached; i++) {
     await page.keyboard.press('Tab');

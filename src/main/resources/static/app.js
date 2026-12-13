@@ -54,6 +54,7 @@ import {
   renderPreferences,
   resetOnboardingDraft,
   setLanguageButton,
+  steadyLabel,
   toggleTheme,
 } from './onboarding.js';
 import { renderHashReaLab } from './lab-hash.js';
@@ -283,6 +284,11 @@ function currentRouteId() {
   return resolveRoute(location.hash, LAB_ROUTES);
 }
 
+/** A `#<class>?step=finish` link lands on the class page's Finish bar (Goal 22, C3). */
+function landsOnFinish() {
+  return parseHash(location.hash).params.get('step') === 'finish';
+}
+
 const menu = initMenu({ header: siteHeader, toggle: menuToggle, body: document.querySelector('#header-body') });
 
 function setMenu(open) {
@@ -348,7 +354,7 @@ async function completeMissionCallback(missionId) {
 
 function renderTopbarAuth() {
   if (!isAuthenticated()) {
-    topbarAuth.innerHTML = `<button class="lab-button" type="button" id="topbar-login-btn">${message('signIn')}</button>`;
+    topbarAuth.innerHTML = `<button class="lab-button" type="button" id="topbar-login-btn">${steadyLabel('signIn')}</button>`;
     topbarAuth.querySelector('#topbar-login-btn').addEventListener('click', () => openSignIn());
     return;
   }
@@ -357,8 +363,8 @@ function renderTopbarAuth() {
 
   topbarAuth.innerHTML = `
     <span class="user-chip" id="account-name"></span>
-    <a class="button button-secondary" href="#configuracoes">${message('settings')}</a>
-    <button class="lab-button lab-button-quiet" type="button" id="topbar-logout-btn">${icon('logout')} ${message('logout')}</button>
+    <a class="button button-secondary" href="#configuracoes">${steadyLabel('settings')}</a>
+    <button class="lab-button lab-button-quiet" type="button" id="topbar-logout-btn">${icon('logout')} ${steadyLabel('logout')}</button>
   `;
   topbarAuth.querySelector('#account-name').textContent = user.nickname;
 
@@ -394,7 +400,7 @@ function updateChrome() {
     const current = selected ? `aria-current="${active === id ? 'page' : 'location'}"` : '';
     return `
       <a class="nav-item${selected ? ' active' : ''}" href="#${id}" ${current}>
-        ${icon(glyph)}<span>${message(label)}</span>
+        ${icon(glyph)}${steadyLabel(label)}
       </a>
     `;
   }).join('');
@@ -745,7 +751,7 @@ async function renderRoute(focusMain, nav) {
       completed: finishedClasses.includes('lesson1'),
       mountWorkshop: renderLessonWorkshop,
       tourMarkup: renderLabTour(),
-      bindTour: (workshop) => bindLabTour(workshop, requestedRoute),
+      bindTour: (workshop) => bindLabTour(workshop, requestedRoute, { autoStart: !landsOnFinish() }),
       completionGate,
       onSignIn: signInToSaveClass,
     });
@@ -784,7 +790,7 @@ async function renderRoute(focusMain, nav) {
         header: pageHeader(message('menuLaboratory'), names[index], introduction, labMenu.icon),
         completed: finishedClasses.includes(labMenu.conceptId),
         tourMarkup: renderLabTour(),
-        bindTour: (workshop) => bindLabTour(workshop, requestedRoute),
+        bindTour: (workshop) => bindLabTour(workshop, requestedRoute, { autoStart: !landsOnFinish() }),
         mountWorkshop: (mount) => labMenu.renderFn(mount, { dashboard, onCompleteMission: completeMissionCallback }),
         completionGate,
         onSignIn: signInToSaveClass,
@@ -793,7 +799,7 @@ async function renderRoute(focusMain, nav) {
   }
 
   if (version !== renderVersion) return;
-  const finishBar = CLASS_ROUTES.includes(requestedRoute) && parseHash(location.hash).params.get('step') === 'finish'
+  const finishBar = CLASS_ROUTES.includes(requestedRoute) && landsOnFinish()
     && main.querySelector('[data-class-finish-bar]');
   if (homeRoute && trackView === 'inicio' && landOnHomeSection(requestedRoute)) {
     // Landed on a Home section below the header.

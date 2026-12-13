@@ -822,6 +822,14 @@ textarea.lab-field {
   line-height: 1.55;
 }
 
+/* Goal 22: the credits summary is now always on the class page, so it gets a 44 px touch target. */
+.lab-source summary {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding-block: 11px;
+  cursor: pointer;
+}
+
 .lab-source-links {
   display: flex;
   flex-wrap: wrap;

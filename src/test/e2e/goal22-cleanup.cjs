@@ -290,6 +290,7 @@ const box = (locator) => locator.boundingBox();
           return r.top >= 0 && r.bottom <= innerHeight;
         });
         assert.ok(inView, `${hash} bar in view`);
+        assert.equal(await page.locator('dialog[open]').count(), 0, `${hash}: the first-visit tour stays closed on a finish link`);
       }
       assert.deepEqual(page.errors, []);
       await page.context().close();
