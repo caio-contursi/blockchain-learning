@@ -7,20 +7,20 @@ This file lists the rules BlockLab follows today, and the ones already approved 
 
 ## Access
 
-A guest is a visitor who is not signed in. The browser route decides what a guest can open (`requiresLogin` in `routes.js`). The server decides what the API returns (`SecurityConfig.java`).
+A guest is a visitor who is not signed in. The browser route decides what a guest can open (`accessDecision` and `PROTECTED_ROUTES` in `session.js`, Goal 21). A guest who opens a protected route is sent to the sign-in page `#entrar?proximo=<route>`; that history entry is replaced, and after sign-in the learner lands on the route, if it is allowed (`safeReturnRoute`), or on the default page. The server decides what the API returns (`SecurityConfig.java`).
 
 | Route | Guest | Signed-in learner | Source |
 | --- | --- | --- | --- |
 | Home (`#inicio`) | Opens | Opens | Goal 12 |
 | Profile quiz (`#comecar`) | Opens and completes it | Opens | ACC-01, Goal 4 |
 | First diagnostic (`#primeiro-diagnostico`, and the old `#diagnostico-inicial`) | Opens the Home page section. Starting needs sign-in | Runs it on Home | Goal 14 |
-| Adaptive diagnostic (`#diagnostico-adaptativo`) | Sent to sign in | Needs the first diagnostic done | Goal 12, Goal 14 |
+| Adaptive diagnostic (`#diagnostico-adaptativo`) | Sent to `#entrar`, then back | Needs the first diagnostic done | Goal 12, Goal 14, Goal 21 |
 | Lab (`#laboratorio`, the six `#lab-*` workshops and the old `#hash`, `#block`, `#chain`) | Opens and uses every simulator | Opens, with or without the first diagnostic | Goal 19, ACC-03, Operator #1121 |
 | Lesson 1 (`#aula-1`) | Opens and does every step | Opens, with or without the first diagnostic | Goal 19, ACC-02, Operator #1121 |
-| Assessments (`#avaliacoes`) | Sent to sign in | Needs the first diagnostic done | Goal 12, Goal 14, ASM-01 |
-| Privacy, sign-in, password reset | Opens | Opens | Goal 12 |
-| Settings (`#configuracoes`) | Page opens, account data needs sign-in | Opens | Goal 3 |
-| Admin panel (`#painel`) | API returns `403` or `401` | Only Admins and Devs see data | Goal 12, Goal 20 |
+| Assessments (`#avaliacoes`) | Sent to `#entrar`, then back | Needs the first diagnostic done | Goal 12, Goal 14, ASM-01, Goal 21 |
+| Privacy, sign-in (`#entrar`), password reset | Opens | Opens | Goal 12, Goal 21 |
+| Settings (`#configuracoes`) | Sent to `#entrar`, then back | Opens | Goal 3, Goal 21 |
+| Admin panel (`#painel`) | Sent to `#entrar`, then back | Only Admins and Devs; a User sees a restricted-access page, and the API returns `403` | Goal 12, Goal 20, Goal 21 |
 | Swagger UI (`http://localhost:8088/swagger-ui`) | Opens on this computer only; protected calls need a token | Same | Goal 20, API-01 |
 
 Server side, `/api/auth/**`, the simulator API `/api/rea/**` and a few public endpoints are open, `/api/admin/**` needs an Admin or Dev token (`POST /api/admin/devs` needs an Admin), and every other `/api/**` call needs a signed-in user (Goal 12, Goal 19, ASM-01).
@@ -71,6 +71,7 @@ Server side, `/api/auth/**`, the simulator API `/api/rea/**` and a few public en
 - The account works at once, with no email confirmation (ACC-06, Goal 7).
 - Nickname: 3 to 20 ASCII letters, digits, underscores or hyphens, case-insensitive and unique (Goal 3). The header shows it (ACC-08).
 - Password: 10 or more characters, upper and lower case, a digit and a symbol, not a common password, not containing the nickname or email part, at most 72 UTF-8 bytes. Stored with BCrypt cost 12 (ACC-07, Goal 3).
+- **Browser session (Goal 21, UX-08 to UX-10):** on load the stored token is checked with `/api/auth/me`. A `401` signs out and sends protected routes to `#entrar`; a `403` shows the restricted-access page; a network error shows a retry page and keeps the token. Signing out clears private data from the page and replaces the entry with `#entrar`, so Back does not show the account. Each sign-in and sign-out bumps a session version, and answers that arrive for an older version are dropped.
 - Wrong credentials give one generic error. Five failed attempts in 15 minutes lock the sign-in with `Retry-After` (Goal 3).
 - Changing the password by email recovery ends every session. Changing it while signed in keeps only the current session (Goal 3).
 - There are three roles (Goal 20, ACC-11, ACC-12):

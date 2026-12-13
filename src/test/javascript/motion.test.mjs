@@ -332,3 +332,23 @@ test('UX-05 destroy clears the timer', () => {
   assert.equal(carousel.state.index, 0);
   mock.timers.reset();
 });
+
+test('UX-05 a slide button jumps to its slide and restarts the interval; a hidden tab holds the carousel', () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  const carousel = createCarouselController({ count: 6 });
+  mock.timers.tick(3000);
+  carousel.goTo(4);
+  assert.equal(carousel.state.index, 4);
+  mock.timers.tick(3000);
+  assert.equal(carousel.state.index, 4, 'manual change restarts the 5 s interval');
+  mock.timers.tick(2000);
+  assert.equal(carousel.state.index, 5);
+  carousel.hold('hidden', true);
+  mock.timers.tick(30000);
+  assert.equal(carousel.state.index, 5, 'hidden tab holds');
+  carousel.hold('hidden', false);
+  mock.timers.tick(5000);
+  assert.equal(carousel.state.index, 0);
+  carousel.destroy();
+  mock.timers.reset();
+});
