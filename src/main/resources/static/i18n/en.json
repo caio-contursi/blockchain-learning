@@ -1088,7 +1088,10 @@
   "footer": {
     "privacyTitle": "Privacy",
     "menuTitle": "Main menu",
-    "moreTitle": "More"
+    "moreTitle": "More",
+    "tagline": "Hands-on blockchain lessons in Portuguese and English.",
+    "copyright": "© {year} BlockLab",
+    "labCredit": "Lab based on Blockchain Demo by Anders Brownworth (MIT)"
   },
   "privacyContactPrefix": "For privacy requests, email {controller} at",
   "privacyContactFallback": "For privacy requests, contact the organization that operates this copy of BlockLab.",

@@ -305,6 +305,77 @@ const box = (locator) => locator.boundingBox();
     });
   }
 
+  // ---------------------------------------------------------------- F. Footer
+  if (wants('F')) {
+    for (const lang of ['pt-BR', 'en']) {
+      await journey('LAB-03', `${lang}: footer has logo+tagline, three single-column lists, and a divider row with the copyright and the Brownworth MIT credit`, async () => {
+        for (const [width, hash] of [[1280, '#inicio'], [640, '#inicio'], [375, '#aula-1'], [320, '#inicio']]) {
+          const page = await openPage(browser, { width, hash, lang });
+          const footer = page.locator('#site-footer');
+          await footer.scrollIntoViewIfNeeded();
+          const info = await footer.evaluate((el) => {
+            const rect = (node) => node.getBoundingClientRect();
+            const columns = [...el.querySelectorAll('.rodape > *')];
+            const groups = [...el.querySelectorAll('.footer-group')].map((group) => {
+              const heading = group.querySelector('h2');
+              const links = [...group.querySelectorAll('a')];
+              return {
+                labelled: group.getAttribute('aria-labelledby') === heading?.id,
+                lists: group.querySelectorAll('ul').length,
+                xs: [...new Set(links.map((a) => Math.round(rect(a).left)))],
+                minHeight: Math.min(...links.map((a) => rect(a).height)),
+                gaps: links.slice(1).map((a, i) => Math.round(rect(a).top - rect(links[i]).top)),
+              };
+            });
+            const bottom = el.querySelector('.footer-bottom');
+            return {
+              first: columns[0]?.className,
+              tagline: el.querySelector('.footer-tagline')?.textContent.trim(),
+              lefts: columns.map((c) => Math.round(rect(c).left)),
+              tops: columns.map((c) => Math.round(rect(c).top)),
+              groups,
+              bottom: bottom?.textContent.replace(/\s+/g, ' ').trim(),
+              divider: bottom && getComputedStyle(bottom).borderTopStyle,
+              bg: getComputedStyle(el).backgroundColor,
+              scroll: document.documentElement.scrollWidth <= innerWidth,
+            };
+          });
+          assert.equal(info.first, 'footer-about', `${width}: logo column first`);
+          assert.ok(info.tagline?.length > 10, 'tagline');
+          assert.equal(info.groups.length, 3);
+          for (const group of info.groups) {
+            assert.ok(group.labelled, 'h2 + aria-labelledby');
+            assert.equal(group.lists, 1, 'one list');
+            assert.equal(group.xs.length, 1, `${width}: one vertical column of links`);
+            assert.ok(group.minHeight >= 44, `${width}: 44 px link targets (${group.minHeight})`);
+            assert.ok(new Set(group.gaps).size <= 1, `${width}: even spacing ${group.gaps}`);
+          }
+          assert.match(info.bottom, /© 2026 BlockLab/);
+          assert.match(info.bottom, /Blockchain Demo.*Anders Brownworth \(MIT\)/);
+          assert.equal(info.divider, 'solid', 'thin divider above the bottom row');
+          assert.notEqual(info.bg, 'rgba(0, 0, 0, 0)', 'dark footer background');
+          assert.ok(info.scroll, `${width}: no sideways scroll`);
+          if (width < 640) assert.equal(new Set(info.lefts).size, 1, `${width}: columns stacked`);
+          if (width >= 1024) assert.equal(new Set(info.tops).size, 1, `${width}: four columns on one row`);
+          if (width === 1280 || width === 375) {
+            await footer.screenshot({ path: path.join(shots, `goal22-footer-${lang}-${width}.png`) });
+          }
+          await page.context().close();
+        }
+      });
+    }
+
+    await journey('PLT-06', 'footer links show a visible focus outline from the keyboard', async () => {
+      const page = await openPage(browser, { lang: 'en' });
+      await page.locator('#privacy-link').focus();
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('Tab');
+      const outline = await page.evaluate(() => [document.activeElement.id, getComputedStyle(document.activeElement).outlineStyle]);
+      assert.deepEqual(outline, ['privacy-link', 'solid']);
+      await page.context().close();
+    });
+  }
+
   if (token) {
     const response = await api('/api/account', { method: 'DELETE', headers: { Authorization: `Bearer ${await tokenFor()}` } });
     console.log(`cleanup ${nickname}: ${response.status}`);

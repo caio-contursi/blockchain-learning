@@ -89,25 +89,40 @@ function workshopRecommendation(conceptId, labRoutes) {
     : null;
 }
 
+/** Goal 22 (F): logo and tagline, three single-column link lists, then a divider row with the copyright and the Lab credit. */
+export function footerMarkup() {
+  const list = (links) => `<ul class="footer-links" role="list">${links.map(([href, text, id]) =>
+    `<li><a${id ? ` id="${id}"` : ''} href="${href}">${text}</a></li>`).join('')}</ul>`;
+  return `
+    <div class="container rodape">
+      <div class="footer-about">
+        <p class="footer-logo"><span class="brand-mark" aria-hidden="true">${icon('layers')}</span><span>Block<span class="brand-lab">Lab</span></span></p>
+        <p class="footer-tagline">${message('footer.tagline')}</p>
+      </div>
+      <nav class="footer-group" aria-labelledby="footer-menu-title">
+        <h2 id="footer-menu-title">${message('footer.menuTitle')}</h2>
+        ${list(DESTINATIONS.map(({ id, label }) => [`#${id}`, message(label)]))}
+      </nav>
+      <nav class="footer-group" aria-labelledby="footer-more-title">
+        <h2 id="footer-more-title">${message('footer.moreTitle')}</h2>
+        ${list([['#configuracoes', message('settings')]])}
+      </nav>
+      <section class="footer-group" aria-labelledby="footer-privacy-title">
+        <h2 id="footer-privacy-title">${message('footer.privacyTitle')}</h2>
+        ${list([['#privacidade', message('privacy'), 'privacy-link']])}
+      </section>
+    </div>
+    <div class="container footer-bottom">
+      <p>${message('footer.copyright', { year: new Date().getFullYear() })}</p>
+      <p>${message('footer.labCredit')}</p>
+    </div>
+  `;
+}
+
 function renderFooter() {
   const footer = document.querySelector('#site-footer');
   if (!footer) return;
-  footer.innerHTML = `
-    <div class="container rodape">
-    <section class="footer-group" aria-labelledby="footer-privacy-title">
-      <h2 id="footer-privacy-title">${message('footer.privacyTitle')}</h2>
-      <a id="privacy-link" href="#privacidade">${message('privacy')}</a>
-    </section>
-    <nav class="footer-group footer-menu" aria-labelledby="footer-menu-title">
-      <h2 id="footer-menu-title">${message('footer.menuTitle')}</h2>
-      ${DESTINATIONS.map(({ id, label }) => `<a href="#${id}">${message(label)}</a>`).join('')}
-    </nav>
-    <nav class="footer-group" aria-labelledby="footer-more-title">
-      <h2 id="footer-more-title">${message('footer.moreTitle')}</h2>
-      <a href="#configuracoes">${message('settings')}</a>
-    </nav>
-    </div>
-  `;
+  footer.innerHTML = footerMarkup();
 }
 
 const footerLanguageObserver = new MutationObserver(renderFooter);
