@@ -2,15 +2,15 @@
 
 ## Execution mode and integrated revision
 
-- **Integrated revision:** `54bf8ae` on `goal/21-site-design` (pushed). It includes the fixes for the Reviewer's G4 findings. Later commits are docs only. The branch is stacked on `goal/20-swagger-dev` and `goal/19-public-lab`. Nothing is merged to `main`.
-- **Running build:** http://localhost:8080, image built at 2026-12-13T03:08:24Z from `54bf8ae`. Swagger stays on 127.0.0.1:8088 only.
+- **Integrated revision:** `1bff913` on `goal/21-site-design` (pushed). It includes the fixes for the G4 findings of rounds 1 and 2. Later commits are docs only. The branch is stacked on `goal/20-swagger-dev` and `goal/19-public-lab`. Nothing is merged to `main`.
+- **Running build:** http://localhost:8080, image built at 2026-12-13T03:43:26Z from `1bff913`. Swagger stays on 127.0.0.1:8088 only.
 - **Mode:** four workstreams on the shared v1 contracts in the brief (`docs/goals/goal-21-site-design.md`), each in its own git worktree and branch, then merged and integrated by the Orchestrator.
   - MOV: Helper.
   - AUTH: Lead Developer, at the same time as MOV.
   - NAV: Orchestrator. A separate navigation member could not be launched in this session.
   - LAY: Helper, after MOV. The Planner is read-only, so its task moved to the Helper. LAY therefore did not run fully in parallel.
-  - The Reviewer approved the plan (G2, #159) and runs the final check (G4, #160).
-- **Scope kept:** no backend, JWT, security configuration, migration or new library changes. `git diff 1e47135..54bf8ae -- src/main/java src/main/resources/db pom.xml` is empty.
+  - The Reviewer approved the plan (G2, #159) and ran G4 round 1 (#160). The Reviewer hit a usage limit, so at the Operator's request the Lead Developer ran round 2 and runs round 3.
+- **Scope kept:** no backend, JWT, security configuration, migration or new library changes. `git diff 1e47135..1bff913 -- src/main/java src/main/resources/db pom.xml` is empty.
 
 ## Workstreams
 
@@ -40,10 +40,10 @@ All runs used Chrome through `playwright-core`. Every journey that signs in uses
 
 | ID | Status | Environment and evidence | Observed result | Outstanding work and owner |
 | --- | --- | --- | --- | --- |
-| T01 (UX-01) | passed | `goal21-viewports.cjs` covers 5 pages (Home, Laboratory, sign-in, Hash workshop, Lesson 1) in both languages. The short matrix (320, 375, 768, 1280, 1440 px and 200% zoom) ran on `54bf8ae`. The full matrix (16 viewports, ±1 px at each breakpoint) ran on `1297259`, before the phone sign-in and header fixes. A journey on :8080 checks the signed-in header at 1280 and 1440 px in both languages, with the longest nickname. | No sideways scroll at any width. The header is 72 px, and the header, page and footer left edges line up. The menu button shows below 1280 px. When signed in, the controls stay on one row inside the header and do not overlap the menu or the progress row. The menu moves left of centre to make room. | None |
-| T02 (UX-02) | passed | `goal21-journeys.cjs` on :8080 (`54bf8ae`), plus unit tests in `navigation.test.mjs` | The menu opens and closes from the keyboard, Escape returns focus to the button, and a section lands just below the sticky header. Resizing with the menu open unlocks the page. | None |
+| T01 (UX-01) | passed | `goal21-viewports.cjs` covers 5 pages (Home, Laboratory, sign-in, Hash workshop, Lesson 1) in both languages. The short matrix (320, 375, 768, 1280, 1440 px and 200% zoom) ran on `1bff913`. The full matrix (16 viewports, ±1 px at each breakpoint) ran on `1297259`, before the phone sign-in and header fixes. A journey on :8080 checks the signed-in header at 1280 and 1440 px in both languages, with a 20-character nickname (the longest allowed). | No sideways scroll at any width. The header is 72 px, and the header, page and footer left edges line up. The menu button shows below 1280 px. When signed in, the controls stay on one row inside the header and do not overlap the menu or the progress row. The menu moves left of centre to make room. | None |
+| T02 (UX-02) | passed | `goal21-journeys.cjs` on :8080 (`1bff913`, build 03:43:26Z), plus unit tests in `navigation.test.mjs` | The menu opens and closes from the keyboard, Escape returns focus to the button, and a section lands just below the sticky header. Resizing with the menu open unlocks the page. | None |
 | T03 (UX-03) | passed | Same run, plus `navigation.test.mjs` and `motion.test.mjs` | A direct link to `#laboratorio`, reload, Back and Forward all keep the URL, panel, menu and focus in step. Each choice adds one history entry, and the hidden panel is out of the Tab order. | None |
-| T04 (UX-04) | passed | Same run, plus unit tests | With A, then B (delayed past C), then C: only C completes, the indicator clears, and C is on screen. With every API answer delayed by 900 ms, opening `#configuracoes` shows the indicator, which clears once the page is ready. | None |
+| T04 (UX-04) | passed | Same run, plus unit tests | With A, then B (delayed past C), then C: only C completes, the indicator clears, and C is on screen. With every API answer delayed by 900 ms, opening `#configuracoes` shows the indicator with its translated status ("Carregando…" or "Loading…", also with reduced motion), and it clears once the page is ready. | None |
 | T05 (UX-05) | passed | Same run, with reduced motion emulated | The panel switches at once and the carousel starts paused. A unit test shows wheel input stopping a programmatic scroll. Touch and key input use the same handler but have no test of their own. | Add touch and key cases to `navigation.test.mjs` (Orchestrator, small) |
 | T06 (UX-06) | passed | Carousel: same browser run. Skeletons: unit tests in `motion.test.mjs` only (shape, reserved size, `aria-busy`). | Pause, next and resume all work from the keyboard. Slide buttons and the hidden-tab pause have unit tests. Swipe was not tested in the browser. | Add a browser check that delays the Assessments list and sees the skeleton, plus a swipe check (Orchestrator) |
 | T07 (UX-07) | passed | Same run, 375 px phone | Opening `#configuracoes` signed out sends you to `#entrar?proximo=%23configuracoes`, with one column and no side panel. After sign-in you are back on Settings, and Back skips the sign-in page. External and looping `proximo` values fall back to the default page. | None |
@@ -65,6 +65,13 @@ The Reviewer blocked on two findings, both now fixed in `54bf8ae`. Each has a ne
 
 1. **Signed-in header at 1280 and 1440 px:** the controls wrapped to two rows and overlapped the progress row. The controls now stay on one row.
 2. **Route indicator:** the indicator never appeared, because NAV sends `#avaliacoes` and the overlay list held `avaliacoes`. Both forms now match. The Settings, Privacy and Admin pages are now waited for before a navigation counts as complete.
+
+## G4, round 2 (Lead Developer)
+
+The Reviewer hit a usage limit, so the Operator moved round 2 to the Lead Developer. It confirmed both round 1 fixes and blocked on one new finding, now fixed in `1bff913`:
+
+1. **Empty loading status:** the indicator appeared and cleared, but its `role="status"` text was empty in both languages, including with reduced motion. `motion.js` read the translations once at start-up, before the language files had loaded. It now reads them each time the indicator shows, which also follows a language switch. The slow-route journey now checks the text in pt-BR, in English and with reduced motion. It failed on the old build and passes on the new one.
+2. **Low:** account B's nickname in `goal21-journeys.cjs` was 19 characters, not 20. It is now 20.
 
 ## Decisions that need your input
 
