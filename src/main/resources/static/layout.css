@@ -353,7 +353,8 @@
 
 .auth-form-area {
   display: grid;
-  align-content: center;
+  /* A phone starts the form at the top; centring it in a full-height card left a large gap. */
+  align-content: start;
   gap: 1.25rem;
   width: 100%;
   max-width: 32rem;
@@ -383,6 +384,10 @@
 
   .auth-brand {
     display: none;
+  }
+
+  .auth-form-area {
+    align-content: center;
   }
 }
 
