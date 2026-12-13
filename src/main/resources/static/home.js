@@ -5,10 +5,10 @@ import { CLASS_ROUTES, labClassId } from './lab-class.js';
 import { renderFirstDiagnostic } from './first-diagnostic.js';
 import { readLastActivity, readProgress } from './progress.js';
 import { homeActions } from './home-actions.js';
+import { DESTINATIONS } from './navigation.js';
+import { HERO_SLIDES, mountHeroCarousel } from './hero-carousel.js';
 
 installAnchorJumps();
-
-let activeLab = 0;
 
 export function renderHome(container, labRoutes, firstDiagnostic, finishedClasses = null, diagnosticOptions = {}) {
   renderFooter();
@@ -23,28 +23,38 @@ export function renderHome(container, labRoutes, firstDiagnostic, finishedClasse
   const { resume } = actions;
   let { recommendation } = actions;
   container.innerHTML = `
-    <section class="home-hero" aria-labelledby="home-title">
-      <svg class="home-hero-art" width="1600" height="720" viewBox="0 0 1600 720"
-           preserveAspectRatio="xMaxYMid slice" aria-hidden="true" focusable="false">
-        <use href="./images/home/hero.svg#hero-background"/>
-        <use class="home-chain-line" href="./images/home/hero.svg#hero-link"
-             fill="none" stroke="#7ce3d3" stroke-width="3.2" stroke-linecap="round"/>
-        <use href="./images/home/hero.svg#hero-blocks"/>
-      </svg>
+    <section class="home-hero apresentacao container" aria-labelledby="home-title">
       <div class="home-hero-content">
         <h1 id="home-title">${message('homePage.title')}</h1>
-        <a class="button home-hero-action" href="#comecar">
-          ${message(actions.retakeProfile ? 'homePage.retakeProfile' : 'homePage.takeProfile')} ${icon('separator')}
-        </a>
+        <p class="home-hero-lead">${message('homePage.lead')}</p>
+        <div class="home-hero-actions">
+          <a class="button button-primary home-hero-action" href="#laboratorio">
+            ${message('homePage.exploreLab')} ${icon('separator')}
+          </a>
+          <a class="button button-secondary" href="#comecar">
+            ${message(actions.retakeProfile ? 'homePage.retakeProfile' : 'homePage.takeProfile')}
+          </a>
+        </div>
       </div>
+      <div class="home-hero-gallery" id="home-hero-carousel"></div>
     </section>
-    <div class="home-content">
+    <div class="home-content container">
       <section id="home-diagnostic" class="home-diagnostic" aria-labelledby="home-diagnostic-title">
         <h2 class="home-section-title" id="home-diagnostic-title">${icon('clipboard', 'home-section-icon')} ${message('homePage.diagnostic')}</h2>
         <div id="home-diagnostic-body"></div>
       </section>
       ${section('continue', 'play')}
-      ${section('labs', 'layers')}
+      <section id="como-funciona" class="home-steps" aria-labelledby="como-funciona-title">
+        <h2 class="home-section-title" id="como-funciona-title">${icon('layers', 'home-section-icon')} ${message('homePage.howItWorks')}</h2>
+        <ol class="etapas">
+          ${message('homePage.steps').map((step, index) => `
+            <li class="home-step">
+              <span class="home-step-number" aria-hidden="true">${index + 1}</span>
+              <h3>${step.title}</h3>
+              <p>${step.body}</p>
+            </li>`).join('')}
+        </ol>
+      </section>
     </div>
   `;
   const onState = diagnosticOptions.onState ?? (() => {});
@@ -66,13 +76,10 @@ export function renderHome(container, labRoutes, firstDiagnostic, finishedClasse
     },
   });
   if (resume || recommendation) renderContinue(container.querySelector('#home-continue'), resume, recommendation);
-  const continuedRoutes = new Set([resume?.route, recommendation?.route]);
-  const stopCarousel = renderLabCarousel(container.querySelector('#home-labs'), labRoutes, continuedRoutes);
-  const stopIllustrations = observeIllustrations(container);
+  const stopCarousel = mountHeroCarousel(container.querySelector('#home-hero-carousel'), heroSlides(), heroCarouselLabels());
   return () => {
     stopDiagnostic();
-    stopCarousel();
-    stopIllustrations?.();
+    stopCarousel?.();
   };
 }
 
@@ -87,20 +94,20 @@ function renderFooter() {
   const footer = document.querySelector('#site-footer');
   if (!footer) return;
   footer.innerHTML = `
+    <div class="container rodape">
     <section class="footer-group" aria-labelledby="footer-privacy-title">
       <h2 id="footer-privacy-title">${message('footer.privacyTitle')}</h2>
       <a id="privacy-link" href="#privacidade">${message('privacy')}</a>
     </section>
     <nav class="footer-group footer-menu" aria-labelledby="footer-menu-title">
       <h2 id="footer-menu-title">${message('footer.menuTitle')}</h2>
-      <a href="#inicio">${message('menuHome')}</a>
-      <a href="#laboratorio">${message('menuLaboratory')}</a>
-      <a href="#avaliacoes">${message('menuAssessments')}</a>
+      ${DESTINATIONS.map(({ id, label }) => `<a href="#${id}">${message(label)}</a>`).join('')}
     </nav>
     <nav class="footer-group" aria-labelledby="footer-more-title">
       <h2 id="footer-more-title">${message('footer.moreTitle')}</h2>
       <a href="#configuracoes">${message('settings')}</a>
     </nav>
+    </div>
   `;
 }
 
@@ -181,122 +188,19 @@ function renderContinue(section, resume, recommendation) {
   section.hidden = false;
 }
 
-function renderLabCarousel(section, routes, continuedRoutes) {
+/** The six simulator images, crossfaded in the hero (MOV's carousel), captioned with the lab names. */
+function heroSlides() {
   const names = message('labNames');
-  const descriptions = message('labDescriptions');
-  const label = (key, options) => message('homePage.carousel.' + key, options);
-  const count = routes.length;
-  const position = (index) => label('position', { current: index + 1, total: count });
-  section.hidden = false;
-  section.setAttribute('role', 'region');
-  section.setAttribute('aria-roledescription', label('description'));
-  section.querySelector('#home-labs-body').innerHTML = `
-    <div class="home-carousel-window">
-      ${routes.map((route, index) => `
-        <div class="home-lab-slide" role="group" aria-roledescription="${label('slide')}" aria-label="${position(index)}" hidden inert>
-          <img src="./images/home/${route.slice(4)}.webp" alt="" width="800" height="500" loading="lazy" decoding="async">
-          <div class="home-lab-copy">
-            <p class="home-lab-position" aria-hidden="true">${position(index)}</p>
-            <h3>${names[index]}</h3>
-            <p>${descriptions[index]}</p>
-            ${continuedRoutes.has(route) ? '' : `<a class="button button-primary" href="#${route}">
-              ${label('open', { name: names[index] })} ${icon('separator')}
-            </a>`}
-          </div>
-        </div>`).join('')}
-    </div>
-    <div class="home-carousel-toolbar" role="group" aria-label="${label('controls')}">
-      <div class="home-carousel-dots">
-        ${routes.map((_, index) => `
-          <button class="home-carousel-dot" type="button" aria-label="${label('show', { name: names[index] })}"></button>
-        `).join('')}
-      </div>
-    </div>
-    <p class="sr-only home-carousel-status" role="status" aria-atomic="true"></p>
-  `;
-
-  const track = section.querySelector('.home-carousel-window');
-  const slides = [...section.querySelectorAll('.home-lab-slide')];
-  const dots = [...section.querySelectorAll('.home-carousel-dot')];
-  const status = section.querySelector('.home-carousel-status');
-  let gesture;
-  let swiped = false;
-
-  function show(index, announce = false) {
-    const focusedSlide = slides[activeLab].contains(document.activeElement);
-    const focusedDot = dots.includes(document.activeElement);
-    activeLab = (index + count) % count;
-    // Reveal the destination before moving keyboard focus out of the old slide.
-    slides[activeLab].hidden = false;
-    slides[activeLab].inert = false;
-    if (focusedSlide) (slides[activeLab].querySelector('a') ?? dots[activeLab]).focus();
-    if (focusedDot) dots[activeLab].focus();
-    for (let i = 0; i < count; i++) {
-      const active = i === activeLab;
-      slides[i].hidden = !active;
-      slides[i].inert = !active;
-      if (active) dots[i].setAttribute('aria-current', 'true');
-      else dots[i].removeAttribute('aria-current');
-    }
-    if (announce) status.textContent = label('status', { name: names[activeLab], position: position(activeLab) });
-  }
-
-  function navigate(index) {
-    show(index, true);
-  }
-
-  dots.forEach((dot, index) => dot.addEventListener('click', () => navigate(index)));
-  section.addEventListener('keydown', (event) => {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-    event.preventDefault();
-    navigate(activeLab + (event.key === 'ArrowLeft' ? -1 : 1));
-  });
-  track.addEventListener('pointerdown', (event) => {
-    swiped = false;
-    if (event.pointerType === 'touch' && event.isPrimary) {
-      gesture = { id: event.pointerId, x: event.clientX, y: event.clientY };
-    }
-  });
-  track.addEventListener('pointercancel', () => { gesture = undefined; });
-  track.addEventListener('pointerup', (event) => {
-    if (gesture?.id !== event.pointerId) return;
-    const dx = event.clientX - gesture.x;
-    const dy = event.clientY - gesture.y;
-    gesture = undefined;
-    if (Math.abs(dx) < 44 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-    swiped = true;
-    navigate(activeLab + (dx < 0 ? 1 : -1));
-  });
-  track.addEventListener('click', (event) => {
-    if (swiped && event.detail) event.preventDefault();
-  }, { capture: true });
-
-  show(activeLab);
-  return () => {};
+  return HERO_SLIDES.map((slide, index) => ({ ...slide, caption: names[index] }));
 }
 
-function observeIllustrations(container) {
-  const hero = container.querySelector('.home-hero');
-  const headings = [...container.querySelectorAll('.home-section-title')];
-  if (!('IntersectionObserver' in window)) return;
-  const visible = new Set();
-  let animatedHeading;
-  const observer = new IntersectionObserver((entries) => {
-    for (const entry of entries) {
-      if (entry.intersectionRatio >= .6) visible.add(entry.target);
-      else visible.delete(entry.target);
-    }
-    const showHeroMotion = visible.has(hero);
-    const nextHeading = showHeroMotion ? null : headings.find(heading => visible.has(heading));
-    if (animatedHeading !== nextHeading) {
-      animatedHeading?.classList.remove('is-drawing');
-      nextHeading?.classList.add('is-drawing');
-      animatedHeading = nextHeading;
-    }
-    hero.classList.toggle('is-drawing', showHeroMotion);
-  }, { threshold: .6 });
-  observer.observe(hero);
-  headings.forEach(heading => observer.observe(heading));
-  return () => observer.disconnect();
+function heroCarouselLabels() {
+  return {
+    region: message('heroCarousel.region'),
+    previous: message('heroCarousel.previous'),
+    next: message('heroCarousel.next'),
+    pause: message('heroCarousel.pause'),
+    play: message('heroCarousel.play'),
+    caption: (index, total, slide) => message('heroCarousel.caption', { name: slide.caption, n: index + 1, total }),
+  };
 }
