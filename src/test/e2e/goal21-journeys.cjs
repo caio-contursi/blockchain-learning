@@ -4,6 +4,7 @@
 // Screenshots go to src/test/e2e/target/e2e/goal21-journey-*.png.
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const staticDir = path.join(process.env.STATIC_ROOT ?? path.join(__dirname, '..', '..', '..'), 'src', 'main', 'resources', 'static');
 const fs = require('node:fs');
 const { chromium } = require('playwright-core');
 const { serveWorktree } = require('./serve-worktree.cjs');
@@ -179,7 +180,7 @@ const state = (page) => page.evaluate(() => ({
   const password = 'Bl0ck!Lab-Goal21x';
   const stamp = Date.now().toString(36).slice(-6);
   // B has the longest nickname allowed (20 characters), for the signed-in header check.
-  const accounts = [`g21a${stamp}`, `g21b${stamp}longnick1`];
+  const accounts = [`g21a${stamp}`, `g21b${stamp}longnick12`];
   const api = async (url, options = {}) => fetch(base + url, { ...options, headers: { 'Content-Type': 'application/json', ...(options.headers ?? {}) } });
   const tokenFor = async (nickname) => (await (await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ nickname, password }) })).json()).token;
   for (const nickname of accounts) {
@@ -359,23 +360,36 @@ const state = (page) => page.evaluate(() => ({
     }
   });
 
-  await journey('UX-04', 'a slow route shows the indicator after the short delay and clears it when the page is ready', async () => {
+  await journey('UX-04', 'a slow route shows the indicator with its translated status (pt-BR, en, reduced motion) and clears it when the page is ready', async () => {
     const token = await tokenFor(accounts[0]);
-    const page = await openPage(browser);
-    await page.evaluate((value) => localStorage.setItem('bloco-lab-auth-token', value), token);
-    await page.reload();
-    await page.waitForFunction((nick) => document.querySelector('#account-name')?.textContent === nick, accounts[0]);
-    // From here on every API answer takes 900 ms, so #configuracoes waits on its account request.
-    await page.route('**/api/**', async (route) => { await new Promise((resolve) => setTimeout(resolve, 900)); await route.continue(); });
-    await page.evaluate(() => { window.__nav.length = 0; location.hash = '#configuracoes'; });
-    await page.locator('.motion-overlay.is-visible').waitFor({ state: 'attached', timeout: 3000 });
-    await page.screenshot({ path: path.join(shots, 'goal21-journey-ux04-indicator.png') });
-    await page.waitForFunction(() => window.__nav.some((line) => line.startsWith('complete') && line.endsWith('#configuracoes')), null, { timeout: 15000 });
-    await page.waitForTimeout(500);
-    assert.equal(await page.locator('.motion-overlay.is-visible').count(), 0, 'the indicator clears');
-    assert.equal(await page.locator('#settings-title').count(), 1, 'Settings rendered before complete');
-    assert.deepEqual(page.errors, []);
-    await page.context().close();
+    const expected = {
+      'pt-BR': require(path.join(staticDir, 'i18n', 'pt-BR.json')).motion.loading,
+      en: require(path.join(staticDir, 'i18n', 'en.json')).motion.loading,
+    };
+    for (const [language, reducedMotion] of [['pt-BR', 'no-preference'], ['en', 'no-preference'], ['en', 'reduce']]) {
+      const where = `${language} ${reducedMotion}`;
+      const page = await openPage(browser, { reducedMotion });
+      await page.evaluate(([lang, value]) => {
+        localStorage.setItem('blocolab.language', lang);
+        localStorage.setItem('bloco-lab-auth-token', value);
+      }, [language, token]);
+      await page.reload();
+      await page.waitForFunction((nick) => document.querySelector('#account-name')?.textContent === nick, accounts[0]);
+      // From here on every API answer takes 900 ms, so #configuracoes waits on its account request.
+      await page.route('**/api/**', async (route) => { await new Promise((resolve) => setTimeout(resolve, 900)); await route.continue(); });
+      await page.evaluate(() => { window.__nav.length = 0; location.hash = '#configuracoes'; });
+      await page.locator('.motion-overlay.is-visible').waitFor({ state: 'attached', timeout: 3000 });
+      const status = await page.locator('.motion-overlay .motion-status').evaluate((node) => ({ text: node.textContent, role: node.getAttribute('role') }));
+      assert.equal(status.role, 'status', `${where}: the status is announced`);
+      assert.equal(status.text, expected[language], `${where}: the status reads the translated loading text`);
+      if (language === 'pt-BR') await page.screenshot({ path: path.join(shots, 'goal21-journey-ux04-indicator.png') });
+      await page.waitForFunction(() => window.__nav.some((line) => line.startsWith('complete') && line.endsWith('#configuracoes')), null, { timeout: 15000 });
+      await page.waitForTimeout(500);
+      assert.equal(await page.locator('.motion-overlay.is-visible').count(), 0, `${where}: the indicator clears`);
+      assert.equal(await page.locator('#settings-title').count(), 1, `${where}: Settings rendered before complete`);
+      assert.deepEqual(page.errors, []);
+      await page.context().close();
+    }
   });
 
   for (const nickname of accounts) {

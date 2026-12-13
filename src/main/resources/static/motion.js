@@ -174,11 +174,14 @@ function buildOverlay(doc) {
 export function initMotion({ overlayRoutes = [], timings = TIMINGS, doc = globalThis.document, win = globalThis.window } = {}) {
   setTimingVariables(doc.documentElement, timings);
   const { overlay, status } = buildOverlay(doc);
-  let text = null;
-  const labels = import('./onboarding.js').then((module) => {
-    text = { loading: module.message('motion.loading'), slow: module.message('motion.slow') };
-  }).catch(() => { text = { loading: '', slow: '' }; });
-  const label = (key) => text?.[key] ?? '';
+  // Look the text up each time it is shown: initMotion runs before the language files
+  // have loaded, and the learner can switch language later.
+  let lookup = null;
+  const labels = import('./onboarding.js').then((module) => { lookup = module.message; }).catch(() => {});
+  const label = (key) => {
+    const value = lookup?.(`motion.${key}`);
+    return typeof value === 'string' ? value : '';
+  };
 
   const view = {
     show() {
