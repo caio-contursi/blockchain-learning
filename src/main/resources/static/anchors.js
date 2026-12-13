@@ -34,12 +34,9 @@ export function installAnchorJumps() {
     const link = event.target.closest?.('a[href^="#"]');
     if (!link || link.hasAttribute('download') || (link.target && link.target !== '_self')) return;
     const href = link.getAttribute('href');
-    const main = document.querySelector('main');
-    // Menu/footer link to the page we are already on: no route change happens, so jump to the top of the page content.
+    // Goal 22 G2: a menu/footer link to the page we are already on does nothing.
     if (link.closest('#navigation, #site-footer') && normalizedHash(href) === normalizedHash(location.hash)) {
       event.preventDefault();
-      const panel = main?.querySelector('.painel:not([inert])');
-      jumpToElement(panel?.querySelector('h1') ?? main?.firstElementChild ?? main);
       return;
     }
     const id = decodeURIComponent(href.slice(1));

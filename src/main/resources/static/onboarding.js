@@ -54,10 +54,27 @@ async function getJson(url) {
   return response.json();
 }
 
+const dictionaries = new Map();
+function loadDictionary(code) {
+  if (!dictionaries.has(code)) {
+    dictionaries.set(code, getJson(`./i18n/${code}.json`).catch((error) => {
+      dictionaries.delete(code);
+      throw error;
+    }));
+  }
+  return dictionaries.get(code);
+}
+let otherMessages;
+const otherLanguage = (code) => (code === 'en' ? 'pt-BR' : 'en');
+
 export async function changeLanguage(next) {
   if (!LANGUAGES.includes(next)) return;
-  const dictionary = await getJson(`./i18n/${next}.json`);
+  const [dictionary, other] = await Promise.all([
+    loadDictionary(next),
+    loadDictionary(otherLanguage(next)).catch(() => null), // only for steady widths (G1); the page works without it
+  ]);
   messages = dictionary;
+  otherMessages = other;
   language = next;
   document.documentElement.lang = next;
   writeSetting('language', next);
@@ -91,17 +108,47 @@ export function message(key, values = {}) {
   return typeof value === 'string' ? value.replace(/\{(\w+)\}/g, (match, token) => values[token] ?? match) : value;
 }
 
+/**
+ * Goal 22 G1: a label that keeps the width of its longer translation. Both labels share one grid cell; the other
+ * language's label is invisible and aria-hidden, so only the active one is read out and the header does not move.
+ */
+export function steadyLabel(key) {
+  const active = message(key);
+  const other = key.split('.').reduce((entry, token) => entry?.[token], otherMessages);
+  const alt = typeof other === 'string' && other !== active
+    ? `<span class="steady-label-alt" aria-hidden="true" lang="${otherLanguage(language)}">${other}</span>` : '';
+  return `<span class="steady-label"><span>${active}</span>${alt}</span>`;
+}
+
+/** A2: the one language button switches to the other language; its name is written in that language. */
+export function languageSwitchTarget(current) {
+  return current === 'en'
+    ? { code: 'pt-BR', label: message('languageSwitch.toPt') }
+    : { code: 'en', label: message('languageSwitch.toEn') };
+}
+
+/** Updates the language button after a change (or a failed change) without rebuilding the preferences. */
+export function setLanguageButton(button, current) {
+  const target = languageSwitchTarget(current);
+  button.dataset.active = current;
+  button.dataset.switchTo = target.code;
+  button.lang = target.code;
+  button.setAttribute('aria-label', target.label);
+  button.title = target.label;
+  button.querySelectorAll('[data-lang]').forEach((option) => {
+    option.dataset.current = String(option.dataset.lang === current);
+  });
+}
+
 export function renderPreferences() {
   const dark = document.documentElement.dataset.theme === 'dark';
-  const languageOption = (code, short, name) => `
-    <button class="lang-option" type="button" data-lang="${code}" lang="${code}" aria-pressed="${language === code}" title="${name}">
-      <span aria-hidden="true">${short}</span><span class="sr-only">${name}</span>
-    </button>`;
+  const option = (code, short) => `<span class="lang-option" data-lang="${code}" data-current="${language === code}">${short}</span>`;
+  const switchTo = languageSwitchTarget(language);
   return `
-    <div class="lang-switch" role="group" aria-label="${message('language')}" data-active="${language}">
-      ${languageOption('pt-BR', 'PT', 'Português (Brasil)')}
-      ${languageOption('en', 'EN', 'English')}
-    </div>
+    <button class="lang-switch" type="button" id="lang-toggle" data-active="${language}" data-switch-to="${switchTo.code}"
+      lang="${switchTo.code}" aria-label="${switchTo.label}" title="${switchTo.label}">
+      <span class="lang-switch-options" aria-hidden="true">${option('pt-BR', 'PT')}${option('en', 'EN')}</span>
+    </button>
     <button class="theme-switch" type="button" role="switch" id="theme-toggle" aria-checked="${dark}" aria-label="${message('darkTheme')}" title="${message('darkTheme')}">
       <span class="theme-switch-track" aria-hidden="true">
         <svg class="theme-switch-icon theme-switch-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">

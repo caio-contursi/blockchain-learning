@@ -102,17 +102,8 @@ export function renderFirstDiagnostic(container, { signedIn, onState }) {
               `).join('')}
             </div>
           </div>
-          <fieldset class="first-diagnostic-confidence">
-            <legend>${message('adaptiveUI.confidence')}</legend>
-            <div class="confidence-bar">
-              ${Object.entries(message('adaptiveUI.confidenceLevels')).map(([id, label]) => `
-                <label class="confidence-chip"><input type="radio" name="confidence" value="${id}" ${id === 'MEDIUM' ? 'checked' : ''}>${label}</label>
-              `).join('')}
-            </div>
-          </fieldset>
           <div class="learning-actions">
             <button class="button button-primary" type="submit" disabled>${message('adaptiveUI.submit')}</button>
-            <a class="button button-secondary" href="#inicio">${copy('pause')}</a>
           </div>
           <p role="alert" data-diagnostic-error></p>
         </form>
@@ -163,7 +154,6 @@ export function renderFirstDiagnostic(container, { signedIn, onState }) {
         selectedOption: selected,
         responseTimeMs: Math.round(performance.now() - startedAt),
         optionSwitches: switches,
-        confidence: new FormData(form).get('confidence'),
       };
       saving = true;
       submit.disabled = true;

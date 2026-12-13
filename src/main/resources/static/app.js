@@ -39,11 +39,13 @@ import { renderKnowledgeDiagnostic, resetDiagnosticAttempt } from './diagnostic.
 import { loadFirstDiagnostic } from './first-diagnostic.js';
 import { renderHome } from './home.js';
 import { CLASS_ROUTES, labClassId, loadFinishedClasses, renderLabClass } from './lab-class.js';
-import { classStepsFor } from './lab-class-curriculum.js';
 import { renderLessonWorkshop } from './lab-lesson.js';
-import { highlightElement, jumpToElement } from './anchors.js';
-import { DESTINATIONS, activatePanel, applyAccessDecision, beginNavigation, initMenu, panelViewFor, parseHash } from './navigation.js';
-import { hideSkeleton, initMotion, showSkeleton, slideTrack } from './motion.js';
+import { jumpToElement } from './anchors.js';
+import { DESTINATIONS, activatePanel, applyAccessDecision, beginNavigation, initMenu, panelViewFor, parseHash, scrollToElement } from './navigation.js';
+import {
+  MENU_ORDER, animateTrack, capturePage, finishPageSlide, finishTrackSlide, hideSkeleton, initMotion, menuSlideDirection,
+  playPageSlide, prefersReducedMotion, showSkeleton, slideTrack,
+} from './motion.js';
 import { renderAdminProgress } from './admin-progress.js';
 import { renderPrivacy, renderSettings } from './privacy.js';
 import {
@@ -54,6 +56,8 @@ import {
   renderOnboardingQuiz,
   renderPreferences,
   resetOnboardingDraft,
+  setLanguageButton,
+  steadyLabel,
   toggleTheme,
 } from './onboarding.js';
 import { renderHashReaLab } from './lab-hash.js';
@@ -283,6 +287,54 @@ function currentRouteId() {
   return resolveRoute(location.hash, LAB_ROUTES);
 }
 
+// ---- Goal 22 G2: menu clicks (header, drawer, footer Main menu) and Back/Forward between menu pages slide ----
+
+/** Menu section of a hash; sign-in on its way to a menu page (`#entrar?proximo=%23avaliacoes`) counts as that page. */
+function menuSection(hash) {
+  let route = resolveRoute(hash, LAB_ROUTES);
+  if (route === 'entrar') {
+    const next = parseHash(hash).params.get('proximo');
+    if (next) route = resolveRoute(next, LAB_ROUTES);
+  }
+  return resolveSection(route, LAB_ROUTES);
+}
+
+const SLIDE_WINDOW_MS = 1500;
+let pendingSlide = null; // { route, direction, at }
+
+function queueMenuSlide(fromHash, toHash) {
+  const direction = menuSlideDirection(menuSection(fromHash), menuSection(toHash), { reducedMotion: prefersReducedMotion() });
+  pendingSlide = direction ? { route: resolveRoute(toHash, LAB_ROUTES), direction, at: Date.now() } : null;
+}
+
+/** The slide queued for this route, once; anything else (other links, the logo, a late or stale entry) is instant. */
+function takeMenuSlide(route) {
+  const slide = pendingSlide;
+  pendingSlide = null;
+  return slide && slide.route === route && Date.now() - slide.at < SLIDE_WINDOW_MS ? slide.direction : null;
+}
+
+// Capture phase, so it runs before anchors.js (which keeps a click on the current page's item from doing anything).
+document.addEventListener('click', (event) => {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const link = event.target.closest?.('a[href^="#"]');
+  if (!link?.closest('#navigation, #site-footer')) return;
+  const href = link.getAttribute('href');
+  if (!MENU_ORDER.includes(resolveRoute(href, LAB_ROUTES))) return;
+  queueMenuSlide(location.hash, href);
+}, true);
+
+// Back and Forward between menu pages use the same rule (Navigation API; where it is missing they stay instant).
+window.navigation?.addEventListener('navigate', (event) => {
+  if (event.navigationType !== 'traverse' || !event.hashChange) return;
+  queueMenuSlide(location.hash, new URL(event.destination.url).hash);
+});
+
+/** A `#<class>?step=finish` link lands on the class page's Finish bar (Goal 22, C3). */
+function landsOnFinish() {
+  return parseHash(location.hash).params.get('step') === 'finish';
+}
+
 const menu = initMenu({ header: siteHeader, toggle: menuToggle, body: document.querySelector('#header-body') });
 
 function setMenu(open) {
@@ -348,7 +400,7 @@ async function completeMissionCallback(missionId) {
 
 function renderTopbarAuth() {
   if (!isAuthenticated()) {
-    topbarAuth.innerHTML = `<button class="lab-button" type="button" id="topbar-login-btn">${message('signIn')}</button>`;
+    topbarAuth.innerHTML = `<button class="lab-button" type="button" id="topbar-login-btn">${steadyLabel('signIn')}</button>`;
     topbarAuth.querySelector('#topbar-login-btn').addEventListener('click', () => openSignIn());
     return;
   }
@@ -357,8 +409,8 @@ function renderTopbarAuth() {
 
   topbarAuth.innerHTML = `
     <span class="user-chip" id="account-name"></span>
-    <a class="button button-secondary" href="#configuracoes">${message('settings')}</a>
-    <button class="lab-button lab-button-quiet" type="button" id="topbar-logout-btn">${icon('logout')} ${message('logout')}</button>
+    <a class="button button-secondary" href="#configuracoes">${steadyLabel('settings')}</a>
+    <button class="lab-button lab-button-quiet" type="button" id="topbar-logout-btn">${icon('logout')} ${steadyLabel('logout')}</button>
   `;
   topbarAuth.querySelector('#account-name').textContent = user.nickname;
 
@@ -380,14 +432,8 @@ function updateChrome() {
 
   renderTopbarAuth();
   document.querySelector('.skip-link').textContent = message('skip');
-  const brand = document.querySelector('.brand');
-  if (active === 'inicio') {
-    brand.removeAttribute('href');
-    brand.removeAttribute('aria-label');
-  } else {
-    brand.setAttribute('href', '#inicio');
-    brand.setAttribute('aria-label', message('brand'));
-  }
+  // A3: the logo is always a named link to Home (a click on Home reloads, see the listener below).
+  document.querySelector('.brand').setAttribute('aria-label', message('brand'));
   document.querySelector('#privacy-link').textContent = message('privacy');
   menuToggle.setAttribute('aria-label', message('menu'));
   navigation.setAttribute('aria-label', message('navigation'));
@@ -400,7 +446,7 @@ function updateChrome() {
     const current = selected ? `aria-current="${active === id ? 'page' : 'location'}"` : '';
     return `
       <a class="nav-item${selected ? ' active' : ''}" href="#${id}" ${current}>
-        ${icon(glyph)}<span>${message(label)}</span>
+        ${icon(glyph)}${steadyLabel(label)}
       </a>
     `;
   }).join('');
@@ -619,14 +665,14 @@ function landOnHomeSection(route) {
   return Boolean(target);
 }
 
-async function switchTrackPanel(route) {
+async function switchTrackPanel(route, slide = null) {
   const janela = main.querySelector(':scope > .janela');
   const vista = trackViewFor(route);
   previousRoute = route;
   updateChrome();
   if (janela.dataset.vista !== vista) {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-    await activatePanel(janela, vista, { slide: slideTrack });
+    await activatePanel(janela, vista, { slide: slide ? animateTrack : slideTrack });
   }
   if (vista === 'inicio') landOnHomeSection(route);
   updateLaboratoryProgress();
@@ -634,24 +680,31 @@ async function switchTrackPanel(route) {
 
 async function render(focusMain = false) {
   const requestedRoute = currentRouteId();
+  const slide = takeMenuSlide(requestedRoute);
   const trackView = trackViewFor(requestedRoute);
   if (trackView && trackViewFor(previousRoute) && trackKey === currentTrackKey()
       && main.querySelector(':scope > .janela')) {
     ++renderVersion;
-    await switchTrackPanel(requestedRoute);
+    await switchTrackPanel(requestedRoute, slide);
     return;
   }
   const nav = beginNavigation('route', '#' + requestedRoute);
   try {
-    await renderRoute(focusMain, nav);
+    await renderRoute(focusMain, nav, slide);
   } catch (error) {
     nav.fail(error);
     throw error;
   }
 }
 
-async function renderRoute(focusMain, nav) {
+async function renderRoute(focusMain, nav, slide = null) {
   const version = ++renderVersion;
+  // G2: a menu slide starts from a still copy of the page on screen; any other change ends a running slide at once.
+  const snapshot = slide ? capturePage(main) : null;
+  if (!slide) {
+    finishTrackSlide();
+    finishPageSlide();
+  }
   const action = applyAccessDecision(accessDecision(currentRouteId()));
   if (action !== 'render') {
     // AUTH says wait (skeleton), retry (offline) or restricted (403): the gate replaces the page (UX-09).
@@ -748,11 +801,10 @@ async function renderRoute(focusMain, nav) {
     cleanupClass = renderLabClass(main, {
       route: requestedRoute,
       header: pageHeader(message('lesson'), message('lessonTitle'), message('lessonIntro'), 'play'),
-      steps: classStepsFor('lesson1'),
       completed: finishedClasses.includes('lesson1'),
       mountWorkshop: renderLessonWorkshop,
       tourMarkup: renderLabTour(),
-      bindTour: (workshop) => bindLabTour(workshop, requestedRoute),
+      bindTour: (workshop) => bindLabTour(workshop, requestedRoute, { autoStart: !landsOnFinish() }),
       completionGate,
       onSignIn: signInToSaveClass,
     });
@@ -790,9 +842,8 @@ async function renderRoute(focusMain, nav) {
         route: requestedRoute,
         header: pageHeader(message('menuLaboratory'), names[index], introduction, labMenu.icon),
         completed: finishedClasses.includes(labMenu.conceptId),
-        steps: classStepsFor(labMenu.conceptId),
         tourMarkup: renderLabTour(),
-        bindTour: (workshop) => bindLabTour(workshop, requestedRoute),
+        bindTour: (workshop) => bindLabTour(workshop, requestedRoute, { autoStart: !landsOnFinish() }),
         mountWorkshop: (mount) => labMenu.renderFn(mount, { dashboard, onCompleteMission: completeMissionCallback }),
         completionGate,
         onSignIn: signInToSaveClass,
@@ -801,16 +852,24 @@ async function renderRoute(focusMain, nav) {
   }
 
   if (version !== renderVersion) return;
+  const finishBar = CLASS_ROUTES.includes(requestedRoute) && landsOnFinish()
+    && main.querySelector('[data-class-finish-bar]');
   if (homeRoute && trackView === 'inicio' && landOnHomeSection(requestedRoute)) {
     // Landed on a Home section below the header.
+  } else if (finishBar) {
+    // C2: `?step=finish` (for example back from sign-in) lands on the Finish bar once the simulator above it is in.
+    finishBar.focus({ preventScroll: true });
+    const landing = version;
+    void Promise.resolve(cleanupClass?.ready).then(() => { if (landing === renderVersion) void scrollToElement(finishBar); });
   } else if (focusMain && requestedRoute === currentRouteId()) {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     const heading = (homeRoute ? main.querySelector(`.painel[data-vista="${trackView}"]`) : main)?.querySelector('h1');
     const target = heading ?? main;
     if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+    // Goal 22 (D1): no page change animation or highlight; focus moves to the new heading at once.
     target.focus({ preventScroll: true });
-    highlightElement(homeRoute ? heading : main.firstElementChild);
   }
+  if (snapshot) void playPageSlide(main, snapshot, slide);
   nav.complete();
 }
 
@@ -825,6 +884,12 @@ main.addEventListener('lab-class-finished', ({ detail: classId }) => {
 });
 
 document.querySelector('#brand-mark').innerHTML = icon('layers');
+document.querySelector('.brand').addEventListener('click', (event) => {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  if (currentRouteId() !== 'inicio') return; // elsewhere the link goes Home
+  event.preventDefault();
+  location.reload();
+});
 menuToggle.insertAdjacentHTML('beforeend', icon('menu', 'menu-open-icon') + icon('close', 'menu-close-icon'));
 
 document.querySelector('.skip-link').addEventListener('click', (event) => {
@@ -844,13 +909,6 @@ accountProgress.addEventListener('click', async (event) => {
 });
 
 
-function setLanguageSwitch(group, lang) {
-  group.dataset.active = lang;
-  group.querySelectorAll('[data-lang]').forEach((option) => {
-    option.setAttribute('aria-pressed', String(option.dataset.lang === lang));
-  });
-}
-
 preferences.addEventListener('click', async (event) => {
   const toggle = event.target.closest('#theme-toggle');
   if (toggle) {
@@ -859,26 +917,27 @@ preferences.addEventListener('click', async (event) => {
     return;
   }
 
-  const option = event.target.closest('[data-lang]');
-  if (!option || option.getAttribute('aria-pressed') === 'true') return;
-  const group = option.closest('.lang-switch');
-  const previous = group.dataset.active;
+  // A2: one click anywhere on the PT/EN pill switches to the other language.
+  const button = event.target.closest('#lang-toggle');
+  if (!button || button.getAttribute('aria-busy') === 'true') return;
+  const previous = button.dataset.active;
+  const next = button.dataset.switchTo;
   preferences.querySelector('[role="alert"]')?.remove();
-  setLanguageSwitch(group, option.dataset.lang);
-  group.setAttribute('aria-busy', 'true');
+  button.dataset.active = next;
+  button.setAttribute('aria-busy', 'true');
   try {
-    await changeLanguage(option.dataset.lang);
+    await changeLanguage(next);
   } catch {
-    setLanguageSwitch(group, previous);
+    setLanguageButton(button, previous);
     const error = document.createElement('p');
     error.setAttribute('role', 'alert');
     error.textContent = message('languageError');
     preferences.append(error);
     return;
   } finally {
-    group.removeAttribute('aria-busy');
+    button.removeAttribute('aria-busy');
   }
-  group.setAttribute('aria-label', message('language'));
+  setLanguageButton(button, next);
   const themeToggle = preferences.querySelector('#theme-toggle');
   themeToggle.setAttribute('aria-label', message('darkTheme'));
   themeToggle.title = message('darkTheme');

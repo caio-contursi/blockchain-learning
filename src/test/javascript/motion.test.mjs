@@ -1,9 +1,8 @@
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  TIMINGS, createIndicatorController, createTrackSlider, hideSkeleton, routeIdOf, showSkeleton, skeletonShape, transitionPage,
+  MENU_ORDER, TIMINGS, createIndicatorController, menuSlideDirection, createTrackSlider, hideSkeleton, routeIdOf, showSkeleton, skeletonShape,
 } from '../../main/resources/static/motion.js';
-import { createCarouselController } from '../../main/resources/static/hero-carousel.js';
 
 function indicator(overrides = {}) {
   mock.timers.enable({ apis: ['setTimeout', 'Date'] });
@@ -18,18 +17,47 @@ function indicator(overrides = {}) {
 }
 
 test('UX-04 the TIMINGS match the brief', () => {
-  assert.equal(TIMINGS.trackMs, 780);
-  assert.equal(TIMINGS.trackEasing, 'cubic-bezier(.22, 1, .36, 1)');
   assert.equal(TIMINGS.carouselIntervalMs, 5000);
   assert.equal(TIMINGS.carouselCrossfadeMs, 1200);
-  assert.deepEqual([TIMINGS.pageExitMs, TIMINGS.pageEnterMs, TIMINGS.pageOffsetPx], [180, 340, 22]);
   assert.deepEqual([TIMINGS.overlayEnterMs, TIMINGS.overlaySpinMsPerTurn, TIMINGS.overlayExitMs], [220, 850, 340]);
   assert.equal(TIMINGS.routeMinimumMs, 0);
   assert.equal(TIMINGS.safetyTimeoutMs, 10000);
   assert.equal(TIMINGS.anchorScrollMs, 700);
-  assert.equal(TIMINGS.underlineMs, 220);
   assert.equal(TIMINGS.themeThumbMs, 300);
-  assert.equal(TIMINGS.exploreBackgroundMs, 500);
+});
+
+test('UX-03 Goal 22 G2: the menu slide lasts 500 ms with cubic-bezier(.22, 1, .36, 1)', () => {
+  assert.equal(TIMINGS.menuSlideMs, 500);
+  assert.equal(TIMINGS.menuSlideEasing, 'cubic-bezier(.22, 1, .36, 1)');
+});
+
+test('UX-03 menu slide direction follows the menu order Home, Laboratory, Assessments', () => {
+  assert.deepEqual(MENU_ORDER, ['inicio', 'laboratorio', 'avaliacoes']);
+  assert.equal(menuSlideDirection('inicio', 'laboratorio'), 'right', 'Home -> Laboratory');
+  assert.equal(menuSlideDirection('laboratorio', 'avaliacoes'), 'right', 'Laboratory -> Assessments');
+  assert.equal(menuSlideDirection('inicio', 'avaliacoes'), 'right', 'Home -> Assessments');
+  assert.equal(menuSlideDirection('avaliacoes', 'inicio'), 'left', 'Assessments -> Home');
+  assert.equal(menuSlideDirection('laboratorio', 'inicio'), 'left', 'Laboratory -> Home');
+  assert.equal(menuSlideDirection('avaliacoes', 'laboratorio'), 'left', 'Assessments -> Laboratory');
+});
+
+test('UX-03 no slide for the same menu page or a page outside the menu', () => {
+  for (const section of MENU_ORDER) assert.equal(menuSlideDirection(section, section), null, section);
+  assert.equal(menuSlideDirection('entrar', 'inicio'), null);
+  assert.equal(menuSlideDirection('inicio', 'configuracoes'), null);
+  assert.equal(menuSlideDirection(undefined, 'laboratorio'), null);
+});
+
+test('UX-05 under reduced motion every menu change is instant', () => {
+  for (const from of MENU_ORDER) {
+    for (const to of MENU_ORDER) assert.equal(menuSlideDirection(from, to, { reducedMotion: true }), null, `${from} -> ${to}`);
+  }
+});
+
+test('UX-05 Goal 22 removed the page fade, the track slide and the menu underline timings', () => {
+  for (const key of ['trackMs', 'trackEasing', 'exploreBackgroundMs', 'pageExitMs', 'pageEnterMs', 'pageOffsetPx', 'pageScale', 'underlineMs']) {
+    assert.equal(key in TIMINGS, false, key);
+  }
 });
 
 test('UX-10 late completion of an older navigation keeps the newest indicator', () => {
@@ -188,168 +216,25 @@ function fakeJanela(vista = 'inicio') {
   return { janela, track, listeners };
 }
 
-test('UX-03 the track slide reserves the taller height, then releases it on transitionend', async () => {
-  mock.timers.enable({ apis: ['setTimeout'] });
-  const { janela, track, listeners } = fakeJanela();
-  const slide = createTrackSlider({ reduced: () => false });
-  const done = slide(janela, 'explorar');
-  assert.equal(janela.dataset.vista, 'explorar');
-  assert.equal(janela.style.minHeight, '900px');
-  listeners.transitionend({ target: track, propertyName: 'transform' });
-  await done;
-  assert.equal(janela.style.minHeight, '');
-  mock.timers.reset();
-});
-
-test('UX-03 the track slide still ends when transitionend never fires', async () => {
-  mock.timers.enable({ apis: ['setTimeout'] });
+test('UX-03 the track switches panels at once and releases any reserved height', async () => {
   const { janela } = fakeJanela();
-  const slide = createTrackSlider({ reduced: () => false });
-  const done = slide(janela, 'explorar');
-  mock.timers.tick(TIMINGS.trackMs + 120);
-  await done;
-  assert.equal(janela.style.minHeight, '');
-  mock.timers.reset();
-});
-
-test('UX-03 reduced motion switches the panel at once with no reserved height', async () => {
-  const { janela } = fakeJanela();
-  const slide = createTrackSlider({ reduced: () => true });
+  janela.style.minHeight = '900px';
+  const slide = createTrackSlider();
   await slide(janela, 'explorar');
   assert.equal(janela.dataset.vista, 'explorar');
   assert.equal(janela.style.minHeight, '');
-});
-
-test('UX-03 a zero duration switches at once', async () => {
-  const { janela } = fakeJanela();
-  const slide = createTrackSlider({ reduced: () => false, timings: { ...TIMINGS, trackMs: 0 } });
-  await slide(janela, 'explorar');
-  assert.equal(janela.dataset.vista, 'explorar');
-});
-
-test('UX-03 a newer slide cancels the older one and the height is released', async () => {
-  mock.timers.enable({ apis: ['setTimeout'] });
-  const { janela } = fakeJanela();
-  const slide = createTrackSlider({ reduced: () => false });
-  const first = slide(janela, 'explorar');
-  const second = slide(janela, 'inicio');
-  await first;
+  await slide(janela, 'inicio');
   assert.equal(janela.dataset.vista, 'inicio');
-  mock.timers.tick(TIMINGS.trackMs + 120);
-  await second;
-  assert.equal(janela.style.minHeight, '');
-  mock.timers.reset();
 });
 
-test('UX-04 transitionPage swaps once between the fade out and the fade in', async () => {
+test('UX-05 the track switch is instant for everyone: no timer, no transitionend wait', async () => {
   mock.timers.enable({ apis: ['setTimeout'] });
-  const classes = new Set();
-  const element = { classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c) } };
-  let swaps = 0;
-  const done = transitionPage(element, () => { swaps += 1; }, { reduced: () => false });
-  assert.equal(classes.has('page-exit'), true);
-  assert.equal(swaps, 0);
-  mock.timers.tick(TIMINGS.pageExitMs);
-  assert.equal(swaps, 1);
-  assert.equal(classes.has('page-enter'), true);
-  mock.timers.tick(TIMINGS.pageEnterMs);
-  await done;
-  assert.equal(classes.size, 0);
-  mock.timers.reset();
-});
-
-test('UX-05 reduced motion swaps the page at once with no classes', async () => {
-  const classes = new Set();
-  const element = { classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c) } };
-  let swaps = 0;
-  await transitionPage(element, () => { swaps += 1; }, { reduced: () => true });
-  assert.equal(swaps, 1);
-  assert.equal(classes.size, 0);
-});
-
-test('UX-05 the carousel advances every 5 seconds and wraps around', () => {
-  mock.timers.enable({ apis: ['setTimeout'] });
-  const seen = [];
-  const carousel = createCarouselController({ count: 6, onChange: (state) => seen.push(state.index) });
-  mock.timers.tick(5000);
-  assert.deepEqual(seen, [1]);
-  for (let i = 0; i < 5; i += 1) mock.timers.tick(5000);
-  assert.equal(carousel.state.index, 0);
-  carousel.destroy();
-  mock.timers.reset();
-});
-
-test('UX-05 pause stops the carousel, and play, previous and next work', () => {
-  mock.timers.enable({ apis: ['setTimeout'] });
-  const carousel = createCarouselController({ count: 6 });
-  carousel.toggle();
-  mock.timers.tick(20000);
-  assert.equal(carousel.state.index, 0);
-  assert.equal(carousel.state.playing, false);
-  carousel.previous();
-  assert.equal(carousel.state.index, 5);
-  carousel.next();
-  carousel.next();
-  assert.equal(carousel.state.index, 1);
-  carousel.toggle();
-  mock.timers.tick(5000);
-  assert.equal(carousel.state.index, 2);
-  carousel.destroy();
-  mock.timers.reset();
-});
-
-test('UX-05 reduced motion starts the carousel paused', () => {
-  mock.timers.enable({ apis: ['setTimeout'] });
-  const carousel = createCarouselController({ count: 6, reduced: true });
-  mock.timers.tick(30000);
-  assert.deepEqual([carousel.state.index, carousel.state.playing], [0, false]);
-  carousel.destroy();
-  mock.timers.reset();
-});
-
-test('UX-05 hover and focus hold the carousel and release it together', () => {
-  mock.timers.enable({ apis: ['setTimeout'] });
-  const carousel = createCarouselController({ count: 6 });
-  carousel.hold('hover', true);
-  carousel.hold('focus', true);
-  mock.timers.tick(20000);
-  assert.equal(carousel.state.index, 0);
-  carousel.hold('hover', false);
-  mock.timers.tick(20000);
-  assert.equal(carousel.state.index, 0, 'focus still holds');
-  carousel.hold('focus', false);
-  mock.timers.tick(5000);
-  assert.equal(carousel.state.index, 1);
-  carousel.destroy();
-  mock.timers.reset();
-});
-
-test('UX-05 destroy clears the timer', () => {
-  mock.timers.enable({ apis: ['setTimeout'] });
-  const carousel = createCarouselController({ count: 6 });
-  carousel.destroy();
-  mock.timers.tick(30000);
-  assert.equal(carousel.state.index, 0);
-  mock.timers.reset();
-});
-
-test('UX-05 a slide button jumps to its slide and restarts the interval; a hidden tab holds the carousel', () => {
-  mock.timers.enable({ apis: ['setTimeout'] });
-  const carousel = createCarouselController({ count: 6 });
-  mock.timers.tick(3000);
-  carousel.goTo(4);
-  assert.equal(carousel.state.index, 4);
-  mock.timers.tick(3000);
-  assert.equal(carousel.state.index, 4, 'manual change restarts the 5 s interval');
-  mock.timers.tick(2000);
-  assert.equal(carousel.state.index, 5);
-  carousel.hold('hidden', true);
-  mock.timers.tick(30000);
-  assert.equal(carousel.state.index, 5, 'hidden tab holds');
-  carousel.hold('hidden', false);
-  mock.timers.tick(5000);
-  assert.equal(carousel.state.index, 0);
-  carousel.destroy();
+  const { janela, listeners } = fakeJanela();
+  let settled = false;
+  createTrackSlider()(janela, 'explorar').then(() => { settled = true; });
+  await Promise.resolve();
+  assert.equal(settled, true, 'resolved without ticking any timer');
+  assert.deepEqual(Object.keys(listeners), [], 'no transition listener');
   mock.timers.reset();
 });
 

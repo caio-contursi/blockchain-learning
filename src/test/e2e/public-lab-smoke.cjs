@@ -89,7 +89,7 @@ async function useWorkstation(state, route, where) {
   return posts[0].url;
 }
 
-/** ACC-02, PLT-06: the class summary shows one invitation, reachable by Tab, described by the invitation text. */
+/** ACC-02, PLT-06: the Finish bar (Goal 22) shows one invitation, reachable by Tab, described by the invitation text. */
 async function finishInvitation(state, route, kind, where) {
   const { page } = state;
   await go(page, `${route}?step=finish`);
@@ -99,11 +99,12 @@ async function finishInvitation(state, route, kind, where) {
   await action.waitFor({ state: 'visible' });
   assert.equal(await finish.isVisible(), false, `${where}: Finish class hidden`);
   assert.equal(await other.isVisible(), false, `${where}: only one invitation`);
-  const invitation = (await page.locator('#class-step-instruction').innerText()).trim();
+  const invitation = (await page.locator('#class-finish-instruction').innerText()).trim();
   const label = (await action.innerText()).trim();
   assert.ok(invitation.length > 20 && label.length > 3, `${where}: invitation text`);
   if (kind === 'diagnostic') assert.equal(await action.getAttribute('href'), '#diagnostico', `${where}: diagnostic link`);
-  await page.locator('#main').focus();
+  // Goal 22: the bar sits after the whole simulator, and ?step=finish focuses it; Tab on from there.
+  await page.locator('[data-class-finish-bar]').focus();
   let reached = false;
   for (let i = 0; i < 40 && !reached; i++) {
     await page.keyboard.press('Tab');

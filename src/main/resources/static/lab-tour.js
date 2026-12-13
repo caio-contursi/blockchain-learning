@@ -45,7 +45,8 @@ export function renderLabTour() {
     </dialog>`;
 }
 
-export function bindLabTour(root, labId) {
+/** autoStart false (a `?step=finish` link, Goal 22) keeps the first-visit tour closed; the replay button still opens it. */
+export function bindLabTour(root, labId, { autoStart = true } = {}) {
   const replay = root.querySelector('[data-lab-tour-replay]');
   const dialog = root.querySelector('.lab-tour-dialog');
   const heading = dialog.querySelector('h2');
@@ -162,7 +163,7 @@ export function bindLabTour(root, labId) {
   } catch {
     // Start the appropriate tour when storage is inaccessible.
   }
-  if (!seen) start();
+  if (!seen && autoStart) start();
 
   return () => {
     listeners.abort();

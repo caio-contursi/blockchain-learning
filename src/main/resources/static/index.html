@@ -22,7 +22,7 @@
   <div class="shell">
     <header class="topbar" id="site-header">
       <div class="topbar-inner container">
-        <a class="brand">
+        <a class="brand" href="#inicio" aria-label="BlockLab, ir para o Início">
           <span class="brand-mark" id="brand-mark"></span>
           <span>Block<span class="brand-lab">Lab</span></span>
         </a>
@@ -41,21 +41,32 @@
     </header>
     <main id="main" class="main" tabindex="-1"></main>
     <footer class="footer" id="site-footer">
+      <!-- pt-BR fallback; home.js renders the same footer in the page language (Goal 22, F). -->
       <div class="container rodape">
-      <section class="footer-group" aria-labelledby="footer-privacy-title">
-        <h2 id="footer-privacy-title">Privacidade</h2>
-        <a id="privacy-link" href="#privacidade">Aviso de privacidade</a>
-      </section>
-      <nav class="footer-group footer-menu" aria-labelledby="footer-menu-title">
-        <h2 id="footer-menu-title">Menu principal</h2>
-        <a href="#inicio">Início</a>
-        <a href="#laboratorio">Laboratório</a>
-        <a href="#avaliacoes">Avaliações</a>
-      </nav>
-      <nav class="footer-group" aria-labelledby="footer-more-title">
-        <h2 id="footer-more-title">Mais</h2>
-        <a href="#configuracoes">Configurações da conta</a>
-      </nav>
+        <div class="footer-about">
+          <p class="footer-logo"><span class="brand-mark" aria-hidden="true"></span><span>Block<span class="brand-lab">Lab</span></span></p>
+          <p class="footer-tagline">Aulas práticas de blockchain em português e inglês.</p>
+        </div>
+        <nav class="footer-group" aria-labelledby="footer-menu-title">
+          <h2 id="footer-menu-title">Menu principal</h2>
+          <ul class="footer-links" role="list">
+            <li><a href="#inicio">Início</a></li>
+            <li><a href="#laboratorio">Laboratório</a></li>
+            <li><a href="#avaliacoes">Avaliações</a></li>
+          </ul>
+        </nav>
+        <nav class="footer-group" aria-labelledby="footer-more-title">
+          <h2 id="footer-more-title">Mais</h2>
+          <ul class="footer-links" role="list"><li><a href="#configuracoes">Configurações da conta</a></li></ul>
+        </nav>
+        <section class="footer-group" aria-labelledby="footer-privacy-title">
+          <h2 id="footer-privacy-title">Privacidade</h2>
+          <ul class="footer-links" role="list"><li><a id="privacy-link" href="#privacidade">Aviso de privacidade</a></li></ul>
+        </section>
+      </div>
+      <div class="container footer-bottom">
+        <p>© 2026 BlockLab</p>
+        <p>Laboratório baseado no Blockchain Demo, de Anders Brownworth (MIT)</p>
       </div>
     </footer>
   </div>

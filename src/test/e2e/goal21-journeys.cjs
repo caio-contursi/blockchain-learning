@@ -146,9 +146,15 @@ const state = (page) => page.evaluate(() => ({
     await page.context().close();
   });
 
-  await journey('UX-05', 'reduced motion: instant panel switch, carousel starts paused', async () => {
+  // Goal 22 changed UX-05/UX-06: no carousel controls; the six images are the hero's decorative background.
+  const activeSlide = (page) => page.evaluate(() => [...document.querySelectorAll('.hero-bg-slide')].findIndex((img) => img.classList.contains('is-active')));
+
+  await journey('UX-05', 'reduced motion: instant panel switch, one still hero image that never rotates', async () => {
     const page = await openPage(browser, { reducedMotion: 'reduce' });
-    assert.equal(await page.locator('.hero-carousel-toggle').getAttribute('aria-pressed'), 'true', 'carousel starts paused');
+    assert.equal(await page.locator('.hero-bg-slide').count(), 1, 'one still image');
+    assert.equal(await activeSlide(page), 0);
+    await page.waitForTimeout(5600);
+    assert.equal(await activeSlide(page), 0, 'never rotates');
     await page.locator('.home-hero-action').click();
     await page.waitForFunction(() => document.querySelector('.janela').dataset.vista === 'explorar');
     const transform = await page.evaluate(() => getComputedStyle(document.querySelector('.trilho')).transitionDuration);
@@ -158,19 +164,37 @@ const state = (page) => page.evaluate(() => ({
     await page.context().close();
   });
 
-  await journey('UX-06', 'carousel pause, next and resume from the keyboard', async () => {
+  await journey('UX-05', 'the hero background holds on hover and on focus inside the hero, and rotates again after', async () => {
     const page = await openPage(browser);
-    const caption = () => page.locator('.hero-carousel-caption').textContent();
-    const first = await caption();
-    await page.locator('.hero-carousel-toggle').focus();
-    await page.keyboard.press('Enter');
-    assert.equal(await page.locator('.hero-carousel-toggle').getAttribute('aria-pressed'), 'true');
-    await page.locator('.hero-carousel-next').focus();
-    await page.keyboard.press('Enter');
-    assert.notEqual(await caption(), first, 'next moves to another slide');
-    await page.locator('.hero-carousel-toggle').focus();
-    await page.keyboard.press('Enter');
-    assert.equal(await page.locator('.hero-carousel-toggle').getAttribute('aria-pressed'), 'false', 'resumed');
+    assert.equal(await page.locator('.hero-bg-slide').count(), 6);
+    await page.locator('#home-title').hover();
+    const held = await activeSlide(page);
+    await page.waitForTimeout(5600);
+    assert.equal(await activeSlide(page), held, 'hover holds');
+    await page.mouse.move(5, 890);
+    await page.waitForFunction((from) => [...document.querySelectorAll('.hero-bg-slide')].findIndex((img) => img.classList.contains('is-active')) !== from, held, { timeout: 7000 });
+    await page.locator('.home-hero-action').focus();
+    const focused = await activeSlide(page);
+    await page.waitForTimeout(5600);
+    assert.equal(await activeSlide(page), focused, 'focus inside the hero holds');
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  });
+
+  await journey('UX-06', 'the hero has no carousel controls and its images are decorative and out of the tab order', async () => {
+    const page = await openPage(browser);
+    assert.equal(await page.locator('[class*="hero-carousel"]').count(), 0, 'no caption, buttons or dots');
+    const layer = await page.locator('.hero-bg').evaluate((el) => ({
+      hidden: el.getAttribute('aria-hidden'),
+      alts: [...el.querySelectorAll('img')].map((img) => img.getAttribute('alt')),
+      focusable: el.querySelectorAll('a, button, [tabindex]').length,
+    }));
+    assert.deepEqual(layer, { hidden: 'true', alts: ['', '', '', '', '', ''], focusable: 0 });
+    await page.locator('.skip-link').focus();
+    for (let i = 0; i < 25; i++) {
+      await page.keyboard.press('Tab');
+      assert.equal(await page.evaluate(() => Boolean(document.activeElement?.closest('.hero-bg'))), false, 'Tab never enters the background');
+    }
     await page.screenshot({ path: path.join(shots, 'goal21-journey-ux06-home.png') });
     assert.deepEqual(page.errors, []);
     await page.context().close();

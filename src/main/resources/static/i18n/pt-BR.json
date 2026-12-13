@@ -195,9 +195,7 @@
       "matches": "O elo armazenado confere com o registro atual.",
       "mismatch": "O registro mudou. O elo armazenado não confere mais."
     },
-    "step": "Etapa {current} de {total}",
-    "concepts": "Conceitos",
-    "finishTitle": "Encerramento da aula",
+    "finishBarTitle": "Terminou esta aula?",
     "finishInstruction": "Quando estiver pronto, conclua a aula para salvar seu progresso.",
     "finish": "Concluir aula",
     "finished": "Aula concluída",
@@ -283,7 +281,6 @@
     "consent": "O BlockLab guarda suas respostas, o tempo de resposta, as trocas de alternativa e seu grau de confiança para estimar seu nível e melhorar as perguntas. A IA opcional recebe apenas dados anonimizados. As estatísticas agregadas das perguntas permanecem após a exclusão da conta porque não identificam você.",
     "start": "Iniciar diagnóstico",
     "later": "Agora não",
-    "pause": "Pausar",
     "resume": "Continuar diagnóstico",
     "paused": "Seu progresso foi salvo. Você pode continuar na próxima pergunta.",
     "position": "Pergunta {current} de {total}",
@@ -831,7 +828,8 @@
   "skip": "Pular para o conteúdo principal",
   "menu": "Abrir ou fechar menu",
   "navigation": "Menu de aprendizagem",
-  "brand": "Início do BlockLab",
+  "brand": "BlockLab, ir para o Início",
+  "languageSwitch": { "toEn": "Switch to English", "toPt": "Mudar para português" },
   "language": "Idioma",
   "theme": "Tema",
   "light": "Claro",
@@ -1089,7 +1087,10 @@
   "footer": {
     "privacyTitle": "Privacidade",
     "menuTitle": "Menu principal",
-    "moreTitle": "Mais"
+    "moreTitle": "Mais",
+    "tagline": "Aulas práticas de blockchain em português e inglês.",
+    "copyright": "© {year} BlockLab",
+    "labCredit": "Laboratório baseado no Blockchain Demo, de Anders Brownworth (MIT)"
   },
   "privacyContactPrefix": "Para solicitações de privacidade, envie um e-mail a {controller} em",
   "privacyContactFallback": "Para solicitações de privacidade, procure a organização responsável por esta cópia do BlockLab.",
@@ -1236,14 +1237,5 @@
     "motion": {
       "loading": "Carregando…",
       "slow": "Está demorando mais que o esperado…"
-    },
-    "heroCarousel": {
-      "region": "Oficinas do Laboratório",
-      "previous": "Oficina anterior",
-      "next": "Próxima oficina",
-      "pause": "Pausar rotação",
-      "play": "Retomar rotação",
-      "caption": "{name}: {n} de {total}",
-      "goTo": "Mostrar oficina {n} de {total}: {name}"
     }
 }

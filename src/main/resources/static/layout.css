@@ -154,6 +154,22 @@
   }
 }
 
+/* Goal 22 G1: a label as wide as its longer translation (steadyLabel in onboarding.js). Both labels share one
+   grid cell; the other language's label is invisible and aria-hidden, so the menu does not move on a language change. */
+.steady-label {
+  display: inline-grid;
+  justify-items: center;
+}
+
+.steady-label > * {
+  grid-area: 1 / 1;
+  white-space: nowrap;
+}
+
+.steady-label > .steady-label-alt {
+  visibility: hidden;
+}
+
 /* Full navigation from 80rem: brand left, menu centred, controls right. */
 @media (width >= 80rem) {
   .topbar-inner {
@@ -197,6 +213,25 @@
   .mobile-menu {
     display: none;
   }
+}
+
+/* A4 (Goal 22): the nickname chip and the Account settings button share one height, padding and font
+   size, and the nickname is centred. 2rem (32px) keeps both above the 24x24 px minimum (WCAG 2.5.8). */
+.topbar-auth :is(.user-chip, a.button[href="#configuracoes"]) {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2rem;
+  height: 2rem;
+  padding: 0 .8rem;
+  font-size: .82rem;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.topbar-auth .user-chip {
+  min-width: 2rem;
 }
 
 /* ------------------------------------------------------------------ main */
@@ -281,11 +316,77 @@
   align-items: start;
 }
 
-@media (min-width: 48rem) {
+/* Goal 22 (F): logo and tagline, then Main menu, More and Privacy, each one vertical list. Stacked up to 640 px. */
+.footer-about {
+  display: grid;
+  gap: .6rem;
+  align-content: start;
+}
+
+.footer-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: var(--footer-ink);
+  font-size: 1.2rem;
+  font-weight: 760;
+  letter-spacing: -.055em;
+}
+
+.footer-logo .brand-mark {
+  box-shadow: none;
+}
+
+/* The accent purple is too dark on the footer band; this tint keeps "Lab" above 4.5:1 in both themes. */
+.footer-logo .brand-lab {
+  color: #c4b5ff;
+}
+
+.footer-tagline {
+  max-width: 26rem;
+  margin: 0;
+  color: var(--footer-muted);
+  line-height: 1.5;
+}
+
+.footer-links {
+  display: grid;
+  gap: .25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.footer-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .5rem 2rem;
+  margin-top: 2rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--footer-line);
+  color: var(--footer-muted);
+  font-size: .8rem;
+}
+
+.footer-bottom p {
+  margin: 0;
+}
+
+@media (min-width: 40rem) {
   .footer .rodape,
   .footer:not(:has(> .rodape)) {
-    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 2rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  .footer .rodape,
+  .footer:not(:has(> .rodape)) {
+    grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr));
+    gap: 2.5rem;
   }
 }
 

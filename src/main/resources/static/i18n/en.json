@@ -195,9 +195,7 @@
       "matches": "The stored link matches the current record.",
       "mismatch": "The record changed. The stored link no longer matches."
     },
-    "step": "Step {current} of {total}",
-    "concepts": "Concepts",
-    "finishTitle": "Class summary",
+    "finishBarTitle": "Done with this class?",
     "finishInstruction": "When you are ready, finish the class to save your progress.",
     "finish": "Finish class",
     "finished": "Class finished",
@@ -283,7 +281,6 @@
     "consent": "BlockLab saves your answers, response times, answer changes and confidence to estimate your level and improve the questions. The optional AI advisor receives only anonymized data. Aggregate question statistics remain after account deletion because they cannot identify you.",
     "start": "Start diagnostic",
     "later": "Not now",
-    "pause": "Pause",
     "resume": "Continue diagnostic",
     "paused": "Your place is saved. You can continue from your next question.",
     "position": "Question {current} of {total}",
@@ -831,7 +828,8 @@
   "skip": "Skip to main content",
   "menu": "Open or close menu",
   "navigation": "Learning navigation",
-  "brand": "BlockLab home",
+  "brand": "BlockLab, go to Home",
+  "languageSwitch": { "toEn": "Switch to English", "toPt": "Mudar para português" },
   "language": "Language",
   "theme": "Theme",
   "light": "Light",
@@ -1089,7 +1087,10 @@
   "footer": {
     "privacyTitle": "Privacy",
     "menuTitle": "Main menu",
-    "moreTitle": "More"
+    "moreTitle": "More",
+    "tagline": "Hands-on blockchain lessons in Portuguese and English.",
+    "copyright": "© {year} BlockLab",
+    "labCredit": "Lab based on Blockchain Demo by Anders Brownworth (MIT)"
   },
   "privacyContactPrefix": "For privacy requests, email {controller} at",
   "privacyContactFallback": "For privacy requests, contact the organization that operates this copy of BlockLab.",
@@ -1236,14 +1237,5 @@
     "motion": {
       "loading": "Loading…",
       "slow": "This is taking longer than expected…"
-    },
-    "heroCarousel": {
-      "region": "Lab workshops",
-      "previous": "Previous workshop",
-      "next": "Next workshop",
-      "pause": "Pause rotation",
-      "play": "Resume rotation",
-      "caption": "{name}: {n} of {total}",
-      "goTo": "Show workshop {n} of {total}: {name}"
     }
 }

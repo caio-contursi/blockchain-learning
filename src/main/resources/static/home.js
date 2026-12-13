@@ -6,7 +6,7 @@ import { renderFirstDiagnostic } from './first-diagnostic.js';
 import { readLastActivity, readProgress } from './progress.js';
 import { homeActions } from './home-actions.js';
 import { DESTINATIONS } from './navigation.js';
-import { HERO_SLIDES, mountHeroCarousel } from './hero-carousel.js';
+import { HERO_SLIDES, mountHeroBackground } from './hero-carousel.js';
 
 installAnchorJumps();
 
@@ -36,7 +36,6 @@ export function renderHome(container, labRoutes, firstDiagnostic, finishedClasse
           </a>
         </div>
       </div>
-      <div class="home-hero-gallery" id="home-hero-carousel"></div>
     </section>
     <div class="home-content container">
       <section id="home-diagnostic" class="home-diagnostic" aria-labelledby="home-diagnostic-title">
@@ -76,7 +75,7 @@ export function renderHome(container, labRoutes, firstDiagnostic, finishedClasse
     },
   });
   if (resume || recommendation) renderContinue(container.querySelector('#home-continue'), resume, recommendation);
-  const stopCarousel = mountHeroCarousel(container.querySelector('#home-hero-carousel'), heroSlides(), heroCarouselLabels());
+  const stopCarousel = mountHeroBackground(container.querySelector('.home-hero'), HERO_SLIDES);
   return () => {
     stopDiagnostic();
     stopCarousel?.();
@@ -90,25 +89,40 @@ function workshopRecommendation(conceptId, labRoutes) {
     : null;
 }
 
+/** Goal 22 (F): logo and tagline, three single-column link lists, then a divider row with the copyright and the Lab credit. */
+export function footerMarkup() {
+  const list = (links) => `<ul class="footer-links" role="list">${links.map(([href, text, id]) =>
+    `<li><a${id ? ` id="${id}"` : ''} href="${href}">${text}</a></li>`).join('')}</ul>`;
+  return `
+    <div class="container rodape">
+      <div class="footer-about">
+        <p class="footer-logo"><span class="brand-mark" aria-hidden="true">${icon('layers')}</span><span>Block<span class="brand-lab">Lab</span></span></p>
+        <p class="footer-tagline">${message('footer.tagline')}</p>
+      </div>
+      <nav class="footer-group" aria-labelledby="footer-menu-title">
+        <h2 id="footer-menu-title">${message('footer.menuTitle')}</h2>
+        ${list(DESTINATIONS.map(({ id, label }) => [`#${id}`, message(label)]))}
+      </nav>
+      <nav class="footer-group" aria-labelledby="footer-more-title">
+        <h2 id="footer-more-title">${message('footer.moreTitle')}</h2>
+        ${list([['#configuracoes', message('settings')]])}
+      </nav>
+      <section class="footer-group" aria-labelledby="footer-privacy-title">
+        <h2 id="footer-privacy-title">${message('footer.privacyTitle')}</h2>
+        ${list([['#privacidade', message('privacy'), 'privacy-link']])}
+      </section>
+    </div>
+    <div class="container footer-bottom">
+      <p>${message('footer.copyright', { year: new Date().getFullYear() })}</p>
+      <p>${message('footer.labCredit')}</p>
+    </div>
+  `;
+}
+
 function renderFooter() {
   const footer = document.querySelector('#site-footer');
   if (!footer) return;
-  footer.innerHTML = `
-    <div class="container rodape">
-    <section class="footer-group" aria-labelledby="footer-privacy-title">
-      <h2 id="footer-privacy-title">${message('footer.privacyTitle')}</h2>
-      <a id="privacy-link" href="#privacidade">${message('privacy')}</a>
-    </section>
-    <nav class="footer-group footer-menu" aria-labelledby="footer-menu-title">
-      <h2 id="footer-menu-title">${message('footer.menuTitle')}</h2>
-      ${DESTINATIONS.map(({ id, label }) => `<a href="#${id}">${message(label)}</a>`).join('')}
-    </nav>
-    <nav class="footer-group" aria-labelledby="footer-more-title">
-      <h2 id="footer-more-title">${message('footer.moreTitle')}</h2>
-      <a href="#configuracoes">${message('settings')}</a>
-    </nav>
-    </div>
-  `;
+  footer.innerHTML = footerMarkup();
 }
 
 const footerLanguageObserver = new MutationObserver(renderFooter);
@@ -186,22 +200,4 @@ function renderContinue(section, resume, recommendation) {
       </div>` : ''}
   `;
   section.hidden = false;
-}
-
-/** The six simulator images, crossfaded in the hero (MOV's carousel), captioned with the lab names. */
-function heroSlides() {
-  const names = message('labNames');
-  return HERO_SLIDES.map((slide, index) => ({ ...slide, caption: names[index] }));
-}
-
-function heroCarouselLabels() {
-  return {
-    region: message('heroCarousel.region'),
-    previous: message('heroCarousel.previous'),
-    next: message('heroCarousel.next'),
-    pause: message('heroCarousel.pause'),
-    play: message('heroCarousel.play'),
-    caption: (index, total, slide) => message('heroCarousel.caption', { name: slide.caption, n: index + 1, total }),
-    goTo: (index, total, slide) => message('heroCarousel.goTo', { name: slide.caption, n: index + 1, total }),
-  };
 }

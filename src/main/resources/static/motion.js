@@ -1,21 +1,17 @@
-// Goal 21 MOV: every timing, the global route indicator, skeletons, the track slide and the page fade.
-// Pure logic (createIndicatorController, skeletonShape, createTrackSlider) has no DOM, so Node tests cover it.
+// Goal 21 MOV, Goal 22: every timing, the global route indicator, skeletons, the Home <-> Laboratory track and the menu slide.
+// Goal 22 (D1, D2) made page changes instant; round 2 (G2) brings back one slide for menu clicks only (and Back/Forward
+// between menu pages), in menu order. Pure logic (createIndicatorController, skeletonShape, createTrackSlider,
+// menuSlideDirection) has no DOM, so Node tests cover it.
 
 /** One place for every timing (milliseconds unless the name says otherwise). */
 export const TIMINGS = Object.freeze({
-  underlineMs: 220,
-  underlineEasing: 'ease',
   themeThumbMs: 300,
+  /** Goal 22 G2: a menu click slides the page sideways, both pages moving together. */
+  menuSlideMs: 500,
+  menuSlideEasing: 'cubic-bezier(.22, 1, .36, 1)',
   anchorScrollMs: 700,
-  trackMs: 780,
-  trackEasing: 'cubic-bezier(.22, 1, .36, 1)',
-  exploreBackgroundMs: 500,
   carouselIntervalMs: 5000,
   carouselCrossfadeMs: 1200,
-  pageExitMs: 180,
-  pageEnterMs: 340,
-  pageOffsetPx: 22,
-  pageScale: 0.995,
   overlayEnterMs: 220,
   overlayExitMs: 340,
   overlaySpinMsPerTurn: 850,
@@ -134,15 +130,10 @@ export function createIndicatorController({ overlayRoutes = [], timings = TIMING
 
 function setTimingVariables(root, timings) {
   const values = {
-    '--mov-underline': `${timings.underlineMs}ms ${timings.underlineEasing}`,
     '--mov-theme-thumb': `${timings.themeThumbMs}ms`,
-    '--mov-track': `${timings.trackMs}ms ${timings.trackEasing}`,
-    '--mov-explore-bg': `${timings.exploreBackgroundMs}ms`,
+    '--mov-slide': `${timings.menuSlideMs}ms`,
+    '--mov-slide-easing': timings.menuSlideEasing,
     '--mov-crossfade': `${timings.carouselCrossfadeMs}ms`,
-    '--mov-page-exit': `${timings.pageExitMs}ms`,
-    '--mov-page-enter': `${timings.pageEnterMs}ms`,
-    '--mov-page-offset': `${timings.pageOffsetPx}px`,
-    '--mov-page-scale': String(timings.pageScale),
     '--mov-overlay-in': `${timings.overlayEnterMs}ms`,
     '--mov-overlay-out': `${timings.overlayExitMs}ms`,
     '--mov-spin': `${timings.overlaySpinMsPerTurn}ms`,
@@ -270,76 +261,137 @@ export function hideSkeleton(region) {
 }
 
 // ---------------------------------------------------------------------------
-// Track slide (Home <-> Explore panels)
+// Track switch (Home <-> Explore panels)
 
 /**
- * Moves .janela > .trilho to a panel. Resolves when the slide ends, is cancelled by a newer slide, or
- * at once under reduced motion or a zero duration, even if transitionend never fires.
- * It sets janela.dataset.vista; NAV still owns focus, inert and aria on the panels.
+ * Shows a panel of .janela > .trilho at once (Goal 22, D2: no slide for anyone). Kept as a function so
+ * NAV's activatePanel keeps its contract. It sets janela.dataset.vista; NAV still owns focus, inert and aria.
  */
-export function createTrackSlider({ reduced = prefersReducedMotion, timings = TIMINGS } = {}) {
-  let cancelCurrent = null;
+export function createTrackSlider() {
   return function slideTrack(janela, toVista) {
-    cancelCurrent?.();
-    const track = janela.querySelector('.trilho');
-    const instant = reduced() || timings.trackMs <= 0 || !track;
-    if (instant || janela.dataset.vista === toVista) {
-      janela.dataset.vista = toVista;
-      janela.style.minHeight = '';
-      return Promise.resolve();
-    }
-    // Both panels share the window while sliding; keep the taller one's height so nothing jumps.
-    const heights = [...janela.querySelectorAll('.painel')].map((panel) => panel.offsetHeight || 0);
-    janela.style.minHeight = `${Math.max(0, ...heights)}px`;
-    return new Promise((resolve) => {
-      let done = false;
-      let fallback = null;
-      const end = () => {
-        if (done) return;
-        done = true;
-        clearTimeout(fallback);
-        track.removeEventListener('transitionend', onEnd);
-        track.removeEventListener('transitioncancel', end);
-        janela.style.minHeight = '';
-        if (cancelCurrent === end) cancelCurrent = null;
-        resolve();
-      };
-      const onEnd = (event) => { if (event.target === track && event.propertyName === 'transform') end(); };
-      track.addEventListener('transitionend', onEnd);
-      track.addEventListener('transitioncancel', end);
-      fallback = setTimeout(end, timings.trackMs + 120);
-      cancelCurrent = end;
-      janela.dataset.vista = toVista;
-    });
+    janela.dataset.vista = toVista;
+    janela.style.minHeight = '';
+    return Promise.resolve();
   };
 }
 
 export const slideTrack = createTrackSlider();
 
 // ---------------------------------------------------------------------------
-// Page fade
+// Menu slide (Goal 22 G2)
+
+/** The menu order. Going right in it, the new page comes in from the right and the old one leaves to the left. */
+export const MENU_ORDER = Object.freeze(['inicio', 'laboratorio', 'avaliacoes']);
 
 /**
- * One primary transition per click: the old content fades out (180 ms, 22 px left), swap() runs,
- * and the new content fades in (340 ms, 22 px from the right). Instant under reduced motion.
- * Always resolves, and always runs swap() once.
+ * Direction of the slide between two menu sections: 'right', 'left', or null (instant). Null when either side is not
+ * a menu section, when both are the same, and under reduced motion.
  */
-export function transitionPage(element, swap, { reduced = prefersReducedMotion, timings = TIMINGS } = {}) {
-  if (reduced() || !element) {
-    swap();
-    return Promise.resolve();
-  }
-  element.classList.remove('page-enter');
-  element.classList.add('page-exit');
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      swap();
-      element.classList.remove('page-exit');
-      element.classList.add('page-enter');
-      setTimeout(() => {
-        element.classList.remove('page-enter');
-        resolve();
-      }, timings.pageEnterMs);
-    }, timings.pageExitMs);
-  });
+export function menuSlideDirection(fromSection, toSection, { reducedMotion = false } = {}) {
+  if (reducedMotion) return null;
+  const from = MENU_ORDER.indexOf(fromSection);
+  const to = MENU_ORDER.indexOf(toSection);
+  if (from < 0 || to < 0 || from === to) return null;
+  return to > from ? 'right' : 'left';
+}
+
+/** Slide duration and easing, read from the --mov-* variables that initMotion() sets from TIMINGS. */
+function slideTiming(doc = globalThis.document) {
+  const style = globalThis.getComputedStyle?.(doc.documentElement);
+  const duration = parseFloat(style?.getPropertyValue('--mov-slide')) || TIMINGS.menuSlideMs;
+  const easing = style?.getPropertyValue('--mov-slide-easing').trim() || TIMINGS.menuSlideEasing;
+  return { duration, easing };
+}
+
+let trackAnimation = null;
+let pageSlide = null;
+
+/** Ends a running track slide at its destination. */
+export function finishTrackSlide() {
+  trackAnimation?.cancel();
+}
+
+/** Ends a running page slide: the old page's copy goes and the new page sits in place. */
+export function finishPageSlide() {
+  pageSlide?.finish();
+}
+
+/**
+ * The Home <-> Laboratory track, sliding (menu clicks). Same contract as slideTrack: sets data-vista and resolves when
+ * done. A second call mid-slide starts from where the track is, so a quick double click never jumps.
+ */
+export function animateTrack(janela, toVista) {
+  finishPageSlide();
+  const trilho = janela.querySelector(':scope > .trilho');
+  const resting = (vista) => (vista === 'explorar' ? 'translate3d(-50%, 0, 0)' : 'translate3d(0, 0, 0)');
+  const midway = trackAnimation && trilho ? getComputedStyle(trilho).transform : null;
+  trackAnimation?.cancel();
+  const from = midway && midway !== 'none' ? midway : resting(janela.dataset.vista);
+  janela.dataset.vista = toVista;
+  janela.style.minHeight = '';
+  if (!trilho?.animate) return Promise.resolve();
+  const animation = trilho.animate([{ transform: from }, { transform: resting(toVista) }], slideTiming());
+  trackAnimation = animation;
+  janela.classList.add('is-sliding');
+  const settle = () => {
+    if (trackAnimation !== animation) return;
+    trackAnimation = null;
+    janela.classList.remove('is-sliding');
+  };
+  return animation.finished.then(settle, settle);
+}
+
+/**
+ * Before a menu page replaces `main`: a still copy of what is on screen, and where it sat. Ends any running slide first,
+ * so the copy is the page as the learner sees it at rest.
+ */
+export function capturePage(main) {
+  finishTrackSlide();
+  finishPageSlide();
+  const rect = main.getBoundingClientRect();
+  const fragment = main.ownerDocument.createDocumentFragment();
+  for (const child of main.children) fragment.append(child.cloneNode(true));
+  return { fragment, left: rect.left, width: rect.width, padding: getComputedStyle(main).padding };
+}
+
+/**
+ * Slides the old page's copy out and the new content of `main` in, together, by the window width. The copy is inert and
+ * aria-hidden, so keyboard and screen readers only reach the new page. Header and footer stay still; `main` clips the
+ * copy below it and the page clips sideways, so no scrollbar appears.
+ */
+export function playPageSlide(main, snapshot, direction) {
+  finishPageSlide();
+  if (!snapshot || !direction || !main.animate) return Promise.resolve();
+  const doc = main.ownerDocument;
+  const distance = (direction === 'right' ? 1 : -1) * doc.defaultView.innerWidth;
+  const incoming = [...main.children];
+  const ghost = doc.createElement('div');
+  ghost.className = 'page-slide-ghost';
+  ghost.inert = true;
+  ghost.setAttribute('aria-hidden', 'true');
+  const rect = main.getBoundingClientRect();
+  Object.assign(ghost.style, { left: `${snapshot.left - rect.left}px`, width: `${snapshot.width}px`, padding: snapshot.padding });
+  ghost.append(snapshot.fragment);
+  main.append(ghost);
+  main.classList.add('is-page-sliding');
+  doc.documentElement.classList.add('is-page-sliding');
+  const timing = slideTiming(doc);
+  const animations = [
+    ghost.animate([{ transform: 'translate3d(0, 0, 0)' }, { transform: `translate3d(${-distance}px, 0, 0)` }], timing),
+    ...incoming.map((element) => element.animate([{ transform: `translate3d(${distance}px, 0, 0)` }, { transform: 'translate3d(0, 0, 0)' }], timing)),
+  ];
+  let done = false;
+  const entry = {
+    finish() {
+      if (done) return;
+      done = true;
+      for (const animation of animations) animation.cancel();
+      ghost.remove();
+      main.classList.remove('is-page-sliding');
+      doc.documentElement.classList.remove('is-page-sliding');
+      if (pageSlide === entry) pageSlide = null;
+    },
+  };
+  pageSlide = entry;
+  return Promise.all(animations.map((animation) => animation.finished)).then(() => entry.finish(), () => entry.finish());
 }
