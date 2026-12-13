@@ -30,7 +30,7 @@
 
 .home-hero::after {
   content: "";
-  background: linear-gradient(90deg, #17132cf0 0%, #17132ccf 31%, #17132c00 70%);
+  background: linear-gradient(90deg, #17132ce6 0%, #17132cd6 50%, #17132c8c 72%, #17132c59 100%);
 }
 
 .home-hero-content,
@@ -272,28 +272,6 @@
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .home-hero.is-drawing .home-chain-line {
-    stroke-dasharray: 1;
-    animation: home-chain-draw 4.8s ease-out both;
-  }
-
-  .home-section-title.is-drawing .home-section-icon {
-    animation: home-heading-float 4.8s ease-in-out;
-  }
-
-}
-
-@keyframes home-chain-draw {
-  from { stroke-dashoffset: 1; }
-  to { stroke-dashoffset: 0; }
-}
-
-@keyframes home-heading-float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-4px); }
-}
-
 @media (max-width: 700px) {
   .home-hero {
     align-items: start;
@@ -303,10 +281,6 @@
   .home-hero-art {
     inset-block-start: auto;
     height: 66%;
-  }
-
-  .home-hero::after {
-    background: linear-gradient(180deg, #17132c 0%, #17132cf2 32%, #17132cba 56%, #17132c00 86%);
   }
 
   .home-hero-content {
@@ -363,34 +337,37 @@
   line-height: 1.55;
 }
 
-.home-hero-gallery {
-  min-width: 0;
-  padding-block: 0 clamp(1.5rem, 4vw, 3rem);
+/* Goal 22 B2: the six images are the hero background, under the ::after overlay (z-index -1). */
+.hero-bg {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+  pointer-events: none;
 }
 
-@media (width < 64rem) {
-  .home-hero-gallery {
-    padding-top: 0;
-  }
+.hero-bg-slide {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity var(--hero-bg-fade, 1200ms) ease-in-out;
+  user-select: none;
 }
 
-/* The hero is dark: the carousel controls and caption need light colours there. */
-.home-hero .hero-carousel-caption {
-  color: #d8d0f0;
+.hero-bg-slide.is-active {
+  opacity: 1;
 }
 
-.home-hero .hero-carousel-button {
-  border-color: rgb(255 255 255 / .45);
-  background: rgb(255 255 255 / .12);
-  color: #fff;
+@media (prefers-reduced-motion: reduce) {
+  .hero-bg-slide { transition: none; }
 }
 
-.home-hero .hero-carousel-button:hover {
-  background: rgb(255 255 255 / .22);
-}
-
-.home-hero .hero-carousel-button:focus-visible {
-  outline-color: #fff;
+/* Goal 22 B3: the headline stays still. */
+#home-title {
+  animation: none;
 }
 
 .home-diagnostic .first-diagnostic {
@@ -431,10 +408,14 @@
   padding-block: clamp(1.25rem, 3vw, 2.25rem);
 }
 
-/* Stacked hero (below 64rem): tighten the copy-to-gallery gap, and let actions fill a phone's width. */
+/* Narrow hero (below 64rem): the copy spans the full width, so the overlay is even; actions fill a phone's width. */
 @media (width < 64rem) {
+  .home-hero::after {
+    background: linear-gradient(180deg, #17132ce6 0%, #17132cd6 100%);
+  }
+
   .home-hero-content {
-    padding-block: clamp(2rem, 6vw, 3.5rem) 0;
+    padding-block: clamp(2rem, 6vw, 3.5rem);
   }
 
   .home-hero.apresentacao {

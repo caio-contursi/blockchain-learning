@@ -6,7 +6,7 @@ import { renderFirstDiagnostic } from './first-diagnostic.js';
 import { readLastActivity, readProgress } from './progress.js';
 import { homeActions } from './home-actions.js';
 import { DESTINATIONS } from './navigation.js';
-import { HERO_SLIDES, mountHeroCarousel } from './hero-carousel.js';
+import { HERO_SLIDES, mountHeroBackground } from './hero-carousel.js';
 
 installAnchorJumps();
 
@@ -36,7 +36,6 @@ export function renderHome(container, labRoutes, firstDiagnostic, finishedClasse
           </a>
         </div>
       </div>
-      <div class="home-hero-gallery" id="home-hero-carousel"></div>
     </section>
     <div class="home-content container">
       <section id="home-diagnostic" class="home-diagnostic" aria-labelledby="home-diagnostic-title">
@@ -76,7 +75,7 @@ export function renderHome(container, labRoutes, firstDiagnostic, finishedClasse
     },
   });
   if (resume || recommendation) renderContinue(container.querySelector('#home-continue'), resume, recommendation);
-  const stopCarousel = mountHeroCarousel(container.querySelector('#home-hero-carousel'), heroSlides(), heroCarouselLabels());
+  const stopCarousel = mountHeroBackground(container.querySelector('.home-hero'), HERO_SLIDES);
   return () => {
     stopDiagnostic();
     stopCarousel?.();
@@ -186,22 +185,4 @@ function renderContinue(section, resume, recommendation) {
       </div>` : ''}
   `;
   section.hidden = false;
-}
-
-/** The six simulator images, crossfaded in the hero (MOV's carousel), captioned with the lab names. */
-function heroSlides() {
-  const names = message('labNames');
-  return HERO_SLIDES.map((slide, index) => ({ ...slide, caption: names[index] }));
-}
-
-function heroCarouselLabels() {
-  return {
-    region: message('heroCarousel.region'),
-    previous: message('heroCarousel.previous'),
-    next: message('heroCarousel.next'),
-    pause: message('heroCarousel.pause'),
-    play: message('heroCarousel.play'),
-    caption: (index, total, slide) => message('heroCarousel.caption', { name: slide.caption, n: index + 1, total }),
-    goTo: (index, total, slide) => message('heroCarousel.goTo', { name: slide.caption, n: index + 1, total }),
-  };
 }
