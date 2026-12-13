@@ -75,3 +75,33 @@ All static files are in `src/main/resources/static/`.
 | G4 | Lead Developer | verify | read only, :8080 frozen | approve or BLOCK |
 
 The Helper never edits `motion.css`, `motion.js`, `motion.test.mjs`, `app.js`, `index.html`, `onboarding.css` or the i18n files; it lists the i18n keys and CSS rules its change leaves unused, and the Lead removes them in P8.
+
+## Round 2 (Operator, 2026-12-13): steady header and sliding menu pages
+
+The Operator approved changing item D for menu navigation only: a click on a menu item slides the page; every other navigation stays instant.
+
+### G1. The menu does not move when the language changes
+- Each menu item (`.navigation .nav-item`, from `DESTINATIONS` in `navigation.js`) keeps the width of its longer label in both languages: both labels sit in one grid cell, the inactive one has `visibility: hidden` and `aria-hidden="true"`. No pixel widths.
+- The same for header buttons whose label changes with the language (Sign in, Account settings, Sign out), so the side columns of the `1fr auto 1fr` grid keep their width.
+- The theme switch, signing in and signing out do not move the menu either, unless the controls no longer fit.
+- e2e `UX-01 menu stays still when the language changes`: each menu item's `getBoundingClientRect()` before and after the switch, fail over 0.5 px; signed out and in; Home, Laboratory, Assessments; 1024, 1280, 1440 px; pt-BR to en and en to pt-BR. The drawer below 1280 px still works.
+
+### G2. Menu clicks slide the page side to side
+- Clicks on the header menu, the drawer menu and the footer's Main menu links slide `main` horizontally in menu order Home -> Laboratory -> Assessments: forward comes in from the right, backward from the left. Back and Forward use the same rule.
+- One fluid slide, both pages moving together, about 500 ms `cubic-bezier(.22, 1, .36, 1)`, in `TIMINGS` (`motion.js`) and read through `--mov-*` variables. Reuse `.janela` / `.trilho` / `.painel`; header and footer stay still; no sideways scrollbar.
+- A menu click that ends on sign-in (Assessments when signed out) slides to the sign-in page in the same direction. The current page's menu item does nothing.
+- Other navigations stay instant: links inside pages, lab cards, the logo, the loading indicator, the Finish bar.
+- The hidden page stays `inert`, focus goes to the new `h1`, screen readers hear one page; `prefers-reduced-motion: reduce` is instant. UX-03/UX-04 still hold; a second click mid-slide ends on the newest route.
+- Tests: `motion.test.mjs` direction rule (Home->Lab right, Lab->Assessments right, Assessments->Home left, same route none, reduced motion instant); e2e `UX-03 menu click slides the page in menu order` with a fast double click (Laboratory then Assessments) and reduced motion.
+
+### Round 2 plan
+
+| Task | Owner | Items | Files | Check |
+| --- | --- | --- | --- | --- |
+| R1 Steady menu | Lead | G1 | `navigation.js`, `app.js` (auth buttons), `layout.css`, `styles.css`, new `src/test/e2e/goal22-journeys.cjs` | `UX-01` journey, 36 combinations |
+| R2 Menu slide | Lead, after R1 | G2 | `motion.js`, `motion.css`, `app.js`, `navigation.js`, `motion.test.mjs`, `goal22-journeys.cjs` | `UX-03` unit and e2e, `UX-04` journeys |
+| R3 Integrate | Lead | G1, G2 | DECISIONS row, report "Round 2", rebuild, screenshots | all test commands, header shots, mid-slide frame |
+| G2 | Reviewer | round 2 plan | read only | approve or BLOCK |
+| G4 | Lead Developer | rounds 1 and 2 | read only, :8080 frozen | approve or BLOCK |
+
+The Lead does R1 and R2 alone because both change the header and `app.js`.
