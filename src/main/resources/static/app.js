@@ -39,10 +39,9 @@ import { renderKnowledgeDiagnostic, resetDiagnosticAttempt } from './diagnostic.
 import { loadFirstDiagnostic } from './first-diagnostic.js';
 import { renderHome } from './home.js';
 import { CLASS_ROUTES, labClassId, loadFinishedClasses, renderLabClass } from './lab-class.js';
-import { classStepsFor } from './lab-class-curriculum.js';
 import { renderLessonWorkshop } from './lab-lesson.js';
 import { jumpToElement } from './anchors.js';
-import { DESTINATIONS, activatePanel, applyAccessDecision, beginNavigation, initMenu, panelViewFor, parseHash } from './navigation.js';
+import { DESTINATIONS, activatePanel, applyAccessDecision, beginNavigation, initMenu, panelViewFor, parseHash, scrollToElement } from './navigation.js';
 import { hideSkeleton, initMotion, showSkeleton, slideTrack } from './motion.js';
 import { renderAdminProgress } from './admin-progress.js';
 import { renderPrivacy, renderSettings } from './privacy.js';
@@ -743,7 +742,6 @@ async function renderRoute(focusMain, nav) {
     cleanupClass = renderLabClass(main, {
       route: requestedRoute,
       header: pageHeader(message('lesson'), message('lessonTitle'), message('lessonIntro'), 'play'),
-      steps: classStepsFor('lesson1'),
       completed: finishedClasses.includes('lesson1'),
       mountWorkshop: renderLessonWorkshop,
       tourMarkup: renderLabTour(),
@@ -785,7 +783,6 @@ async function renderRoute(focusMain, nav) {
         route: requestedRoute,
         header: pageHeader(message('menuLaboratory'), names[index], introduction, labMenu.icon),
         completed: finishedClasses.includes(labMenu.conceptId),
-        steps: classStepsFor(labMenu.conceptId),
         tourMarkup: renderLabTour(),
         bindTour: (workshop) => bindLabTour(workshop, requestedRoute),
         mountWorkshop: (mount) => labMenu.renderFn(mount, { dashboard, onCompleteMission: completeMissionCallback }),
@@ -796,8 +793,15 @@ async function renderRoute(focusMain, nav) {
   }
 
   if (version !== renderVersion) return;
+  const finishBar = CLASS_ROUTES.includes(requestedRoute) && parseHash(location.hash).params.get('step') === 'finish'
+    && main.querySelector('[data-class-finish-bar]');
   if (homeRoute && trackView === 'inicio' && landOnHomeSection(requestedRoute)) {
     // Landed on a Home section below the header.
+  } else if (finishBar) {
+    // C2: `?step=finish` (for example back from sign-in) lands on the Finish bar once the simulator above it is in.
+    finishBar.focus({ preventScroll: true });
+    const landing = version;
+    void Promise.resolve(cleanupClass?.ready).then(() => { if (landing === renderVersion) void scrollToElement(finishBar); });
   } else if (focusMain && requestedRoute === currentRouteId()) {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     const heading = (homeRoute ? main.querySelector(`.painel[data-vista="${trackView}"]`) : main)?.querySelector('h1');

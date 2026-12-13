@@ -190,6 +190,72 @@ const box = (locator) => locator.boundingBox();
     }
   }
 
+  // ---------------------------------------------------------------- C. Class pages
+  if (wants('C')) {
+    const finishBarAfterSimulator = (page) => page.evaluate(() => {
+      const bar = document.querySelector('[data-class-finish-bar]');
+      const mount = document.querySelector('#lab-mount');
+      return Boolean(bar && mount && (mount.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING));
+    });
+    for (const lang of ['pt-BR', 'en']) {
+      await journey('ACC-02', `${lang}: Lesson 1 and the six simulators have no step panel and one Finish bar after the simulator`, async () => {
+        const page = await openPage(browser, { hash: '#aula-1', lang });
+        for (const route of ['#aula-1', '#lab-hash', '#lab-block', '#lab-chain', '#lab-distributed', '#lab-tokens', '#lab-coinbase']) {
+          await page.evaluate((h) => { location.hash = h; }, route);
+          await settle(page);
+          await page.waitForFunction(() => document.querySelector('#lab-mount')?.children.length > 0);
+          assert.equal(await page.locator('.lab-class-panel, [data-class-next], [data-class-back], [data-class-counter]').count(), 0, `${route} step panel gone`);
+          assert.equal(await page.locator('[data-class-finish-bar]').count(), 1, `${route} one Finish bar`);
+          assert.ok(await finishBarAfterSimulator(page), `${route} bar after the simulator`);
+          // A guest gets one action: sign in to save, described by the bar's instruction.
+          assert.equal(await page.locator('[data-class-signin]').isVisible(), true, `${route} guest sign-in action`);
+          assert.equal(await page.locator('[data-class-finish]').isVisible(), false);
+          assert.equal(await page.locator('[data-class-diagnostic]').isVisible(), false);
+          assert.equal(await page.locator('[data-class-finish-bar] [role="status"]').count(), 1, 'status message kept');
+          const shot = route === '#aula-1' || route === '#lab-hash';
+          if (shot) {
+            for (const width of [375, 1280]) {
+              await page.setViewportSize({ width, height: 900 });
+              await page.locator('[data-class-finish-bar]').scrollIntoViewIfNeeded();
+              await page.screenshot({ path: path.join(shots, `goal22-${route.slice(1)}-finish-${lang}-${width}.png`) });
+            }
+            await page.setViewportSize({ width: 1280, height: 900 });
+          }
+        }
+        assert.deepEqual(page.errors, []);
+        await page.context().close();
+      });
+    }
+
+    await journey('ACC-02', '?step=<id> links open the class page, and ?step=finish focuses the Finish bar in view', async () => {
+      const page = await openPage(browser, { hash: '#lab-chain?step=tamper', lang: 'en' });
+      await page.waitForFunction(() => document.querySelector('#lab-mount')?.children.length > 0);
+      assert.equal(await page.locator('[data-class-finish-bar]').count(), 1);
+      for (const hash of ['#aula-1?step=finish', '#lab-tokens?step=finish']) {
+        await page.evaluate((h) => { location.hash = h; }, hash);
+        await settle(page);
+        await page.waitForFunction(() => document.activeElement?.matches('[data-class-finish-bar]'), null, { timeout: 5000 });
+        await page.waitForTimeout(900); // the 700 ms scroll
+        const inView = await page.locator('[data-class-finish-bar]').evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return r.top >= 0 && r.bottom <= innerHeight;
+        });
+        assert.ok(inView, `${hash} bar in view`);
+      }
+      assert.deepEqual(page.errors, []);
+      await page.context().close();
+    });
+
+    await journey('ACC-03', 'a signed-in learner before the diagnostic sees "Take the diagnostic" in the Finish bar', async () => {
+      const page = await openPage(browser, { hash: '#lab-hash?step=finish', lang: 'en', token: await account() });
+      await page.waitForSelector('[data-class-diagnostic]', { state: 'visible' });
+      assert.equal(await page.locator('[data-class-diagnostic]').getAttribute('href'), '#diagnostico');
+      assert.equal(await page.locator('[data-class-signin]').isVisible(), false);
+      assert.equal(await page.locator('[data-class-finish]').isVisible(), false);
+      await page.context().close();
+    });
+  }
+
   // ---------------------------------------------------------------- D. Page changes
   if (wants('D')) {
     // Animations or transitions running inside <main>, apart from the hero background, loading skeletons and the

@@ -195,9 +195,7 @@
       "matches": "O elo armazenado confere com o registro atual.",
       "mismatch": "O registro mudou. O elo armazenado não confere mais."
     },
-    "step": "Etapa {current} de {total}",
-    "concepts": "Conceitos",
-    "finishTitle": "Encerramento da aula",
+    "finishBarTitle": "Terminou esta aula?",
     "finishInstruction": "Quando estiver pronto, conclua a aula para salvar seu progresso.",
     "finish": "Concluir aula",
     "finished": "Aula concluída",

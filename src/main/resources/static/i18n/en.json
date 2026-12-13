@@ -195,9 +195,7 @@
       "matches": "The stored link matches the current record.",
       "mismatch": "The record changed. The stored link no longer matches."
     },
-    "step": "Step {current} of {total}",
-    "concepts": "Concepts",
-    "finishTitle": "Class summary",
+    "finishBarTitle": "Done with this class?",
     "finishInstruction": "When you are ready, finish the class to save your progress.",
     "finish": "Finish class",
     "finished": "Class finished",
