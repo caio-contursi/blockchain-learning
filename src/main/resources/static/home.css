@@ -35,23 +35,28 @@
 
 .home-hero-content,
 .home-content {
+  box-sizing: border-box;
   width: 100%;
-  max-width: var(--content-width);
+  max-width: var(--largura);
   margin-inline: auto;
-  padding-inline: clamp(22px, 4vw, 44px);
+  padding-inline: var(--margem);
 }
 
 .home-hero-content {
   padding-block: clamp(52px, 7vw, 96px);
 }
 
+/* Inside a .container the container already holds the gutter (layout.css). */
+.container > .home-hero-content {
+  max-width: none;
+  padding-inline: 0;
+}
+
 .home-hero h1 {
   max-width: 12ch;
   margin-block: .75rem;
-  font-size: clamp(2.55rem, 5.1vw, 5.4rem);
   font-weight: 760;
   letter-spacing: -.06em;
-  line-height: .99;
 }
 
 .home-hero-action {
@@ -74,11 +79,6 @@
 
 .home-content {
   display: grid;
-  gap: clamp(24px, 4vw, 56px);
-}
-
-.home-content:has(> section:not([hidden])) {
-  padding-block: clamp(28px, 4.5vw, 66px) 12px;
 }
 
 .home-section-title {
@@ -325,10 +325,6 @@
   .home-continue-card {
     grid-template-columns: minmax(0, 1fr);
   }
-}
-
-html {
-  scroll-padding-top: 84px;
 }
 
 .anchor-highlight {
