@@ -58,16 +58,24 @@
   min-height: 44px;
 }
 
-/* Language switch: PT / EN segmented control */
+/* Language switch (A2, Goal 22): one button; a click anywhere on the PT / EN pill switches language. */
 .lang-switch {
   position: relative;
   display: inline-grid;
-  grid-template-columns: 1fr 1fr;
   padding: 3px;
   border: 1px solid var(--control-border);
   border-radius: 999px;
   background: var(--surface);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
   isolation: isolate;
+}
+
+.lang-switch-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  height: 100%;
 }
 
 .lang-switch::before {
@@ -87,12 +95,12 @@
 }
 
 .lang-option {
+  display: grid;
+  place-items: center;
   min-width: 44px;
   min-height: 44px;
   padding: 0 .7rem;
-  border: 0;
   border-radius: 999px;
-  background: none;
   color: var(--muted);
   font-size: .78rem;
   font-weight: 750;
@@ -100,11 +108,11 @@
   transition: color .2s ease;
 }
 
-.lang-option[aria-pressed="true"] {
+.lang-option[data-current="true"] {
   color: #fff;
 }
 
-.lang-option[aria-pressed="false"]:hover {
+.lang-switch:hover .lang-option[data-current="false"] {
   color: var(--ink);
 }
 

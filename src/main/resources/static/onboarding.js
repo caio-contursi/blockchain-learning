@@ -91,17 +91,35 @@ export function message(key, values = {}) {
   return typeof value === 'string' ? value.replace(/\{(\w+)\}/g, (match, token) => values[token] ?? match) : value;
 }
 
+/** A2: the one language button switches to the other language; its name is written in that language. */
+export function languageSwitchTarget(current) {
+  return current === 'en'
+    ? { code: 'pt-BR', label: message('languageSwitch.toPt') }
+    : { code: 'en', label: message('languageSwitch.toEn') };
+}
+
+/** Updates the language button after a change (or a failed change) without rebuilding the preferences. */
+export function setLanguageButton(button, current) {
+  const target = languageSwitchTarget(current);
+  button.dataset.active = current;
+  button.dataset.switchTo = target.code;
+  button.lang = target.code;
+  button.setAttribute('aria-label', target.label);
+  button.title = target.label;
+  button.querySelectorAll('[data-lang]').forEach((option) => {
+    option.dataset.current = String(option.dataset.lang === current);
+  });
+}
+
 export function renderPreferences() {
   const dark = document.documentElement.dataset.theme === 'dark';
-  const languageOption = (code, short, name) => `
-    <button class="lang-option" type="button" data-lang="${code}" lang="${code}" aria-pressed="${language === code}" title="${name}">
-      <span aria-hidden="true">${short}</span><span class="sr-only">${name}</span>
-    </button>`;
+  const option = (code, short) => `<span class="lang-option" data-lang="${code}" data-current="${language === code}">${short}</span>`;
+  const switchTo = languageSwitchTarget(language);
   return `
-    <div class="lang-switch" role="group" aria-label="${message('language')}" data-active="${language}">
-      ${languageOption('pt-BR', 'PT', 'Português (Brasil)')}
-      ${languageOption('en', 'EN', 'English')}
-    </div>
+    <button class="lang-switch" type="button" id="lang-toggle" data-active="${language}" data-switch-to="${switchTo.code}"
+      lang="${switchTo.code}" aria-label="${switchTo.label}" title="${switchTo.label}">
+      <span class="lang-switch-options" aria-hidden="true">${option('pt-BR', 'PT')}${option('en', 'EN')}</span>
+    </button>
     <button class="theme-switch" type="button" role="switch" id="theme-toggle" aria-checked="${dark}" aria-label="${message('darkTheme')}" title="${message('darkTheme')}">
       <span class="theme-switch-track" aria-hidden="true">
         <svg class="theme-switch-icon theme-switch-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">

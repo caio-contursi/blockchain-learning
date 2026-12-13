@@ -199,6 +199,25 @@
   }
 }
 
+/* A4 (Goal 22): the nickname chip and the Account settings button share one height, padding and font
+   size, and the nickname is centred. 2rem (32px) keeps both above the 24x24 px minimum (WCAG 2.5.8). */
+.topbar-auth :is(.user-chip, a.button[href="#configuracoes"]) {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2rem;
+  height: 2rem;
+  padding: 0 .8rem;
+  font-size: .82rem;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.topbar-auth .user-chip {
+  min-width: 2rem;
+}
+
 /* ------------------------------------------------------------------ main */
 
 .main {

@@ -54,6 +54,7 @@ import {
   renderOnboardingQuiz,
   renderPreferences,
   resetOnboardingDraft,
+  setLanguageButton,
   toggleTheme,
 } from './onboarding.js';
 import { renderHashReaLab } from './lab-hash.js';
@@ -380,14 +381,8 @@ function updateChrome() {
 
   renderTopbarAuth();
   document.querySelector('.skip-link').textContent = message('skip');
-  const brand = document.querySelector('.brand');
-  if (active === 'inicio') {
-    brand.removeAttribute('href');
-    brand.removeAttribute('aria-label');
-  } else {
-    brand.setAttribute('href', '#inicio');
-    brand.setAttribute('aria-label', message('brand'));
-  }
+  // A3: the logo is always a named link to Home (a click on Home reloads, see the listener below).
+  document.querySelector('.brand').setAttribute('aria-label', message('brand'));
   document.querySelector('#privacy-link').textContent = message('privacy');
   menuToggle.setAttribute('aria-label', message('menu'));
   navigation.setAttribute('aria-label', message('navigation'));
@@ -825,6 +820,12 @@ main.addEventListener('lab-class-finished', ({ detail: classId }) => {
 });
 
 document.querySelector('#brand-mark').innerHTML = icon('layers');
+document.querySelector('.brand').addEventListener('click', (event) => {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  if (currentRouteId() !== 'inicio') return; // elsewhere the link goes Home
+  event.preventDefault();
+  location.reload();
+});
 menuToggle.insertAdjacentHTML('beforeend', icon('menu', 'menu-open-icon') + icon('close', 'menu-close-icon'));
 
 document.querySelector('.skip-link').addEventListener('click', (event) => {
@@ -844,13 +845,6 @@ accountProgress.addEventListener('click', async (event) => {
 });
 
 
-function setLanguageSwitch(group, lang) {
-  group.dataset.active = lang;
-  group.querySelectorAll('[data-lang]').forEach((option) => {
-    option.setAttribute('aria-pressed', String(option.dataset.lang === lang));
-  });
-}
-
 preferences.addEventListener('click', async (event) => {
   const toggle = event.target.closest('#theme-toggle');
   if (toggle) {
@@ -859,26 +853,27 @@ preferences.addEventListener('click', async (event) => {
     return;
   }
 
-  const option = event.target.closest('[data-lang]');
-  if (!option || option.getAttribute('aria-pressed') === 'true') return;
-  const group = option.closest('.lang-switch');
-  const previous = group.dataset.active;
+  // A2: one click anywhere on the PT/EN pill switches to the other language.
+  const button = event.target.closest('#lang-toggle');
+  if (!button || button.getAttribute('aria-busy') === 'true') return;
+  const previous = button.dataset.active;
+  const next = button.dataset.switchTo;
   preferences.querySelector('[role="alert"]')?.remove();
-  setLanguageSwitch(group, option.dataset.lang);
-  group.setAttribute('aria-busy', 'true');
+  button.dataset.active = next;
+  button.setAttribute('aria-busy', 'true');
   try {
-    await changeLanguage(option.dataset.lang);
+    await changeLanguage(next);
   } catch {
-    setLanguageSwitch(group, previous);
+    setLanguageButton(button, previous);
     const error = document.createElement('p');
     error.setAttribute('role', 'alert');
     error.textContent = message('languageError');
     preferences.append(error);
     return;
   } finally {
-    group.removeAttribute('aria-busy');
+    button.removeAttribute('aria-busy');
   }
-  group.setAttribute('aria-label', message('language'));
+  setLanguageButton(button, next);
   const themeToggle = preferences.querySelector('#theme-toggle');
   themeToggle.setAttribute('aria-label', message('darkTheme'));
   themeToggle.title = message('darkTheme');

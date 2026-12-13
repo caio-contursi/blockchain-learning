@@ -1,29 +1,6 @@
 /* Goal 21 MOV. Link after styles.css. Every timing comes from TIMINGS in motion.js (--mov-* variables);
    the fallbacks below match TIMINGS so the file also works before initMotion() runs. */
 
-/* Menu underline: 2 px, scales from the left; the current item stays underlined. */
-.navigation .nav-item {
-  position: relative;
-}
-
-.navigation .nav-item::after {
-  content: "";
-  position: absolute;
-  inset-inline: .75rem;
-  bottom: .2rem;
-  height: 2px;
-  border-radius: 1px;
-  background: currentColor;
-  transform: scaleX(0);
-  transform-origin: left center;
-  transition: transform var(--mov-underline, 220ms ease);
-  pointer-events: none;
-}
-
-.navigation .nav-item:is(:hover, :focus-visible, .active, [aria-current]:not([aria-current="false"]))::after {
-  transform: scaleX(1);
-}
-
 /* Theme switch thumb (#theme-toggle, see onboarding.css). */
 .theme-switch .theme-switch-thumb {
   transition: transform var(--mov-theme-thumb, 300ms) ease;
@@ -335,7 +312,6 @@
 
 /* Reduced motion: everything is instant, the spinner stays still, and the slides switch without a fade. */
 @media (prefers-reduced-motion: reduce) {
-  .navigation .nav-item::after,
   .theme-switch .theme-switch-thumb,
   .janela,
   .trilho,

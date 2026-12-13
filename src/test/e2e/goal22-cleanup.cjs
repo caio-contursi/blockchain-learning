@@ -1,0 +1,202 @@
+// Goal 22 design cleanup journeys: header (A), hero (B), class pages (C), page changes (D), quiz (E), footer (F).
+// Usage: node goal22-cleanup.cjs [baseUrl]   (default http://localhost:8080)
+// STATIC_ROOT=<repo root> serves that tree's front end over the running backend (see serve-worktree.cjs).
+// ONLY=A,C runs some sections. Screenshots go to src/test/e2e/target/e2e/goal22-*.png.
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const fs = require('node:fs');
+const { chromium } = require('playwright-core');
+const { serveWorktree } = require('./serve-worktree.cjs');
+
+const base = process.argv[2] || 'http://localhost:8080';
+const shots = path.join(__dirname, 'target', 'e2e');
+fs.mkdirSync(shots, { recursive: true });
+const only = process.env.ONLY ? new Set(process.env.ONLY.split(',')) : null;
+const wants = (section) => !only || only.has(section);
+const results = [];
+
+async function journey(id, name, fn) {
+  try {
+    await fn();
+    results.push({ id, name, status: 'passed' });
+    console.log(`PASS ${id} ${name}`);
+  } catch (error) {
+    results.push({ id, name, status: 'failed', error: error.message });
+    console.log(`FAIL ${id} ${name}\n  ${error.message.split('\n').join('\n  ')}`);
+  }
+}
+
+async function openPage(browser, { width = 1280, height = 900, reducedMotion = 'no-preference', hash = '#inicio', lang = 'pt-BR', token = null } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, reducedMotion });
+  const page = await context.newPage();
+  page.errors = [];
+  page.on('pageerror', (error) => page.errors.push(error.message));
+  if (process.env.STATIC_ROOT) await serveWorktree(page, process.env.STATIC_ROOT);
+  await page.addInitScript(([language, value]) => {
+    if (sessionStorage.getItem('g22-seeded')) return;
+    sessionStorage.setItem('g22-seeded', '1');
+    localStorage.setItem('blocolab.language', language);
+    if (value) localStorage.setItem('bloco-lab-auth-token', value);
+  }, [lang, token]);
+  await page.goto(`${base}/${hash}`);
+  await settle(page);
+  return page;
+}
+
+const settle = (page) => page.waitForFunction(() => document.querySelector('#main')?.getAttribute('aria-busy') !== 'true' && document.querySelector('#main h1'));
+const box = (locator) => locator.boundingBox();
+
+(async () => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  const password = 'Bl0ck!Lab-Goal22x';
+  const stamp = Date.now().toString(36).slice(-6);
+  const nickname = `g22${stamp}longnick123`.slice(0, 20); // the longest nickname allowed, for the header row check
+  const api = async (url, options = {}) => fetch(base + url, { ...options, headers: { 'Content-Type': 'application/json', ...(options.headers ?? {}) } });
+  const tokenFor = async () => (await (await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ nickname, password }) })).json()).token;
+  let token = null;
+  const account = async () => {
+    if (token) return token;
+    const response = await api('/api/auth/register', { method: 'POST', body: JSON.stringify({ nickname, password, language: 'en' }) });
+    assert.equal(response.status, 202, `register ${nickname}`);
+    token = await tokenFor();
+    return token;
+  };
+
+  // ---------------------------------------------------------------- A. Header
+  if (wants('A')) {
+    await journey('UX-01', 'menu items have no underline; the current item keeps its pill, aria-current and a focus outline', async () => {
+      const page = await openPage(browser, { hash: '#laboratorio' });
+      const current = page.locator('#navigation [aria-current="page"]');
+      const after = await current.evaluate((el) => getComputedStyle(el, '::after').content);
+      assert.equal(after, 'none', 'no ::after underline');
+      const css = await current.evaluate((el) => ({ bg: getComputedStyle(el).backgroundColor, deco: getComputedStyle(el).textDecorationLine }));
+      assert.notEqual(css.bg, 'rgba(0, 0, 0, 0)', 'current item keeps its pill background');
+      assert.equal(css.deco, 'none');
+      await current.focus();
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('Tab');
+      const outline = await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle);
+      assert.notEqual(outline, 'none', 'visible focus outline');
+      await page.context().close();
+    });
+
+    for (const lang of ['pt-BR', 'en']) {
+      await journey('PLT-05', `${lang}: one click anywhere on the PT/EN pill switches language; the button names the action`, async () => {
+        const page = await openPage(browser, { lang });
+        const button = page.locator('#lang-toggle');
+        assert.equal(await page.locator('.lang-switch').count(), 1);
+        assert.equal(await button.evaluate((el) => el.tagName), 'BUTTON');
+        const expected = lang === 'en' ? ['Mudar para português', 'pt-BR'] : ['Switch to English', 'en'];
+        assert.equal(await button.getAttribute('aria-label'), expected[0]);
+        assert.equal(await button.getAttribute('lang'), expected[1]);
+        // Click the half that is already active: it must still switch.
+        const b = await box(button);
+        const x = lang === 'en' ? b.x + b.width * 0.8 : b.x + b.width * 0.2;
+        await page.mouse.click(x, b.y + b.height / 2);
+        await page.waitForFunction((l) => document.documentElement.lang === l, expected[1]);
+        assert.equal(await button.getAttribute('data-active'), expected[1]);
+        assert.equal(await button.getAttribute('aria-label'), lang === 'en' ? 'Switch to English' : 'Mudar para português');
+        // Keyboard: Enter switches back.
+        await button.focus();
+        await page.keyboard.press('Enter');
+        await page.waitForFunction((l) => document.documentElement.lang === l, lang);
+        assert.deepEqual(page.errors, []);
+        await page.context().close();
+      });
+    }
+
+    await journey('PLT-06', 'the language button shows the error and keeps its state when the change fails', async () => {
+      const page = await openPage(browser, { lang: 'pt-BR' });
+      await page.route('**/i18n/en.json*', (route) => route.abort());
+      await page.locator('#lang-toggle').click();
+      await page.waitForSelector('#preferences [role="alert"]');
+      assert.equal(await page.locator('#lang-toggle').getAttribute('data-active'), 'pt-BR');
+      assert.equal(await page.locator('#lang-toggle').getAttribute('aria-label'), 'Switch to English');
+      await page.context().close();
+    });
+
+    await journey('PLT-06', 'the theme switch toggles from a click at any point of its visible pill', async () => {
+      const page = await openPage(browser);
+      const toggle = page.locator('#theme-toggle');
+      const track = await box(page.locator('#theme-toggle .theme-switch-track'));
+      const points = [[0.08, 0.5], [0.5, 0.15], [0.92, 0.5], [0.5, 0.85]];
+      for (const [fx, fy] of points) {
+        const before = await toggle.getAttribute('aria-checked');
+        await page.mouse.click(track.x + track.width * fx, track.y + track.height * fy);
+        assert.notEqual(await toggle.getAttribute('aria-checked'), before, `click at ${fx},${fy}`);
+      }
+      const hit = await box(toggle);
+      assert.ok(hit.height >= 44 && hit.width >= track.width, `theme hit area ${hit.width}x${hit.height}`);
+      await page.context().close();
+    });
+
+    await journey('UX-03', 'the logo is a named link to Home; on Home it reloads, elsewhere it goes Home', async () => {
+      const page = await openPage(browser, { hash: '#laboratorio', lang: 'en' });
+      const brand = page.locator('.brand');
+      assert.equal(await brand.getAttribute('href'), '#inicio');
+      assert.equal(await brand.getAttribute('aria-label'), 'BlockLab, go to Home');
+      await brand.click();
+      await page.waitForFunction(() => location.hash === '#inicio');
+      await page.evaluate(() => { window.__notReloaded = true; });
+      await Promise.all([page.waitForEvent('load'), brand.click()]);
+      await settle(page);
+      assert.equal(await page.evaluate(() => window.__notReloaded), undefined, 'Home click reloads the page');
+      assert.equal(await brand.getAttribute('href'), '#inicio', 'still a link on Home');
+      await page.context().close();
+    });
+
+    for (const lang of ['pt-BR', 'en']) {
+      await journey('UX-01', `${lang}: signed-in header on one row at 1024/1280/1440; nickname centred; settings button as tall as the chip`, async () => {
+        const value = await account();
+        for (const width of [1024, 1280, 1440]) {
+          const page = await openPage(browser, { width, lang, token: value });
+          await page.waitForSelector('#account-name', { state: 'attached' });
+          const collapsed = await page.locator('#menu-toggle').isVisible();
+          if (collapsed) {
+            // Below 1280 px the header row is the logo and the menu button; the controls live in the open menu.
+            const brand = await box(page.locator('.brand'));
+            const toggle = await box(page.locator('#menu-toggle'));
+            assert.ok(Math.abs((brand.y + brand.height / 2) - (toggle.y + toggle.height / 2)) < 6, `${width}px logo and menu button on one row`);
+            await page.locator('#menu-toggle').click();
+            await page.waitForSelector('#account-name', { state: 'visible' });
+          }
+          const chip = await box(page.locator('#account-name'));
+          const settings = await box(page.locator('#topbar-auth a[href="#configuracoes"]'));
+          const mid = (b) => b.y + b.height / 2;
+          assert.ok(Math.abs(mid(settings) - mid(chip)) < 3, `${width}px settings button level with the chip`);
+          if (!collapsed) {
+            const brand = await box(page.locator('.brand'));
+            const logout = await box(page.locator('#topbar-logout-btn'));
+            const nav = await box(page.locator('#navigation'));
+            for (const [name, b] of [['brand', brand], ['nav', nav], ['logout', logout]]) {
+              assert.ok(Math.abs(mid(b) - mid(chip)) < 6, `${width}px ${name} on the chip's row`);
+            }
+          }
+          assert.ok(Math.abs(settings.height - chip.height) <= 1, `${width}px settings ${settings.height} vs chip ${chip.height}`);
+          assert.ok(settings.height >= 24 && settings.width >= 24, 'WCAG 2.5.8');
+          const centred = await page.locator('#account-name').evaluate((el) => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const text = range.getBoundingClientRect();
+            const outer = el.getBoundingClientRect();
+            return Math.abs((text.left - outer.left) - (outer.right - text.right)) <= 2 && Math.abs((text.top - outer.top) - (outer.bottom - text.bottom)) <= 2;
+          });
+          assert.ok(centred, `${width}px nickname centred in the chip`);
+          assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll');
+          if (width === 1280) await page.screenshot({ path: path.join(shots, `goal22-header-signed-in-${lang}-1280.png`), clip: { x: 0, y: 0, width, height: 90 } });
+          await page.context().close();
+        }
+      });
+    }
+  }
+
+  if (token) {
+    const response = await api('/api/account', { method: 'DELETE', headers: { Authorization: `Bearer ${await tokenFor()}` } });
+    console.log(`cleanup ${nickname}: ${response.status}`);
+  }
+  await browser.close();
+  const failed = results.filter((r) => r.status === 'failed');
+  console.log(`\n${results.length - failed.length}/${results.length} journeys passed`);
+  fs.writeFileSync(path.join(shots, 'goal22-results.json'), JSON.stringify(results, null, 2));
+  process.exit(failed.length ? 1 : 0);
+})();
