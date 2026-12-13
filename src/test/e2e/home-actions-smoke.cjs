@@ -96,9 +96,9 @@ async function check(browser, locale, name, setup, expected) {
       // Sign out in the same browser: both actions disappear.
       await signedIn.page.evaluate((key) => localStorage.removeItem(key), TOKEN_KEY);
       await signedIn.page.reload();
-      await signedIn.page.locator('.home-hero-action').waitFor({ state: 'visible' });
+      await signedIn.page.locator('.home-hero-quiz').waitFor({ state: 'visible' });
       await signedIn.page.waitForTimeout(800);
-      assert.equal((await signedIn.page.locator('.home-hero-action').innerText()).trim(), labels[locale].take, `${locale} sign-out: hero label`);
+      assert.equal((await signedIn.page.locator('.home-hero-quiz').innerText()).trim(), labels[locale].take, `${locale} sign-out: hero label`);
       assert.equal(await signedIn.page.locator('#home-continue').isVisible(), false, `${locale} sign-out: Continue hidden`);
       await signedIn.page.screenshot({ path: `target/e2e/goal18-${locale}-signed-out.png` });
       await signedIn.context.close();

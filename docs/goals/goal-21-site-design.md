@@ -23,7 +23,7 @@ BlockLab is a single page with hash routes (`#inicio`, `#laboratorio`, `#entrar`
 | Explore view `/?explorar=itens#itens` | `#laboratorio`: the Lesson 1 and six-simulator catalog becomes the second panel of Home's sliding track. Opening it from Home slides; a direct link opens it straight away. |
 | `/entrar` | `#entrar`, a full page with a 40% intro and a 60% form on wide screens. Sign-in, sign-up and "forgot password" move from the pop-up into this page. |
 | `/entrar?proximo=%2Fpainel%2Fperfil` | `#entrar?proximo=%23configuracoes`: `proximo` holds an encoded hash route |
-| Protected area `/painel/**` | Routes that need a session: `#diagnostico`, `#diagnostico-adaptativo`, `#avaliacoes`, `#configuracoes` and `#painel`. `#painel` is Admin/Dev only, so another user gets "restricted access" (403). |
+| Protected area `/painel/**` | Routes that need a session: `#diagnostico-adaptativo`, `#avaliacoes`, `#configuracoes` and `#painel`. `#painel` is Admin/Dev only, so another user gets "restricted access" (403). Corrected during integration: `#diagnostico` opens the public Home diagnostic section, Goal 14, so it stays public. |
 | Default destination after sign-in | Today's rule (`afterLoginHash`): `#primeiro-diagnostico` until the first diagnostic is done, then `#inicio` |
 | Allowed `proximo` | The protected routes above, `#aula-1`, every `#lab-*` route, and those routes with `?step=finish` (save a finished class). Anything else falls back to the default. |
 | Hero carousel | Crossfade of the six existing simulator images (`images/home/*.webp`), every 5 s, with pause/play, previous and next. It starts paused with reduced motion. It replaces Home's current lab carousel, whose job moves to the catalog panel. |

@@ -89,7 +89,8 @@ async function run(browser, mobile, english) {
   }));
   assert.deepEqual(violations.violations.map(({ id }) => id), []);
   await page.goto(`${base}/#laboratorio`);
-  await page.locator('h1').waitFor({ state: 'visible' });
+  // Goal 21: Home and the Laboratory share one track; wait for the active (non-inert) panel's heading.
+  await page.locator('#main .painel:not([inert]) h1').first().waitFor({ state: 'visible' });
   assert.equal(await page.locator(':popover-open').count(), 0);
   assert.deepEqual(failures, []);
   await context.close();
