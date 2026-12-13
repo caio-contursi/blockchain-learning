@@ -76,7 +76,7 @@ const state = (page) => page.evaluate(() => ({
     assert.equal(await page.evaluate(() => document.documentElement.classList.contains('menu-open')), false, 'scroll unlocked');
     await page.setViewportSize({ width: 375, height: 760 });
     await page.goto(`${base}/#inicio?secao=como-funciona`);
-    await page.waitForTimeout(1200);
+    await page.waitForTimeout(2200); // 780 ms slide back to Home, then the 700 ms scroll
     const landing = await page.evaluate(() => {
       const header = document.querySelector('#site-header').getBoundingClientRect().bottom;
       const top = document.getElementById('como-funciona').getBoundingClientRect().top;
@@ -174,6 +174,160 @@ const state = (page) => page.evaluate(() => ({
     assert.deepEqual(page.errors, []);
     await page.context().close();
   });
+
+  // ---- Sign-in journeys (AUTH + NAV + MOV) with two throwaway accounts on the running backend ----
+  const password = 'Bl0ck!Lab-Goal21x';
+  const stamp = Date.now().toString(36).slice(-6);
+  const accounts = [`g21a${stamp}`, `g21b${stamp}`];
+  const api = async (url, options = {}) => fetch(base + url, { ...options, headers: { 'Content-Type': 'application/json', ...(options.headers ?? {}) } });
+  const tokenFor = async (nickname) => (await (await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ nickname, password }) })).json()).token;
+  for (const nickname of accounts) {
+    const response = await api('/api/auth/register', { method: 'POST', body: JSON.stringify({ nickname, password, language: 'en' }) });
+    assert.equal(response.status, 202, `register ${nickname}`);
+  }
+
+  async function signIn(page, nickname) {
+    await page.waitForSelector('#signin-form');
+    await page.fill('#login-nickname', nickname);
+    await page.fill('#login-password', password);
+    await page.locator('#signin-form button[type="submit"]').click();
+  }
+  const signedInAs = (page) => page.locator('#account-name').textContent({ timeout: 5000 }).catch(() => null);
+
+  await journey('UX-07', 'phone: protected route → #entrar?proximo → back to it; Back skips sign-in; unsafe proximo falls back', async () => {
+    const page = await openPage(browser, { width: 375, height: 760 });
+    const startLength = await page.evaluate(() => history.length);
+    await page.evaluate(() => { location.hash = '#configuracoes'; });
+    await page.waitForFunction(() => location.hash === '#entrar?proximo=%23configuracoes');
+    assert.equal(await page.evaluate(() => history.length), startLength + 1, 'the redirect replaced the entry');
+    const columns = await page.evaluate(() => getComputedStyle(document.querySelector('.auth-intro')).display);
+    assert.equal(columns, 'none', 'phone: the side panel is hidden, one column');
+    await signIn(page, accounts[0]);
+    await page.waitForFunction(() => location.hash === '#configuracoes');
+    assert.equal(await signedInAs(page), accounts[0]);
+    await page.screenshot({ path: path.join(shots, 'goal21-journey-ux07-settings-phone.png') });
+    await page.goBack();
+    await page.waitForFunction(() => location.hash === '#inicio');
+    await page.locator('#topbar-logout-btn').click({ force: true }).catch(async () => {
+      await page.locator('#menu-toggle').click();
+      await page.locator('#topbar-logout-btn').click();
+    });
+    await page.waitForFunction(() => location.hash.startsWith('#entrar'));
+    for (const unsafe of ['https%3A%2F%2Fevil.example', '%2F%2Fevil.example', '%23entrar', '%23redefinir-senha']) {
+      await page.goto(`${base}/#entrar?proximo=${unsafe}`);
+      await signIn(page, accounts[0]);
+      await page.waitForFunction(() => !location.hash.startsWith('#entrar'));
+      const landed = await page.evaluate(() => location.hash);
+      assert.ok(['#inicio', '#primeiro-diagnostico'].includes(landed), `${unsafe} fell back to the default (${landed})`);
+      await page.evaluate(() => document.querySelector('#topbar-logout-btn').click());
+      await page.waitForFunction(() => location.hash.startsWith('#entrar'));
+    }
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  });
+
+  await journey('UX-08', 'form: first invalid field focused, errors linked, one request per attempt, nickname kept after rejection', async () => {
+    const page = await openPage(browser, { width: 375, height: 760, hash: '#entrar' });
+    await page.waitForSelector('#signin-form');
+    let logins = 0;
+    page.on('request', (request) => { if (request.url().endsWith('/api/auth/login')) logins++; });
+    await page.locator('#signin-form button[type="submit"]').click();
+    assert.equal(await page.evaluate(() => document.activeElement?.id), 'login-nickname', 'first invalid field focused');
+    const field = page.locator('#login-nickname');
+    assert.equal(await field.getAttribute('aria-invalid'), 'true');
+    const describedBy = await field.getAttribute('aria-describedby');
+    assert.ok(describedBy?.includes('login-nickname-error'), `aria-describedby=${describedBy}`);
+    assert.notEqual((await page.locator('#login-nickname-error').textContent()).trim(), '');
+    await field.fill(accounts[1]);
+    assert.notEqual(await field.getAttribute('aria-invalid'), 'true', 'fixing the field clears its error');
+    await page.fill('#login-password', 'Wrong!Passw0rd-x');
+    await page.locator('#signin-form button[type="submit"]').evaluate((button) => { button.click(); button.click(); });
+    await page.waitForFunction(() => !document.querySelector('#signin-form').hasAttribute('data-pending'));
+    assert.equal(logins, 1, 'double submit sends one request');
+    assert.equal(await field.inputValue(), accounts[1], 'the nickname is kept');
+    assert.equal(await page.locator('#signin-form button[type="submit"]').isDisabled(), false, 'the form is usable again');
+    await page.screenshot({ path: path.join(shots, 'goal21-journey-ux08-rejected.png') });
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  });
+
+  await journey('UX-09', 'restore: offline → retry restores; 403 keeps the session; 401 returns to sign-in', async () => {
+    const token = await tokenFor(accounts[0]);
+    const page = await openPage(browser, { hash: '#inicio' });
+    await page.evaluate((value) => localStorage.setItem('bloco-lab-auth-token', value), token);
+    await page.route('**/api/auth/me', (route) => route.abort('internetdisconnected'));
+    // Load #configuracoes fresh so the stored token is read at start-up.
+    await page.evaluate(() => history.replaceState(null, '', '#configuracoes'));
+    await page.reload();
+    await page.waitForSelector('[data-retry-session]');
+    assert.equal(await page.evaluate(() => location.hash), '#configuracoes', 'offline keeps the route');
+    await page.unroute('**/api/auth/me');
+    await page.locator('[data-retry-session]').click();
+    await page.waitForFunction((nick) => document.querySelector('#account-name')?.textContent === nick, accounts[0]);
+    assert.equal(await page.locator('[data-retry-session]').count(), 0, 'retry restored access');
+    await page.route('**/api/auth/me', (route) => route.fulfill({ status: 403, body: '' }));
+    await page.reload();
+    await page.waitForSelector('#session-status-title');
+    assert.equal(await page.evaluate(() => localStorage.getItem('bloco-lab-auth-token')), token, '403 keeps the session');
+    assert.equal(await page.evaluate(() => location.hash), '#configuracoes');
+    await page.unroute('**/api/auth/me');
+    await page.route('**/api/auth/me', (route) => route.fulfill({ status: 401, body: '' }));
+    await page.reload();
+    await page.waitForFunction(() => location.hash.startsWith('#entrar'));
+    assert.equal(await page.evaluate(() => location.hash), '#entrar?proximo=%23configuracoes');
+    assert.equal(await page.evaluate(() => localStorage.getItem('bloco-lab-auth-token')), null, '401 clears the session');
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  });
+
+  await journey('UX-10', 'sign-out then Back shows nothing private; late 401 and success from the old account are ignored', async () => {
+    const page = await openPage(browser, { hash: '#inicio' });
+    await page.evaluate(() => { location.hash = '#entrar'; });
+    await signIn(page, accounts[0]);
+    await page.waitForFunction((nick) => document.querySelector('#account-name')?.textContent === nick, accounts[0]);
+    await page.evaluate(() => { location.hash = '#configuracoes'; });
+    await page.waitForSelector('#main form, #main input');
+    await page.evaluate(() => document.querySelector('#topbar-logout-btn').click());
+    await page.waitForFunction(() => location.hash.startsWith('#entrar'));
+    await page.goBack();
+    await page.waitForTimeout(600);
+    const privateText = await page.evaluate((nick) => document.querySelector('#main').textContent.includes(nick)
+      || Boolean(document.querySelector('#main input[value]:not([type=password])')?.value), accounts[0]);
+    assert.equal(privateText, false, 'Back after sign-out shows no private content');
+    // A's slow requests answer after B has signed in: one with 401, one with a success body.
+    // Only the first account's requests are held; the first answers 401, the rest a fake success.
+    let firstAuth = null;
+    let held = 0;
+    await page.route('**/api/assessments/sessions/*/dashboard', async (route) => {
+      const auth = route.request().headers().authorization;
+      firstAuth ??= auth;
+      if (auth !== firstAuth) return route.continue();
+      const index = held++;
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      await route.fulfill(index === 0 ? { status: 401, body: '' } : { status: 200, contentType: 'application/json', body: '{"overallMasteryPercent":99}' });
+    });
+    await page.goto(`${base}/#entrar`);
+    await signIn(page, accounts[0]);
+    await page.waitForFunction((nick) => document.querySelector('#account-name')?.textContent === nick, accounts[0]);
+    await page.evaluate(() => document.querySelector('#topbar-logout-btn').click());
+    await page.waitForSelector('#signin-form');
+    await signIn(page, accounts[1]);
+    await page.waitForFunction((nick) => document.querySelector('#account-name')?.textContent === nick, accounts[1]);
+    const landed = await page.evaluate(() => location.hash);
+    await page.waitForTimeout(3500);
+    assert.equal(await signedInAs(page), accounts[1], 'the late 401 from A did not sign B out');
+    assert.equal(await page.evaluate(() => location.hash), landed, 'B keeps its destination');
+    assert.equal(await page.locator('.motion-overlay.is-visible').count(), 0);
+    assert.doesNotMatch(await page.locator('#account-progress').textContent(), /99%/, "A's late success is not shown to B");
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  });
+
+  for (const nickname of accounts) {
+    const token = await tokenFor(nickname);
+    const response = await api('/api/account', { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+    console.log(`cleanup ${nickname}: ${response.status}`);
+  }
 
   await browser.close();
   const failed = results.filter((r) => r.status !== 'passed');

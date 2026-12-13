@@ -30,6 +30,7 @@ test('UX-07 accepts only the allowed internal destinations and exact class finis
   }
   assert.deepEqual(accessDecision('configuracoes'), { action: 'redirect', to: '#entrar?proximo=%23configuracoes' });
   assert.deepEqual(accessDecision('lab-block'), { action: 'allow' });
+  assert.deepEqual(accessDecision('diagnostico'), { action: 'allow' }, 'the Home diagnostic stays public (Decision 14)');
   assert.equal(signInPageOptions('#entrar?proximo=%23aula-1%3Fstep%3Dfinish').proximo, '#aula-1?step=finish');
   assert.equal(signInPageOptions('#entrar?proximo=%2523painel').proximo, null);
 });

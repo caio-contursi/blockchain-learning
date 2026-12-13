@@ -1,6 +1,7 @@
 import { icon } from './icons.js';
 import { initExplanations } from './explain.js';
-import { afterLoginHash, classCompletionGate, requiresFirstDiagnostic, requiresLogin, resolveRoute, resolveSection } from './routes.js';
+import { afterLoginHash, classCompletionGate, requiresFirstDiagnostic, resolveRoute, resolveSection } from './routes.js';
+import { accessDecision, safeReturnRoute, sessionVersion, signInHash } from './session.js';
 import {
   apiFetch,
   clearAuthSession,
@@ -10,6 +11,7 @@ import {
   logoutSession,
   onUnauthorized,
   setAuthSession,
+  updateSessionUser,
   verifyStoredSession,
 } from './auth.js';
 import {
@@ -18,7 +20,10 @@ import {
   openSignIn,
   redeemGitHubSession,
   renderPasswordReset,
-  renderSignInLanding,
+  renderSessionGate,
+  renderSignInPage,
+  signInPageOptions,
+  takeGitHubReturnRoute,
 } from './auth-ui.js';
 import {
   clearDeviceProgress,
@@ -37,8 +42,8 @@ import { CLASS_ROUTES, labClassId, loadFinishedClasses, renderLabClass } from '.
 import { classStepsFor } from './lab-class-curriculum.js';
 import { renderLessonWorkshop } from './lab-lesson.js';
 import { highlightElement, jumpToElement } from './anchors.js';
-import { DESTINATIONS, activatePanel, beginNavigation, initMenu, panelViewFor, parseHash } from './navigation.js';
-import { initMotion, slideTrack } from './motion.js';
+import { DESTINATIONS, activatePanel, applyAccessDecision, beginNavigation, initMenu, panelViewFor, parseHash } from './navigation.js';
+import { hideSkeleton, initMotion, showSkeleton, slideTrack } from './motion.js';
 import { renderAdminProgress } from './admin-progress.js';
 import { renderPrivacy, renderSettings } from './privacy.js';
 import {
@@ -167,27 +172,13 @@ function captureAccountLink() {
   history.replaceState(null, '', '#' + route);
 }
 
-const RETURN_KEY = 'bloco-lab-return-route';
-
-function rememberReturnRoute(route) {
-  try {
-    sessionStorage.setItem(RETURN_KEY, route);
-  } catch {
-    // The redirect back is a convenience; the page still works without it.
-  }
-}
-
-function takeReturnRoute() {
-  try {
-    const route = sessionStorage.getItem(RETURN_KEY);
-    sessionStorage.removeItem(RETURN_KEY);
-    return route;
-  } catch {
-    return null;
-  }
-}
-
-async function onVerified({ token, user }) {
+/**
+ * After sign-in (Goal 21, UX-07): the session is already set by the #entrar page (or installed here for GitHub).
+ * Open the validated return route, or the usual landing page, replacing the sign-in entry once.
+ */
+async function onVerified({ token, user }, target = null) {
+  if (getAuthToken() !== token || getCurrentUser() !== user) setAuthSession(token, user);
+  const active = sessionVersion();
   pendingAccountLink = null;
   dashboard = null;
   firstDiagnostic = null;
@@ -196,12 +187,12 @@ async function onVerified({ token, user }) {
   clearSavePromptDismissal();
   resetOnboardingDraft();
   resetDiagnosticAttempt();
-  setAuthSession(token, user);
   await Promise.all([initializeAccountProgress(user.id), refreshFirstDiagnostic()]);
-  if (!isAuthenticated()) return;
+  if (active !== sessionVersion() || !isAuthenticated()) return;
   setMenu(false);
   void refreshDashboard();
-  history.replaceState(null, '', afterLoginHash(takeReturnRoute(), firstDiagnostic?.status));
+  const to = safeReturnRoute(target) ?? afterLoginHash(null, firstDiagnostic?.status);
+  applyAccessDecision({ action: 'redirect', to });
   await render(true);
 }
 
@@ -235,14 +226,58 @@ function finishAccountDeletion() {
   void render(true);
 }
 
-onUnauthorized(() => {
+const PRIVATE_ROUTES = ['diagnostico-adaptativo', 'avaliacoes', 'configuracoes', 'painel'];
+
+/** Drops everything private the moment the session changes or is being checked again (UX-10). */
+function clearPrivateView() {
+  ++renderVersion;
+  cleanupHome?.();
+  cleanupHome = undefined;
+  cleanupClass?.();
+  cleanupClass = undefined;
+  cleanupFirstDiagnostic?.();
+  cleanupFirstDiagnostic = undefined;
+  trackKey = null;
   dashboard = null;
   firstDiagnostic = null;
+  finishedClasses = [];
   stopAccountProgress();
   resetOnboardingDraft();
   resetDiagnosticAttempt();
-  if (ready) render();
+  // Protected pages, and Home/Laboratory (Continue card, mission tallies), may show the previous account's data.
+  const route = currentRouteId();
+  if (PRIVATE_ROUTES.includes(route) || trackViewFor(route)) main.replaceChildren();
+  accountProgress.replaceChildren();
+}
+
+let displayedVersion = sessionVersion();
+window.addEventListener('blocklab:session', ({ detail: { state, version } }) => {
+  if (version !== displayedVersion || state === 'checking') {
+    displayedVersion = version;
+    clearPrivateView();
+  }
+  if (ready && state === 'checking' && accessDecision(currentRouteId()).action === 'wait') void render();
 });
+
+/** A 401 for the current session: back to sign-in, keeping this page as the return route when it is allowed (UX-09). */
+onUnauthorized(() => {
+  const to = accessDecision(currentRouteId()).to ?? signInHash('#' + currentRouteId());
+  applyAccessDecision({ action: 'redirect', to });
+  if (ready) void render(true);
+});
+
+async function restoreAccount(focusMain = true) {
+  const active = sessionVersion();
+  const user = await verifyStoredSession();
+  if (active !== sessionVersion() && !user) return; // onUnauthorized owns the 401 redirect
+  if (user) {
+    const restored = sessionVersion();
+    await Promise.all([initializeAccountProgress(user.id), refreshFirstDiagnostic()]);
+    if (restored !== sessionVersion()) return;
+    void refreshDashboard();
+  }
+  await render(focusMain);
+}
 
 function currentRouteId() {
   return resolveRoute(location.hash, LAB_ROUTES);
@@ -276,11 +311,12 @@ async function refreshDashboard() {
     updateChrome();
     return null;
   }
+  const started = sessionVersion();
   try {
     const res = await apiFetch(`/api/assessments/sessions/${user.learnerSessionId}/dashboard`);
     if (res.ok) {
       const updated = await res.json();
-      if (getCurrentUser()?.id !== user.id) return null;
+      if (getCurrentUser()?.id !== user.id || started !== sessionVersion()) return null;
       dashboard = updated;
       updateChrome();
       return dashboard;
@@ -313,7 +349,7 @@ async function completeMissionCallback(missionId) {
 function renderTopbarAuth() {
   if (!isAuthenticated()) {
     topbarAuth.innerHTML = `<button class="lab-button" type="button" id="topbar-login-btn">${message('signIn')}</button>`;
-    topbarAuth.querySelector('#topbar-login-btn').addEventListener('click', openSignIn);
+    topbarAuth.querySelector('#topbar-login-btn').addEventListener('click', () => openSignIn());
     return;
   }
 
@@ -327,14 +363,10 @@ function renderTopbarAuth() {
   topbarAuth.querySelector('#account-name').textContent = user.nickname;
 
   topbarAuth.querySelector('#topbar-logout-btn').addEventListener('click', async () => {
-    await logoutSession();
-    stopAccountProgress();
+    const to = await logoutSession(); // clears the local session before the request (UX-10)
     clearSavePromptDismissal();
-    resetOnboardingDraft();
-    resetDiagnosticAttempt();
-    dashboard = null;
-    firstDiagnostic = null;
-    history.replaceState(null, '', '#inicio');
+    if (!to) return; // a newer sign-in owns the page
+    applyAccessDecision({ action: 'redirect', to });
     await render(true);
   });
 }
@@ -500,21 +532,6 @@ function renderLaboratoryLanding(container = main) {
   updateLaboratoryProgress();
 }
 
-function renderLoginWall() {
-  main.innerHTML = `
-    <section class="learning-panel" aria-labelledby="section-title">
-      <h1 id="section-title">${message('loginWall.title')}</h1>
-      <p>${message('loginWall.body')}</p>
-      <div class="learning-actions">
-        <button class="button button-primary" type="button" id="wall-login">${message('signIn')}</button>
-        <a class="button button-secondary" href="#inicio">${message('home')}</a>
-      </div>
-    </section>
-  `;
-  main.querySelector('#wall-login').addEventListener('click', () => openSignIn({ view: 'signin' }));
-  void openSignIn({ view: 'signin' });
-}
-
 function renderDiagnosticLock() {
   main.innerHTML = `
     <dialog class="diagnostic-lock-dialog" role="alertdialog" aria-modal="true"
@@ -545,7 +562,7 @@ async function renderAssessmentRoute(diagnostic, loggedIn) {
         </div>
       </section>
     `;
-    main.querySelector('#assessment-login').addEventListener('click', openSignIn);
+    main.querySelector('#assessment-login').addEventListener('click', () => openSignIn());
     return;
   }
 
@@ -557,12 +574,13 @@ async function renderAssessmentRoute(diagnostic, loggedIn) {
   `;
   const mount = main.querySelector('#eval-mount');
   async function load() {
-    const status = document.createElement('p');
-    status.setAttribute('role', 'status');
-    status.textContent = message('assessmentLoading');
-    mount.replaceChildren(status);
+    mount.replaceChildren();
+    showSkeleton(mount, 'page');
     const updated = await refreshDashboard();
     if (!mount.isConnected) return;
+    hideSkeleton(mount);
+    const status = document.createElement('p');
+    status.setAttribute('role', 'status');
     if (!updated) {
       status.textContent = message('assessmentUnavailable');
       const retry = document.createElement('button');
@@ -634,6 +652,25 @@ async function render(focusMain = false) {
 
 async function renderRoute(focusMain, nav) {
   const version = ++renderVersion;
+  const action = applyAccessDecision(accessDecision(currentRouteId()));
+  if (action !== 'render') {
+    // AUTH says wait (skeleton), retry (offline) or restricted (403): the gate replaces the page (UX-09).
+    cleanupHome?.();
+    cleanupHome = undefined;
+    cleanupClass?.();
+    cleanupClass = undefined;
+    cleanupFirstDiagnostic?.();
+    cleanupFirstDiagnostic = undefined;
+    trackKey = null;
+    previousRoute = currentRouteId();
+    main.classList.remove('home-main');
+    updateChrome();
+    const heading = renderSessionGate(main, { action, showSkeleton, hideSkeleton, onRetry: () => restoreAccount() });
+    if (focusMain) heading?.focus({ preventScroll: true });
+    nav.complete();
+    return;
+  }
+  hideSkeleton(main);
   const requestedRoute = currentRouteId();
   const diagnosticHomeRoute = requestedRoute === 'diagnostico' || requestedRoute === 'primeiro-diagnostico';
   const trackView = trackViewFor(requestedRoute);
@@ -651,8 +688,7 @@ async function renderRoute(focusMain, nav) {
   main.classList.toggle('home-main', homeRoute);
   const loggedIn = isAuthenticated();
   updateChrome();
-  const loginGated = !loggedIn && requiresLogin(requestedRoute, LAB_ROUTES);
-  const diagnosticGatedRoute = loggedIn && !loginGated && requiresFirstDiagnostic(requestedRoute, LAB_ROUTES);
+  const diagnosticGatedRoute = loggedIn && requiresFirstDiagnostic(requestedRoute, LAB_ROUTES);
   if (diagnosticGatedRoute) {
     await refreshFirstDiagnostic();
     if (version !== renderVersion) return;
@@ -665,10 +701,7 @@ async function renderRoute(focusMain, nav) {
   }
   const diagnosticLocked = diagnosticGatedRoute && firstDiagnostic?.status !== 'completed';
   const completionGate = classCompletionGate(loggedIn, firstDiagnostic?.status);
-  const signInToSaveClass = () => {
-    rememberReturnRoute(`${requestedRoute}?step=finish`);
-    void openSignIn({ view: 'signin' });
-  };
+  const signInToSaveClass = () => openSignIn({ proximo: `#${requestedRoute}?step=finish` });
   let classCompletions = null;
   if (loggedIn && !diagnosticLocked && firstDiagnostic?.status === 'completed'
       && (homeRoute || ['laboratorio', ...CLASS_ROUTES].includes(requestedRoute))) {
@@ -677,11 +710,7 @@ async function renderRoute(focusMain, nav) {
   }
   finishedClasses = classCompletions ?? [];
 
-  if (!loginGated) takeReturnRoute();
-  if (loginGated) {
-    rememberReturnRoute(requestedRoute);
-    renderLoginWall();
-  } else if (diagnosticLocked) {
+  if (diagnosticLocked) {
     renderDiagnosticLock();
   } else if (homeRoute) {
     main.innerHTML = `
@@ -728,7 +757,8 @@ async function renderRoute(focusMain, nav) {
       onSignIn: signInToSaveClass,
     });
   } else if (requestedRoute === 'entrar') {
-    renderSignInLanding(main);
+    await renderSignInPage(main, signInPageOptions(location.hash));
+    if (version !== renderVersion) return;
   } else if (requestedRoute === 'redefinir-senha') {
     renderPasswordReset(main, pendingAccountLink?.token, onPasswordReset, pendingAccountLink?.completed);
   } else if (requestedRoute === 'painel') {
@@ -737,7 +767,7 @@ async function renderRoute(focusMain, nav) {
     void renderPrivacy(main);
   } else if (requestedRoute === 'configuracoes') {
     void renderSettings(main, finishAccountDeletion, (user) => {
-      setAuthSession(getAuthToken(), user);
+      updateSessionUser(user);
       renderTopbarAuth();
       main.querySelector('#new-password')?.dispatchEvent(new Event('input', { bubbles: true }));
     });
@@ -869,7 +899,8 @@ initMotion({ overlayRoutes: ['avaliacoes', 'diagnostico-adaptativo', 'configurac
 (async function init() {
   const githubReturn = location.hash === '#github-sign-in';
   let githubFailed = location.hash === '#github-sign-in-error';
-  if (githubReturn || githubFailed) history.replaceState(null, '', '#entrar');
+  const githubTarget = githubReturn || githubFailed ? takeGitHubReturnRoute() : null;
+  if (githubReturn || githubFailed) history.replaceState(null, '', signInHash(githubTarget));
   captureAccountLink();
   main.setAttribute('aria-busy', 'true');
   try {
@@ -894,17 +925,15 @@ initMotion({ overlayRoutes: ['avaliacoes', 'diagnostico-adaptativo', 'configurac
   }
   if (githubSession) {
     ready = true;
-    await onVerified(githubSession);
+    await onVerified(githubSession, githubTarget);
     main.removeAttribute('aria-busy');
     return;
   }
-  await verifyStoredSession();
-  if (isAuthenticated()) {
-    await Promise.all([initializeAccountProgress(getCurrentUser().id), refreshFirstDiagnostic()]);
-    void refreshDashboard();
+  if (githubFailed) {
+    const hash = signInHash(githubTarget);
+    history.replaceState(null, '', hash + (hash.includes('?') ? '&' : '?') + 'github=error');
   }
   ready = true;
-  await render();
+  await restoreAccount(false);
   main.removeAttribute('aria-busy');
-  if (githubFailed) openSignIn({ githubFailed: true });
 })();
