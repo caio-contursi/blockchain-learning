@@ -97,7 +97,6 @@ export function footerMarkup() {
     <div class="container rodape">
       <div class="footer-about">
         <p class="footer-logo"><span class="brand-mark" aria-hidden="true">${icon('layers')}</span><span>Block<span class="brand-lab">Lab</span></span></p>
-        <p class="footer-tagline">${message('footer.tagline')}</p>
       </div>
       <nav class="footer-group" aria-labelledby="footer-menu-title">
         <h2 id="footer-menu-title">${message('footer.menuTitle')}</h2>
