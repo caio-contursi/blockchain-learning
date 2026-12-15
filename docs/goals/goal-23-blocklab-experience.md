@@ -14,9 +14,9 @@
 - Goal 22: the hero image set changes to photographs, Career becomes the fourth menu item (menu order and slide: Home, Laboratory, Assessments, Career), and the nickname chip and Account settings button become one nickname button. The carousel behaviour and the footer structure stay.
 - One Goal 23 row in `docs/DECISIONS.md` names what it replaces, and the replaced rows become `Superseded by 23` (in part where only part is replaced). The row is written at close-out, after G4.
 
-## Open decisions (asked in the Operator's Needs you)
-- **D1, hero photos (UX-12):** the team cannot take photographs. The proposal is to use free-licence stock photos (Unsplash or Pexels licence), with credits recorded, or the Operator's own pictures. P7 waits for the answer.
-- **D2, account changes (ACC-14):** changing nickname and password already exists (`PATCH /api/account/profile`, `POST /api/account/password`). New: changing the optional email, and a profile photo (upload, replace, remove) stored in a new `V22` migration table. There is no new library; `SecurityConfig` changes only if the photo GET needs a rule. This touches login and security, so P3 waits for a yes.
+## Decisions (answered by the Operator on 2026-12-15)
+- **D1, hero photos (UX-12):** the team cannot take photographs. The proposal is to use free-licence stock photos (Unsplash or Pexels licence), with credits recorded, or the Operator's own pictures. **Answer (#1439): stock.**
+- **D2, account changes (ACC-14):** changing nickname and password already exists (`PATCH /api/account/profile`, `POST /api/account/password`). New: changing the optional email, and a profile photo (upload, replace, remove) stored in a new `V22` migration table. There is no new library; `SecurityConfig` changes only if the photo GET needs a rule. This touches login and security. **Answer (#1438): yes.**
 
 ## Plan (tasks; each is tested before it is handed off)
 - **G2 (Reviewer):** review this plan and the approved brief against `AGENTS.md`, the Accepted decisions and `docs/question-guide.md`.
