@@ -37,7 +37,7 @@ import {
 import { countLearningEvent } from './analytics.js';
 import { renderKnowledgeDiagnostic, resetDiagnosticAttempt } from './diagnostic.js';
 import { loadFirstDiagnostic } from './first-diagnostic.js';
-import { renderHome } from './home.js';
+import { renderFooter, renderHome } from './home.js';
 import { CLASS_ROUTES, labClassId, loadFinishedClasses, renderLabClass } from './lab-class.js';
 import { renderLessonWorkshop } from './lab-lesson.js';
 import { jumpToElement } from './anchors.js';
@@ -674,8 +674,15 @@ async function switchTrackPanel(route, slide = null) {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     await activatePanel(janela, vista, { slide: slide ? animateTrack : slideTrack });
   }
+  showHomeOnlySections(route);
   if (vista === 'inicio') landOnHomeSection(route);
   updateLaboratoryProgress();
+}
+
+/** Goal 23 (UX-15): "How it works" belongs to the Home landing view only, not to #diagnostico, its aliases or the Lab panel. */
+function showHomeOnlySections(route) {
+  const steps = main.querySelector('#como-funciona');
+  if (steps) steps.hidden = route !== 'inicio';
 }
 
 async function render(focusMain = false) {
@@ -794,6 +801,10 @@ async function renderRoute(focusMain, nav, slide = null) {
         }
       },
     });
+    showHomeOnlySections(requestedRoute);
+  } else if (requestedRoute === 'carreira') {
+    // Goal 23 (UX-16): an empty Career page between the shared header and footer, named for screen readers.
+    main.innerHTML = `<section class="career-page" aria-labelledby="career-title"><h1 class="sr-only" id="career-title">${message('menuCareer')}</h1></section>`;
   } else if (requestedRoute === 'comecar') {
     renderOnboardingQuiz(main, () => { location.hash = '#inicio'; });
   } else if (requestedRoute === 'aula-1') {
@@ -977,6 +988,7 @@ initMotion({ overlayRoutes: ['avaliacoes', 'diagnostico-adaptativo', 'configurac
     return;
   }
   preferences.innerHTML = renderPreferences();
+  renderFooter(); // UX-14: the translated footer on every first load, not only on Home.
   let githubSession;
   if (githubReturn) {
     try {

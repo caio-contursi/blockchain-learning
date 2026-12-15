@@ -11,6 +11,7 @@ export const DESTINATIONS = [
   { id: 'inicio', label: 'menuHome', icon: 'house' },
   { id: 'laboratorio', label: 'menuLaboratory', icon: 'layers' },
   { id: 'avaliacoes', label: 'menuAssessments', icon: 'brain' },
+  { id: 'carreira', label: 'menuCareer', icon: 'target' },
 ];
 
 /** Routes shown as a panel of Home's sliding track, and the panel they use. */
@@ -234,7 +235,7 @@ export function applyAccessDecision(decision, { replace = (hash) => globalThis.h
  * Wires the header menu button: aria-expanded/aria-controls, Escape closes and returns focus to the button,
  * picking an item closes it, and widening past the mobile breakpoint closes it and unlocks scrolling.
  */
-export function initMenu({ header, toggle, body, mobileQuery = '(width < 1280px)' }) {
+export function initMenu({ header, toggle, body, mobileQuery = '(width < 768px)' }) {
   toggle.setAttribute('aria-controls', body.id);
   const setOpen = (isOpen) => {
     header.classList.toggle('is-open', isOpen);

@@ -31,8 +31,11 @@ test('UX-03 Goal 22 G2: the menu slide lasts 500 ms with cubic-bezier(.22, 1, .3
   assert.equal(TIMINGS.menuSlideEasing, 'cubic-bezier(.22, 1, .36, 1)');
 });
 
-test('UX-03 menu slide direction follows the menu order Home, Laboratory, Assessments', () => {
-  assert.deepEqual(MENU_ORDER, ['inicio', 'laboratorio', 'avaliacoes']);
+test('UX-16 menu slide direction follows the menu order Home, Laboratory, Assessments, Career', () => {
+  assert.deepEqual(MENU_ORDER, ['inicio', 'laboratorio', 'avaliacoes', 'carreira']);
+  assert.equal(menuSlideDirection('avaliacoes', 'carreira'), 'right', 'Assessments -> Career');
+  assert.equal(menuSlideDirection('inicio', 'carreira'), 'right', 'Home -> Career');
+  assert.equal(menuSlideDirection('carreira', 'laboratorio'), 'left', 'Career -> Laboratory');
   assert.equal(menuSlideDirection('inicio', 'laboratorio'), 'right', 'Home -> Laboratory');
   assert.equal(menuSlideDirection('laboratorio', 'avaliacoes'), 'right', 'Laboratory -> Assessments');
   assert.equal(menuSlideDirection('inicio', 'avaliacoes'), 'right', 'Home -> Assessments');

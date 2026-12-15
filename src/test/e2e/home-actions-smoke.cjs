@@ -89,10 +89,10 @@ async function check(browser, locale, name, setup, expected) {
       await check(browser, locale, 'BIZ-02 signed in, profile only', { token: profileOnly.token, progress: { onboarding: profile, lessons: {} } }, { retake: true, continue: false });
 
       const learning = await account(); accounts.push(learning);
-      await check(browser, locale, 'BIZ-02 signed in, learning only', { token: learning.token, progress: { onboarding: null, lessons: { 'lesson-1': 'started' } } }, { retake: false, continue: true });
+      await check(browser, locale, 'BIZ-02 signed in, learning only (Goal 23: no Continue)', { token: learning.token, progress: { onboarding: null, lessons: { 'lesson-1': 'started' } } }, { retake: false, continue: false });
 
       const both = await account(); accounts.push(both);
-      const signedIn = await check(browser, locale, 'BIZ-02 signed in, both', { token: both.token, progress: guestBoth }, { retake: true, continue: true, keepOpen: true });
+      const signedIn = await check(browser, locale, 'BIZ-02 signed in, both', { token: both.token, progress: guestBoth }, { retake: true, continue: false, keepOpen: true });
       // Sign out in the same browser: both actions disappear.
       await signedIn.page.evaluate((key) => localStorage.removeItem(key), TOKEN_KEY);
       await signedIn.page.reload();
