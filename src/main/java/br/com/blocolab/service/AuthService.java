@@ -364,10 +364,39 @@ public class AuthService {
         if (!nicknameLower.equals(user.getNicknameLower()) && adminAccess.nicknames().contains(nicknameLower)) {
             return new ProfileUpdate(null, new FieldError("nickname", List.of("nickname.reserved")));
         }
+        // An env-listed Admin keeps the nickname the role is tied to; only its letter case may change.
+        if (!nicknameLower.equals(user.getNicknameLower()) && adminAccess.isAdmin(user)) {
+            return new ProfileUpdate(null, new FieldError("nickname", List.of("nickname.adminLocked")));
+        }
         // The unique index arbitrates concurrent claims, including new registrations.
         jdbc.update("update app_users set full_name = ?, nickname = ?, nickname_lower = ? where id = ?",
                 name.isEmpty() ? null : name, nickname, nicknameLower, userId);
         return new ProfileUpdate(new UserProfileDto(userId, user.getEmail(), name.isEmpty() ? null : name, nickname,
+                user.getLearnerSessionId(), adminAccess.roleOf(user)), null);
+    }
+
+    /**
+     * Sets, changes or clears the optional email (Goal 23, ACC-14). The current password is required.
+     * A blank email is stored as NULL. A new address needs email sign-in to be enabled, as at sign-up.
+     */
+    @Transactional
+    public ProfileUpdate changeEmail(UUID userId, String authorization, String currentPassword, String submittedEmail) {
+        AppUserEntity user = lockAccountSession(userId, authorization);
+        if (user.getPasswordHash() == null || !PasswordPolicy.fitsBcrypt(currentPassword)
+                || !passwords.matches(currentPassword, user.getPasswordHash())) {
+            return new ProfileUpdate(null, new FieldError("currentPassword", List.of("password.incorrectCurrent")));
+        }
+        String email = normalizeEmail(submittedEmail);
+        if (!email.isEmpty()) {
+            if (!features.emailLoginEnabled()) return new ProfileUpdate(null, new FieldError("email", List.of("email.disabled")));
+            if (!validEmail(email)) return new ProfileUpdate(null, new FieldError("email", List.of("email.invalid")));
+        }
+        String stored = email.isEmpty() ? null : email;
+        // The unique index on email_lower arbitrates concurrent claims.
+        jdbc.update("update app_users set email = ?, email_lower = ? where id = ?", stored, stored, userId);
+        // A reset link sent to the old address must not work any more.
+        accountTokens.invalidateOutstanding(userId, RESET_PASSWORD, Instant.now());
+        return new ProfileUpdate(new UserProfileDto(userId, stored, user.getFullName(), user.getNickname(),
                 user.getLearnerSessionId(), adminAccess.roleOf(user)), null);
     }
 

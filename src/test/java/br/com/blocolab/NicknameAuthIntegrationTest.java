@@ -17,6 +17,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -204,6 +205,22 @@ class NicknameAuthIntegrationTest {
                 """, UUID.fromString(admin.path("user").path("id").asText())))
                 .containsEntry("entity_id", student.path("user").path("id").asText())
                 .containsEntry("details", null);
+    }
+
+    // Covers: ACC-14 (with email sign-in off, a new email is refused and a blank one is stored as NULL)
+    @Test
+    void acc14EmailSignInOffRefusesANewEmailButClearsToNull() throws Exception {
+        String nickname = "semmail_" + UUID.randomUUID().toString().substring(0, 6);
+        register(nickname);
+        String token = "Bearer " + login(nickname, PASSWORD).path("token").asText();
+        mvc.perform(patch("/api/account/email").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("currentPassword", PASSWORD, "email", nickname + "@example.test"))))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.rules[0]").value("email.disabled"));
+        mvc.perform(patch("/api/account/email").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("currentPassword", PASSWORD, "email", ""))))
+                .andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("select count(*) from app_users where nickname_lower = ? and email is null and email_lower is null",
+                Integer.class, nickname)).isEqualTo(1);
     }
 
     private JsonNode login(String nickname, String password) throws Exception {
