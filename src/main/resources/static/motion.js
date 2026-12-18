@@ -281,7 +281,7 @@ export const slideTrack = createTrackSlider();
 // Menu slide (Goal 22 G2)
 
 /** The menu order. Going right in it, the new page comes in from the right and the old one leaves to the left. */
-export const MENU_ORDER = Object.freeze(['inicio', 'laboratorio', 'avaliacoes']);
+export const MENU_ORDER = Object.freeze(['inicio', 'laboratorio', 'avaliacoes', 'carreira']);
 
 /**
  * Direction of the slide between two menu sections: 'right', 'left', or null (instant). Null when either side is not
