@@ -1411,3 +1411,70 @@ dialog.auth-modal::backdrop {
 .diagnostic-review-item dd {
   margin: 0;
 }
+
+/* ---- Goal 23 (ACC-14): the profile page ---- */
+.profile-page-header {
+  display: grid;
+  gap: .35rem;
+}
+
+.profile-photo-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1.25rem;
+}
+
+.profile-photo-frame {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 6rem;
+  height: 6rem;
+  overflow: hidden;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  background: var(--accent-soft);
+}
+
+.profile-photo-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.profile-photo-initial {
+  color: var(--accent-ink);
+  font-size: 2.4rem;
+  font-weight: 750;
+}
+
+.profile-photo-controls {
+  display: grid;
+  flex: 1 1 16rem;
+  gap: .45rem;
+  min-width: 0;
+}
+
+.profile-photo-controls p {
+  margin: 0;
+}
+
+.profile-photo-pick {
+  cursor: pointer;
+}
+
+.profile-photo-pick:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.profile-photo-pick:has(input:disabled) {
+  opacity: .6;
+  cursor: default;
+}
+
+.profile-photo [data-photo-error]:empty,
+.profile-photo [data-photo-status]:empty {
+  display: none;
+}

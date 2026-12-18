@@ -911,7 +911,8 @@
         "characters": "Use letters A–Z, numbers, underscores or hyphens.",
         "reserved": "That nickname is reserved.",
         "taken": "That nickname is already in use.",
-        "rateLimited": "Too many nickname checks. Try again in a minute."
+        "rateLimited": "Too many nickname checks. Try again in a minute.",
+        "adminLocked": "This Admin nickname is fixed. You can change only its capital letters."
       },
       "password": {
         "minLength": "Use at least 10 characters.",
@@ -1024,6 +1025,9 @@
     "email": "Email (optional)",
     "emailHint": "Used to recover your password. You can leave it empty.",
     "emailRemoved": "Your email was removed.",
+    "emailTitle": "Email",
+    "saveEmail": "Save email",
+    "emailSaved": "Your email was saved.",
     "emailUnavailable": "We couldn’t use that email. Try a different one.",
     "profileSaveError": "Your profile could not be saved. Try again.",
     "photoTitle": "Profile photo",

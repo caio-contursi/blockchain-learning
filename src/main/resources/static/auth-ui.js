@@ -217,7 +217,9 @@ export function bindForm(form, onSubmit, { validate } = {}) {
 
 export function bindNickname(form, { dialog, ownNickname = () => '' } = {}) {
   const input = form.elements.nickname;
-  const status = form.querySelector('#' + input.getAttribute('aria-describedby'));
+  // The field may also be described by a hint (Goal 23 profile); the live feedback is the role="status" one.
+  const described = (input.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean).map((id) => form.querySelector('#' + id));
+  const status = described.find((element) => element?.getAttribute('role') === 'status') ?? described[0];
   let timer;
   let activeRequest;
   let checkedNickname = null;

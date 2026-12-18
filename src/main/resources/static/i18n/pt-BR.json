@@ -911,7 +911,8 @@
         "characters": "Use letras de A a Z, números, sublinhados ou hífens.",
         "reserved": "Esse apelido é reservado.",
         "taken": "Esse apelido já está em uso.",
-        "rateLimited": "Muitas consultas de apelido. Tente novamente em um minuto."
+        "rateLimited": "Muitas consultas de apelido. Tente novamente em um minuto.",
+        "adminLocked": "Este apelido de Admin é fixo. Você só pode mudar as letras maiúsculas e minúsculas."
       },
       "password": {
         "minLength": "Use pelo menos 10 caracteres.",
@@ -1024,6 +1025,9 @@
     "email": "E-mail (opcional)",
     "emailHint": "Serve para recuperar sua senha. Você pode deixar em branco.",
     "emailRemoved": "Seu e-mail foi removido.",
+    "emailTitle": "E-mail",
+    "saveEmail": "Salvar e-mail",
+    "emailSaved": "Seu e-mail foi salvo.",
     "emailUnavailable": "Não foi possível usar esse e-mail. Tente outro.",
     "profileSaveError": "Não foi possível salvar seu perfil. Tente novamente.",
     "photoTitle": "Foto de perfil",

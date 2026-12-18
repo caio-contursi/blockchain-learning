@@ -400,13 +400,21 @@ async function completeMissionCallback(missionId) {
 }
 
 function renderTopbarAuth() {
+  const user = isAuthenticated() ? getCurrentUser() : null;
+  // Goal 23: rebuild only when the account, nickname or language changes, so a focused header button keeps focus.
+  const key = `${user?.id ?? 'guest'}:${user?.nickname ?? ''}:${document.documentElement.lang}`;
+  if (topbarAuth.dataset.key === key && topbarAuth.firstElementChild) {
+    const link = topbarAuth.querySelector('#account-name');
+    if (link && currentRouteId() === 'configuracoes') link.setAttribute('aria-current', 'page');
+    else link?.removeAttribute('aria-current');
+    return;
+  }
+  topbarAuth.dataset.key = key;
   if (!isAuthenticated()) {
     topbarAuth.innerHTML = `<button class="lab-button" type="button" id="topbar-login-btn">${steadyLabel('signIn')}</button>`;
     topbarAuth.querySelector('#topbar-login-btn').addEventListener('click', () => openSignIn());
     return;
   }
-
-  const user = getCurrentUser();
 
   topbarAuth.innerHTML = `
     <a class="user-chip" id="account-name" href="#configuracoes"></a>
@@ -483,7 +491,7 @@ function updateChrome() {
     entrar: 'signIn',
     'redefinir-senha': 'auth.resetTitle',
     privacidade: 'privacy',
-    configuracoes: 'settings',
+    configuracoes: 'accountSettings.pageTitle',
     painel: 'adminProgress.title',
   };
   const section = SECTION_MENUS.find((menu) => menu.id === activeSection);
