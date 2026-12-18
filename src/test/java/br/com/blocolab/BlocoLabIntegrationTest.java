@@ -677,6 +677,39 @@ class BlocoLabIntegrationTest {
     }
 
     @Test
+    void asm07RunStartedBeforeGoal23KeepsFortyQuestionsAndAnotherAccountSeesNoReview() throws Exception {
+        String base = "/api/assessments/first-diagnostic";
+        AuthResponse owner = registerAndConfirm("legacy-diagnostic-" + UUID.randomUUID() + "@example.test");
+        DiagnosticState state = diagnosticState(mockMvc.perform(post(base).locale(Locale.ENGLISH)
+                .header(HttpHeaders.AUTHORIZATION, bearer(owner))));
+        // Turn the new run into one started before Goal 23: 40 questions and no stored pool.
+        jdbc.update("update assessment_runs set total_questions = 40, candidate_pool_json = null where id = ?", state.runId());
+        state = diagnosticState(mockMvc.perform(get(base + "/current").locale(Locale.ENGLISH)
+                .header(HttpHeaders.AUTHORIZATION, bearer(owner))));
+        var counts = new HashMap<String, Integer>();
+        for (int index = 0; index < 14; index++) {
+            assertThat(state.status()).isEqualTo("in_progress");
+            assertThat(state.totalQuestions()).isEqualTo(40);
+            counts.merge(state.question().conceptId(), 1, Integer::sum);
+            int correct = jdbc.queryForObject("select correct_index from adaptive_questions where id = ?",
+                    Integer.class, state.question().id());
+            state = diagnosticState(mockMvc.perform(post(base + "/answer").locale(Locale.ENGLISH)
+                    .header(HttpHeaders.AUTHORIZATION, bearer(owner)).contentType(MediaType.APPLICATION_JSON)
+                    .content(json.writeValueAsString(new Answer(state.question().id(), correct, 5000L, 0, null))))
+                    .andExpect(jsonPath("$.review").doesNotExist()));
+        }
+        assertThat(state.answeredCount()).isEqualTo(14);
+        assertThat(state.status()).isEqualTo("in_progress");
+        assertThat(counts.values().stream().mapToInt(Integer::intValue).max().orElseThrow()).isGreaterThan(2);
+
+        AuthResponse other = registerAndConfirm("other-diagnostic-" + UUID.randomUUID() + "@example.test");
+        mockMvc.perform(get(base + "/current").header(HttpHeaders.AUTHORIZATION, bearer(other)))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get(base + "/current")).andExpect(status().isUnauthorized());
+    }
+
+    // Covers: ASM-07, ASM-08 (12 questions from a stored 40-item pool; answer key only once completed)
+    @Test
     void shouldResumeAndCompleteTheFirstDiagnosticThroughAuthenticatedApi() throws Exception {
         String base = "/api/assessments/first-diagnostic";
         String email = "first-diagnostic-" + UUID.randomUUID() + "@example.test";
@@ -697,18 +730,23 @@ class BlocoLabIntegrationTest {
         assertThat(diagnosticState(mockMvc.perform(post(base).locale(Locale.ENGLISH)
                 .header(HttpHeaders.AUTHORIZATION, bearer(owner))))).isEqualTo(state);
         assertThat(countRows("assessment_runs", "session_id", session)).isEqualTo(1);
+        List<String> pool = json.readValue(jdbc.queryForObject(
+                "select candidate_pool_json from assessment_runs where id = ?", String.class, runId),
+                new com.fasterxml.jackson.core.type.TypeReference<List<String>>() {});
+        assertThat(pool).hasSize(40).doesNotHaveDuplicates().contains(state.question().id());
 
         var seen = new HashSet<String>();
         var counts = new HashMap<String, Integer>();
         String lastRequest = null;
         AuthResponse login = owner;
-        for (int index = 0; index < 40; index++) {
+        for (int index = 0; index < 12; index++) {
             var item = state.question();
             assertThat(state.status()).isEqualTo("in_progress");
             assertThat(state.answeredCount()).isEqualTo(index);
-            assertThat(state.totalQuestions()).isEqualTo(40);
+            assertThat(state.totalQuestions()).isEqualTo(12);
             assertThat(state.review()).isNull();
             assertThat(seen.add(item.id())).isTrue();
+            assertThat(pool).contains(item.id());
             counts.merge(item.conceptId(), 1, Integer::sum);
             int correct = jdbc.queryForObject("select correct_index from adaptive_questions where id = ?",
                     Integer.class, item.id());
@@ -717,7 +755,7 @@ class BlocoLabIntegrationTest {
             var response = mockMvc.perform(post(base + "/answer").locale(Locale.ENGLISH)
                     .header(HttpHeaders.AUTHORIZATION, bearer(login)).contentType(MediaType.APPLICATION_JSON)
                     .content(lastRequest));
-            if (index < 39) {
+            if (index < 11) {
                 response.andExpect(jsonPath("$.question.correctIndex").doesNotExist())
                         .andExpect(jsonPath("$.question.explanation").doesNotExist())
                         .andExpect(jsonPath("$.review").doesNotExist())
@@ -759,7 +797,7 @@ class BlocoLabIntegrationTest {
         }
         assertThat(state.runId()).isEqualTo(runId);
         assertThat(state.status()).isEqualTo("completed");
-        assertThat(state.answeredCount()).isEqualTo(40);
+        assertThat(state.answeredCount()).isEqualTo(12);
         assertThat(state.question()).isNull();
         assertThat(state.report().topics()).hasSize(6).allSatisfy(topic -> {
             assertThat(topic.level()).isBetween(1, 5);
@@ -768,29 +806,29 @@ class BlocoLabIntegrationTest {
         assertThat(state.report().strengths()).hasSize(2).doesNotContainAnyElementsOf(state.report().gaps());
         assertThat(state.report().gaps()).hasSize(2).startsWith(state.report().recommendedConceptId());
         assertThat(state.report().misconceptions()).hasSizeBetween(1, 3);
-        assertThat(state.report().narrative().en()).contains("20 of 40");
-        assertThat(state.report().narrative().ptBr()).contains("20 de 40");
+        assertThat(state.report().narrative().en()).contains("6 of 12");
+        assertThat(state.report().narrative().ptBr()).contains("6 de 12");
         var storedReport = jdbc.queryForObject("select per_topic_results_json from assessment_runs where id = ?",
                 String.class, runId);
         assertThat(json.readValue(storedReport, FirstDiagnosticReport.class)).isEqualTo(state.report());
-        assertThat(state.review()).hasSize(40).allSatisfy(item -> {
+        assertThat(state.review()).hasSize(12).allSatisfy(item -> {
             assertThat(item.correctIndex()).isBetween(0, 3);
             assertThat(item.explanation()).isNotBlank();
         });
-        assertThat(counts).hasSize(6).allSatisfy((topic, count) -> assertThat(count).isBetween(6, 8));
+        assertThat(counts).hasSize(6).allSatisfy((topic, count) -> assertThat(count).isEqualTo(2));
         assertThat(diagnosticState(mockMvc.perform(post(base).locale(Locale.ENGLISH)
                 .header(HttpHeaders.AUTHORIZATION, bearer(login))))).isEqualTo(state);
         mockMvc.perform(post(base + "/answer").header(HttpHeaders.AUTHORIZATION, bearer(login))
                         .contentType(MediaType.APPLICATION_JSON).content(lastRequest))
                 .andExpect(status().isConflict());
-        assertThat(countRows("assessment_item_telemetry", "run_id", runId)).isEqualTo(40);
+        assertThat(countRows("assessment_item_telemetry", "run_id", runId)).isEqualTo(12);
         assertThat(jdbc.queryForObject("select count(*) from ai_item_decisions where run_id = ? and chosen_by = 'STATS'",
-                Integer.class, runId)).isEqualTo(40);
+                Integer.class, runId)).isEqualTo(12);
         assertThat(jdbc.queryForList("select chosen_id from ai_item_decisions where run_id = ? order by position",
                 String.class, runId)).containsExactlyElementsOf(
                         state.review().stream().map(item -> item.question().id()).toList());
         assertThat(jdbc.queryForObject("select sum(correct_count) from learner_concept_mastery where session_id = ?",
-                Integer.class, session)).isEqualTo(20);
+                Integer.class, session)).isEqualTo(6);
 
         itemRecalibration.recalibrate();
         String firstItem = state.review().getFirst().question().id();

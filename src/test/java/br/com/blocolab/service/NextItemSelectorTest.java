@@ -50,6 +50,45 @@ class NextItemSelectorTest {
         }
     }
 
+    // Covers: ASM-07
+    @Test
+    void asm07NewRunTakesTwelveDistinctItemsTwoPerTopicFromAPoolOfForty() {
+        List<AdaptiveQuestionEntity> bank = bank();
+        for (int seed = 0; seed < 12; seed++) {
+            var random = new Random(seed);
+            var pool = NextItemSelector.buildPool(bank, random);
+            assertThat(pool).hasSize(NextItemSelector.POOL_SIZE).doesNotHaveDuplicates()
+                    .allSatisfy(item -> assertThat(item.getStatus()).isEqualTo("ACTIVE"));
+            var byTopic = new HashMap<String, List<AdaptiveQuestionEntity>>();
+            pool.forEach(item -> byTopic.computeIfAbsent(item.getConceptId(), key -> new ArrayList<>()).add(item));
+            assertThat(byTopic).containsOnlyKeys(NextItemSelector.TOPICS).allSatisfy((topic, items) -> {
+                assertThat(items).hasSizeBetween(6, 7);
+                assertThat(items).anySatisfy(item -> assertThat(item.getDifficultyLevel()).isBetween(2, 3));
+                assertThat(items.stream().map(AdaptiveQuestionEntity::getDifficultyLevel).distinct().count())
+                        .isGreaterThanOrEqualTo(3);
+            });
+            Map<String, Integer> counts = new HashMap<>();
+            Set<String> used = new HashSet<>();
+            List<Observation> answers = new ArrayList<>();
+            for (int position = 0; position < NextItemSelector.QUESTION_COUNT; position++) {
+                var selection = NextItemSelector.select(NextItemSelector.Rules.SHORT, pool, counts, used,
+                        AbilityEstimator.estimateProfile(answers), random).orElseThrow();
+                var pick = selection.defaultPick();
+                if (position == 0) assertThat(pick.getDifficultyLevel()).isBetween(2, 3);
+                assertThat(pool).contains(pick);
+                assertThat(used.add(pick.getId())).isTrue();
+                counts.merge(pick.getConceptId(), 1, Integer::sum);
+                answers.add(new Observation(pick.getConceptId(), pick.getDiscriminationA(), pick.getDifficultyB(),
+                        pick.getGuessingC(), random.nextBoolean()));
+            }
+            assertThat(counts).hasSize(6).allSatisfy((topic, count) -> assertThat(count).isEqualTo(2));
+            assertThat(NextItemSelector.select(NextItemSelector.Rules.SHORT, pool, counts, used,
+                    AbilityEstimator.estimateProfile(answers), random)).as("no question 13").isEmpty();
+        }
+        assertThat(NextItemSelector.Rules.forRun(40)).isEqualTo(NextItemSelector.Rules.LEGACY);
+        assertThat(NextItemSelector.Rules.forRun(12)).isEqualTo(NextItemSelector.Rules.SHORT);
+    }
+
     @Test
     void highestUncertaintyWinsAndItemsAreRankedNearAbility() {
         List<AdaptiveQuestionEntity> bank = bank();

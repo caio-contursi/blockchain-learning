@@ -32,7 +32,7 @@ class FirstDiagnosticSimulationTest {
                 var counts = new HashMap<String, Integer>();
                 var used = new HashSet<String>();
                 var observations = new ArrayList<Observation>();
-                for (int position = 0; position < NextItemSelector.QUESTION_COUNT; position++) {
+                for (int position = 0; position < NextItemSelector.LEGACY_QUESTION_COUNT; position++) {
                     var selection = NextItemSelector.select(bank, counts, used,
                             AbilityEstimator.estimateProfile(observations), random).orElseThrow();
                     AdaptiveQuestionEntity item = selection.defaultPick();

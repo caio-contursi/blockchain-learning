@@ -17,6 +17,7 @@ import br.com.blocolab.service.AiItemAdvisor.AnswerSignal;
 import br.com.blocolab.service.AiItemAdvisor.Decision;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -33,6 +34,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
@@ -133,7 +135,8 @@ public class FirstDiagnosticService {
                 decision = cached.orElseThrow();
                 source = "prefetched";
             } else {
-                var selection = select(questions, AbilityEstimator.estimateProfile(prior), bank.findByStatusAndClassTestFalse("ACTIVE"));
+                var selection = select(rules(run), pool(run), questions, AbilityEstimator.estimateProfile(prior),
+                        bank.findByStatusAndClassTestFalse("ACTIVE"));
                 next = assessments.fromEntity(selection.defaultPick());
                 decision = AiItemAdvisor.statisticalPick(selection, cached.isPresent() ? "item_inactive" : "prefetch_unavailable");
                 source = "synchronous";
@@ -151,7 +154,10 @@ public class FirstDiagnosticService {
 
     private AssessmentRunEntity newRun(UUID sessionId) {
         assessments.ensureSessionAndMasteryInitialized(sessionId);
-        var selection = select(List.of(), AbilityEstimator.estimateProfile(List.of()), bank.findByStatusAndClassTestFalse("ACTIVE"));
+        List<AdaptiveQuestionEntity> active = bank.findByStatusAndClassTestFalse("ACTIVE");
+        Set<String> pool = NextItemSelector.buildPool(active, ThreadLocalRandom.current()).stream()
+                .map(AdaptiveQuestionEntity::getId).collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+        var selection = select(NextItemSelector.Rules.SHORT, pool, List.of(), AbilityEstimator.estimateProfile(List.of()), active);
         GeneratedQuestionItem first = assessments.fromEntity(selection.defaultPick());
         var run = new AssessmentRunEntity();
         run.setId(UUID.randomUUID());
@@ -160,6 +166,7 @@ public class FirstDiagnosticService {
         run.setTargetLevel(first.difficultyLevel());
         run.setStatus(IN_PROGRESS);
         run.setTotalQuestions(NextItemSelector.QUESTION_COUNT);
+        run.setCandidatePoolJson(writePool(pool));
         run.setQuestionsJson(assessments.writeQuestionsJson(List.of(first)));
         run.setLevelBefore(1);
         run.setLevelAfter(1);
@@ -190,6 +197,8 @@ public class FirstDiagnosticService {
         if (!awaitsCompletion(run) || questions.size() == run.getTotalQuestions()) return;
         List<GeneratedQuestionItem> served = List.copyOf(questions);
         GeneratedQuestionItem current = served.getLast();
+        NextItemSelector.Rules rules = rules(run);
+        Set<String> pool = pool(run);
         prefetch.schedule(run.getId(), current.id(), () -> {
             List<AssessmentItemTelemetryEntity> answers = history.get();
             return new ForecastInput(observations(served, answers),
@@ -198,18 +207,54 @@ public class FirstDiagnosticService {
             var evidence = new ArrayList<>(input.observations());
             evidence.add(AssessmentAbilityHistory.observation(current, correct));
             var profile = AbilityEstimator.estimateProfile(evidence);
-            return advisor.advise(select(served, profile, input.activeItems()), profile, input.signals());
+            return advisor.advise(select(rules, pool, served, profile, input.activeItems()), profile, input.signals());
         });
     }
 
     private record ForecastInput(List<AbilityEstimator.Observation> observations, List<AnswerSignal> signals,
                                  List<AdaptiveQuestionEntity> activeItems) {}
 
-    private NextItemSelector.Selection select(List<GeneratedQuestionItem> served, AbilityEstimator.Profile ability,
+    /**
+     * Picks the next item under the run's own rules. A run with a stored pool draws only from it; if
+     * retired items leave the pool short, the pick falls back to the whole active bank.
+     */
+    private NextItemSelector.Selection select(NextItemSelector.Rules rules, Set<String> pool,
+                                             List<GeneratedQuestionItem> served, AbilityEstimator.Profile ability,
                                              List<AdaptiveQuestionEntity> activeItems) {
         var counts = served.stream().collect(Collectors.toMap(GeneratedQuestionItem::conceptId, item -> 1, Integer::sum));
         var used = served.stream().map(GeneratedQuestionItem::id).collect(Collectors.toSet());
-        return NextItemSelector.select(activeItems, counts, used, ability, ThreadLocalRandom.current()).orElseThrow();
+        if (pool != null) {
+            var pooled = activeItems.stream().filter(item -> pool.contains(item.getId())).toList();
+            try {
+                return NextItemSelector.select(rules, pooled, counts, used, ability, ThreadLocalRandom.current()).orElseThrow();
+            } catch (IllegalStateException exception) {
+                LOGGER.warn("first_diagnostic_pool_short fallback=bank reason={}", exception.getMessage());
+            }
+        }
+        return NextItemSelector.select(rules, activeItems, counts, used, ability, ThreadLocalRandom.current()).orElseThrow();
+    }
+
+    private static NextItemSelector.Rules rules(AssessmentRunEntity run) {
+        return NextItemSelector.Rules.forRun(run.getTotalQuestions());
+    }
+
+    /** The run's candidate IDs, or null for a run started before Goal 23. */
+    private Set<String> pool(AssessmentRunEntity run) {
+        String stored = run.getCandidatePoolJson();
+        if (stored == null) return null;
+        try {
+            return Set.copyOf(json.readValue(stored, new TypeReference<List<String>>() {}));
+        } catch (JsonProcessingException exception) {
+            throw new IllegalStateException("Unable to read the first diagnostic pool", exception);
+        }
+    }
+
+    private String writePool(Set<String> pool) {
+        try {
+            return json.writeValueAsString(List.copyOf(pool));
+        } catch (JsonProcessingException exception) {
+            throw new IllegalStateException("Unable to save the first diagnostic pool", exception);
+        }
     }
 
     private List<AbilityEstimator.Observation> observations(
