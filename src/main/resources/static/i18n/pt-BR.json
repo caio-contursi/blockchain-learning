@@ -293,7 +293,7 @@
     "title": "Primeiro diagnóstico",
     "welcome": "Boas-vindas ao seu primeiro diagnóstico",
     "overview": "São 12 perguntas e cerca de 5 minutos. Você pode pausar a qualquer momento e continuar de onde parou.",
-    "consent": "O BlockLab guarda suas respostas, o tempo de resposta, as trocas de alternativa e seu grau de confiança para estimar seu nível e melhorar as perguntas. A IA opcional recebe apenas dados anonimizados. As estatísticas agregadas das perguntas permanecem após a exclusão da conta porque não identificam você.",
+    "consent": "O BlockLab guarda suas respostas, o tempo de resposta e as trocas de alternativa para estimar seu nível e melhorar as perguntas. A IA opcional recebe apenas dados anonimizados. As estatísticas agregadas das perguntas permanecem após a exclusão da conta porque não identificam você.",
     "start": "Iniciar diagnóstico",
     "later": "Agora não",
     "resume": "Continuar diagnóstico",

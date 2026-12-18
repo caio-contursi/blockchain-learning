@@ -8,7 +8,7 @@ const copy = (key, values) => message(`firstDiagnostic.${key}`, values);
 
 export async function loadFirstDiagnostic(signal) {
   const response = await request('/current', { signal });
-  if (response.status === 404) return { status: 'not_started', answeredCount: 0, totalQuestions: 40 };
+  if (response.status === 404) return { status: 'not_started', answeredCount: 0, totalQuestions: 12 };
   return readState(response);
 }
 

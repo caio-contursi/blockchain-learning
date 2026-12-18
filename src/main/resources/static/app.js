@@ -1,6 +1,7 @@
 import { icon } from './icons.js';
 import { initExplanations } from './explain.js';
-import { afterLoginHash, classCompletionGate, requiresFirstDiagnostic, resolveRoute, resolveSection } from './routes.js';
+import { afterLoginHash, classCompletionGate, REVIEW_ROUTE, requiresFirstDiagnostic, resolveRoute, resolveSection } from './routes.js';
+import { renderFirstDiagnosticReview } from './first-diagnostic-review.js';
 import { accessDecision, safeReturnRoute, sessionVersion, signInHash } from './session.js';
 import {
   apiFetch,
@@ -230,7 +231,7 @@ function finishAccountDeletion() {
   void render(true);
 }
 
-const PRIVATE_ROUTES = ['diagnostico-adaptativo', 'avaliacoes', 'configuracoes', 'painel'];
+const PRIVATE_ROUTES = ['diagnostico-adaptativo', 'avaliacoes', 'configuracoes', 'painel', REVIEW_ROUTE];
 
 /** Drops everything private the moment the session changes or is being checked again (UX-10). */
 function clearPrivateView() {
@@ -408,11 +409,15 @@ function renderTopbarAuth() {
   const user = getCurrentUser();
 
   topbarAuth.innerHTML = `
-    <span class="user-chip" id="account-name"></span>
-    <a class="button button-secondary" href="#configuracoes">${steadyLabel('settings')}</a>
+    <a class="user-chip" id="account-name" href="#configuracoes"></a>
     <button class="lab-button lab-button-quiet" type="button" id="topbar-logout-btn">${icon('logout')} ${steadyLabel('logout')}</button>
   `;
-  topbarAuth.querySelector('#account-name').textContent = user.nickname;
+  // Goal 23 (ACC-14): one nickname button opens the profile; its name starts with the nickname shown (WCAG 2.5.3).
+  const profileLink = topbarAuth.querySelector('#account-name');
+  profileLink.textContent = user.nickname;
+  profileLink.setAttribute('aria-label', `${user.nickname}: ${message('accountSettings.pageTitle')}`);
+  profileLink.title = message('accountSettings.openProfile', { nickname: user.nickname });
+  if (currentRouteId() === 'configuracoes') profileLink.setAttribute('aria-current', 'page');
 
   topbarAuth.querySelector('#topbar-logout-btn').addEventListener('click', async () => {
     const to = await logoutSession(); // clears the local session before the request (UX-10)
@@ -473,6 +478,7 @@ function updateChrome() {
     'aula-1': 'lesson',
     'diagnostico-inicial': 'knowledgeDiagnostic',
     'primeiro-diagnostico': 'firstDiagnostic.title',
+    [REVIEW_ROUTE]: 'firstDiagnostic.reviewScreen.title',
     avaliacoes: 'assessments',
     entrar: 'signIn',
     'redefinir-senha': 'auth.resetTitle',
@@ -840,6 +846,9 @@ async function renderRoute(focusMain, nav, slide = null) {
       main.querySelector('#new-password')?.dispatchEvent(new Event('input', { bubbles: true }));
     });
     if (version !== renderVersion) return;
+  } else if (requestedRoute === REVIEW_ROUTE) {
+    // Goal 23 (ASM-08): the owner's answer key, apart from the results. Signed-out visitors never reach it (session.js).
+    cleanupFirstDiagnostic = renderFirstDiagnosticReview(main);
   } else if (requestedRoute === 'diagnostico-inicial') {
     renderKnowledgeDiagnostic(main);
   } else if (requestedRoute === 'avaliacoes' || requestedRoute === 'diagnostico-adaptativo') {
@@ -970,7 +979,7 @@ window.addEventListener('progress-sync', (event) => {
   if (ready) updateLaboratoryProgress();
 });
 
-initMotion({ overlayRoutes: ['avaliacoes', 'diagnostico-adaptativo', 'configuracoes', 'painel', 'privacidade'] });
+initMotion({ overlayRoutes: ['avaliacoes', 'diagnostico-adaptativo', 'configuracoes', 'painel', 'privacidade', REVIEW_ROUTE] });
 
 (async function init() {
   const githubReturn = location.hash === '#github-sign-in';

@@ -293,7 +293,7 @@
     "howItWorks": "The AI chooses each next question based on your answers. There are 12 questions, and you can pause and continue later.",
     "why": "This finds your current level so the Lab can start in the right place.",
     "loginToStart": "Log in to start",
-    "consent": "BlockLab saves your answers, response times, answer changes and confidence to estimate your level and improve the questions. The optional AI advisor receives only anonymized data. Aggregate question statistics remain after account deletion because they cannot identify you.",
+    "consent": "BlockLab saves your answers, response times and answer changes to estimate your level and improve the questions. The optional AI advisor receives only anonymized data. Aggregate question statistics remain after account deletion because they cannot identify you.",
     "start": "Start diagnostic",
     "later": "Not now",
     "resume": "Continue diagnostic",

@@ -1191,3 +1191,223 @@ dialog.auth-modal::backdrop {
     animation: none !important;
   }
 }
+
+/* ---- Goal 23 (ASM-08): Confirm spacing, compact coloured results, separate answer review ---- */
+
+/* 20 px between the last answer row and "Confirm answer" (brief: 16-24 px), at every width. */
+.first-diagnostic [data-diagnostic-form] > .learning-actions {
+  margin-top: 1.25rem;
+}
+
+:root {
+  --tone-summary-surface: #fbf3fa;
+  --tone-summary-border: #b06aa6;
+  --tone-summary-ink: #7a2f6e;
+  --tone-topics-surface: #f6f2ff;
+  --tone-topics-border: #8a6ce0;
+  --tone-topics-ink: #5034b7;
+  --tone-strengths-surface: #f1f3ff;
+  --tone-strengths-border: #5c6bd6;
+  --tone-strengths-ink: #2f3a9e;
+  --tone-gaps-surface: #f8f4fd;
+  --tone-gaps-border: #a98bd4;
+  --tone-gaps-ink: #5e3f8f;
+  --tone-practice-surface: #f0f4ff;
+  --tone-practice-border: #7b93e0;
+  --tone-practice-ink: #2f4f9e;
+}
+
+:root[data-theme="dark"] {
+  --tone-summary-surface: #33202f;
+  --tone-summary-border: #a06a96;
+  --tone-summary-ink: #f1c4e6;
+  --tone-topics-surface: #2a2140;
+  --tone-topics-border: #8f78d6;
+  --tone-topics-ink: #d8caff;
+  --tone-strengths-surface: #1f2340;
+  --tone-strengths-border: #7480d8;
+  --tone-strengths-ink: #c9cfff;
+  --tone-gaps-surface: #2c2438;
+  --tone-gaps-border: #a48ac9;
+  --tone-gaps-ink: #e2d2f7;
+  --tone-practice-surface: #1e2840;
+  --tone-practice-border: #7f97d6;
+  --tone-practice-ink: #c7d6ff;
+}
+
+.diagnostic-report {
+  gap: 1rem;
+}
+
+.diagnostic-report [data-tone] {
+  --tone-surface: var(--tone-summary-surface);
+  --tone-border: var(--tone-summary-border);
+  --tone-ink: var(--tone-summary-ink);
+  padding: .9rem 1rem;
+  border: 1px solid var(--tone-border);
+  border-inline-start-width: 4px;
+  border-radius: .85rem;
+  background: var(--tone-surface);
+}
+
+.diagnostic-report [data-tone="topics"] { --tone-surface: var(--tone-topics-surface); --tone-border: var(--tone-topics-border); --tone-ink: var(--tone-topics-ink); }
+.diagnostic-report [data-tone="strengths"] { --tone-surface: var(--tone-strengths-surface); --tone-border: var(--tone-strengths-border); --tone-ink: var(--tone-strengths-ink); }
+.diagnostic-report [data-tone="gaps"] { --tone-surface: var(--tone-gaps-surface); --tone-border: var(--tone-gaps-border); --tone-ink: var(--tone-gaps-ink); }
+.diagnostic-report [data-tone="practice"] { --tone-surface: var(--tone-practice-surface); --tone-border: var(--tone-practice-border); --tone-ink: var(--tone-practice-ink); }
+
+/* Compact headings: the page title stays the largest, section titles step down. */
+.learning-panel.diagnostic-report h1,
+.learning-panel.diagnostic-review-screen h1 {
+  font-size: clamp(1.35rem, 3.2vw, 1.85rem);
+  letter-spacing: -.03em;
+}
+
+.learning-panel.diagnostic-report h2 {
+  margin-bottom: .45rem;
+  color: var(--tone-ink, var(--ink));
+  font-size: 1.02rem;
+  letter-spacing: -.01em;
+}
+
+.learning-panel.diagnostic-report h3 {
+  font-size: .95rem;
+}
+
+.diagnostic-report [data-tone] p,
+.diagnostic-report [data-tone] li {
+  color: var(--ink);
+}
+
+.diagnostic-report .diagnostic-precision {
+  color: var(--muted);
+}
+
+.diagnostic-report .diagnostic-topic-result {
+  border-color: var(--tone-border);
+  background: var(--surface);
+}
+
+.diagnostic-report .diagnostic-topic-result progress {
+  accent-color: var(--tone-border);
+}
+
+.diagnostic-report .diagnostic-misconceptions li {
+  border-color: var(--tone-border);
+  background: var(--surface);
+}
+
+.diagnostic-report .diagnostic-misconceptions a {
+  color: var(--tone-ink);
+}
+
+.diagnostic-report .diagnostic-practice .button {
+  margin-top: .6rem;
+}
+
+.diagnostic-review-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+}
+
+.diagnostic-review-action p {
+  flex: 1 1 18rem;
+  margin: 0;
+}
+
+/* The review screen */
+.diagnostic-review-screen header {
+  display: grid;
+  gap: .5rem;
+}
+
+.diagnostic-review-back {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: 44px;
+  color: var(--accent-ink);
+  font-weight: 650;
+}
+
+.diagnostic-review-score {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.diagnostic-review-list {
+  display: grid;
+  gap: .75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.diagnostic-review-item {
+  padding: .9rem 1rem;
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--success-border);
+  border-radius: .85rem;
+  background: var(--surface);
+}
+
+.diagnostic-review-item.is-incorrect {
+  border-inline-start-color: var(--danger-border);
+}
+
+.learning-panel .diagnostic-review-item h2 {
+  margin-block: .35rem .6rem;
+  font-size: 1.02rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.diagnostic-review-item h3 {
+  margin-top: .6rem;
+  font-size: .85rem;
+}
+
+.diagnostic-review-item p,
+.diagnostic-review-item dd {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.diagnostic-review-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+
+.diagnostic-review-status {
+  padding: .1rem .55rem;
+  border: 1px solid var(--success-border);
+  border-radius: 999px;
+  background: var(--success-surface);
+  color: var(--success-ink);
+  font-size: .8rem;
+  font-weight: 700;
+}
+
+.is-incorrect .diagnostic-review-status {
+  border-color: var(--danger-border);
+  background: var(--danger-surface);
+  color: var(--danger-ink);
+}
+
+.diagnostic-review-item dl {
+  display: grid;
+  gap: .45rem;
+  margin: 0;
+}
+
+.diagnostic-review-item dt {
+  font-size: .83rem;
+  font-weight: 700;
+}
+
+.diagnostic-review-item dd {
+  margin: 0;
+}

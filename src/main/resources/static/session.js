@@ -1,5 +1,5 @@
 const AUTH_TOKEN_KEY = 'bloco-lab-auth-token';
-const PROTECTED_ROUTES = new Set(['diagnostico-adaptativo', 'avaliacoes', 'configuracoes', 'painel']);
+const PROTECTED_ROUTES = new Set(['diagnostico-adaptativo', 'avaliacoes', 'configuracoes', 'painel', 'diagnostico-revisao']);
 const RETURN_ROUTES = new Set([
   ...PROTECTED_ROUTES, 'diagnostico', 'aula-1', 'lab-hash', 'lab-block', 'lab-chain',
   'lab-distributed', 'lab-tokens', 'lab-coinbase',

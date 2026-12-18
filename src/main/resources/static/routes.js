@@ -1,6 +1,10 @@
+/** Goal 23 (ASM-08): the first diagnostic's answer review, a protected page of its own. */
+export const REVIEW_ROUTE = 'diagnostico-revisao';
+
 const PAGE_ROUTES = new Set([
   'inicio', 'comecar', 'diagnostico', 'diagnostico-adaptativo', 'primeiro-diagnostico', 'laboratorio',
   'avaliacoes', 'carreira', 'aula-1', 'entrar', 'redefinir-senha', 'privacidade', 'configuracoes', 'painel',
+  REVIEW_ROUTE,
 ]);
 
 const LEGACY_ALIASES = new Map([
@@ -21,7 +25,8 @@ export function resolveRoute(hash, labRoutes) {
 }
 
 export function resolveSection(route, labRoutes) {
-  if (route === 'comecar' || route === 'diagnostico' || route === 'diagnostico-inicial' || route === 'primeiro-diagnostico') return 'inicio';
+  if (route === 'comecar' || route === 'diagnostico' || route === 'diagnostico-inicial' || route === 'primeiro-diagnostico'
+      || route === REVIEW_ROUTE) return 'inicio';
   if (route === 'aula-1' || labRoutes.includes(route)) return 'laboratorio';
   if (route === 'diagnostico-adaptativo') return 'diagnostico';
   return route;
