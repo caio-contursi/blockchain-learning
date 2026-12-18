@@ -200,7 +200,7 @@ const DRAWER_BELOW = 768;
         await page.waitForFunction((want) => [...document.querySelectorAll('#como-funciona')].filter((el) => el.checkVisibility()).length === want,
           shown ? 1 : 0, { timeout: 3000 });
       } catch {
-        assert.fail(`${label}: How it works ${shown ? 'missing' : 'still shown'} (${JSON.stringify(await stepsShown(page))}) ${JSON.stringify(await page.evaluate(() => ({ log: window.__log, hidden: document.querySelector('#como-funciona')?.hidden, vista: document.querySelector('.janela')?.dataset.vista, inicioInert: document.querySelector('.painel[data-vista=inicio]')?.inert, hash: location.hash })))}`);
+        assert.fail(`${label}: How it works ${shown ? 'missing' : 'still shown'} (${JSON.stringify(await stepsShown(page))}) ${JSON.stringify(await page.evaluate(() => ({ hidden: document.querySelector('#como-funciona')?.hidden, vista: document.querySelector('.janela')?.dataset.vista, inicioInert: document.querySelector('.painel[data-vista=inicio]')?.inert, hash: location.hash })))}`);
       }
     };
 
@@ -217,16 +217,6 @@ const DRAWER_BELOW = 768;
     await journey('UX-15', 'signed in: hidden on the diagnostic, Assessments and settings; Back, Forward and refresh keep it right', async () => {
       const page = await openPage(browser, { hash: '#inicio', lang: 'pt-BR', token: await account() });
       await expectSteps(page, true, '#inicio');
-      await page.evaluate(() => {
-        window.__log = [];
-        const watch = () => {
-          const el = document.querySelector('#como-funciona');
-          if (el && !el.__watched) { el.__watched = true; new MutationObserver(() => window.__log.push(`${location.hash} hidden=${el.hidden}`)).observe(el, { attributes: true }); window.__log.push(`${location.hash} new node hidden=${el.hidden}`); }
-        };
-        watch();
-        new MutationObserver(watch).observe(document.querySelector('#main'), { childList: true, subtree: true });
-        addEventListener('hashchange', () => window.__log.push('hashchange ' + location.hash));
-      });
       for (const hash of ['#diagnostico', '#primeiro-diagnostico', '#laboratorio', '#avaliacoes', '#configuracoes', '#carreira']) {
         await page.evaluate((h) => { location.hash = h; }, hash);
         await page.waitForFunction((h) => location.hash === h, hash);

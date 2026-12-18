@@ -6,6 +6,7 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { chromium } = require(path.join(__dirname, 'node_modules', 'playwright-core'));
 
+const { serveWorktree } = require('./serve-worktree.cjs');
 const base = 'http://localhost:8080';
 const PROGRESS_KEY = 'blocolab.progress.v1';
 const TOKEN_KEY = 'bloco-lab-auth-token';
@@ -38,6 +39,7 @@ async function homeState(browser, locale, { token = null, progress = null }) {
     if (tokenValue) localStorage.setItem(tokenKey, tokenValue);
   }, [PROGRESS_KEY, progress && JSON.stringify(progress), TOKEN_KEY, token]);
   const page = await context.newPage();
+  if (process.env.STATIC_ROOT) await serveWorktree(page, process.env.STATIC_ROOT); // test a worktree's front end
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto(base + '/#inicio');

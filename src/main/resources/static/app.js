@@ -668,11 +668,14 @@ function landOnHomeSection(route) {
 async function switchTrackPanel(route, slide = null) {
   const janela = main.querySelector(':scope > .janela');
   const vista = trackViewFor(route);
+  const version = renderVersion;
   previousRoute = route;
   updateChrome();
   if (janela.dataset.vista !== vista) {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     await activatePanel(janela, vista, { slide: slide ? animateTrack : slideTrack });
+    // UX-15: a newer navigation started during the slide; it owns the page state now.
+    if (version !== renderVersion) return;
   }
   showHomeOnlySections(route);
   if (vista === 'inicio') landOnHomeSection(route);
