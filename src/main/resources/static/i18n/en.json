@@ -912,7 +912,7 @@
         "reserved": "That nickname is reserved.",
         "taken": "That nickname is already in use.",
         "rateLimited": "Too many nickname checks. Try again in a minute.",
-        "adminLocked": "This Admin nickname is fixed. You can change only its capital letters."
+        "adminLocked": "This Admin nickname is locked. You can only change which letters are upper or lower case."
       },
       "password": {
         "minLength": "Use at least 10 characters.",
@@ -1028,6 +1028,7 @@
     "emailTitle": "Email",
     "saveEmail": "Save email",
     "emailSaved": "Your email was saved.",
+    "emailDisabled": "Email isn’t available on this copy of BlockLab. You can still sign in with your nickname.",
     "emailUnavailable": "We couldn’t use that email. Try a different one.",
     "profileSaveError": "Your profile could not be saved. Try again.",
     "photoTitle": "Profile photo",

@@ -912,7 +912,7 @@
         "reserved": "Esse apelido é reservado.",
         "taken": "Esse apelido já está em uso.",
         "rateLimited": "Muitas consultas de apelido. Tente novamente em um minuto.",
-        "adminLocked": "Este apelido de Admin é fixo. Você só pode mudar as letras maiúsculas e minúsculas."
+        "adminLocked": "Este apelido de Admin está bloqueado. Você só pode trocar entre maiúsculas e minúsculas."
       },
       "password": {
         "minLength": "Use pelo menos 10 caracteres.",
@@ -1028,6 +1028,7 @@
     "emailTitle": "E-mail",
     "saveEmail": "Salvar e-mail",
     "emailSaved": "Seu e-mail foi salvo.",
+    "emailDisabled": "O e-mail não está disponível nesta cópia do BlockLab. Você continua entrando com seu apelido.",
     "emailUnavailable": "Não foi possível usar esse e-mail. Tente outro.",
     "profileSaveError": "Não foi possível salvar seu perfil. Tente novamente.",
     "photoTitle": "Foto de perfil",

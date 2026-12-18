@@ -26,7 +26,7 @@ test('ACC-14 the header has one nickname button that opens the profile, and no s
 test('ACC-14 profile strings exist in both languages', () => {
   const en = JSON.parse(read('i18n/en.json'));
   const pt = JSON.parse(read('i18n/pt-BR.json'));
-  for (const key of ['pageTitle', 'emailTitle', 'saveEmail', 'emailSaved', 'photoAdd', 'photoReplace', 'photoRemove']) {
+  for (const key of ['pageTitle', 'emailTitle', 'saveEmail', 'emailSaved', 'emailDisabled', 'photoAdd', 'photoReplace', 'photoRemove']) {
     assert.ok(en.accountSettings[key] && pt.accountSettings[key], key);
   }
   assert.ok(en.auth.validation.nickname.adminLocked && pt.auth.validation.nickname.adminLocked);

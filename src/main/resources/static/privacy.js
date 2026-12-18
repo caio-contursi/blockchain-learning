@@ -344,7 +344,8 @@ function bindEmailSettings(section, onProfileSaved) {
     if (response.status === 400) {
       const { field: name, rules } = await response.json();
       const rule = Array.isArray(rules) ? rules[0] : null;
-      const text = rule === 'email.disabled' || rule === 'email.taken' ? account('emailUnavailable') : ruleText(rule);
+      const text = rule === 'email.disabled' ? account('emailDisabled')
+        : rule === 'email.taken' ? account('emailUnavailable') : ruleText(rule);
       return formError(form, text, name);
     }
     if (!response.ok) throw new Error('Email update failed');

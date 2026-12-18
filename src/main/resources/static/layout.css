@@ -520,10 +520,17 @@ a.user-chip:focus-visible {
 }
 
 .footer-group a {
-  min-height: 2.25rem;
+  /* 44 px touch targets on phones; the compact 36 px list from 768 px up (UX-14). */
+  min-height: 2.75rem;
   margin-inline: -.5rem;
   padding-inline: .5rem;
   border-radius: 6px;
+}
+
+@media (min-width: 48rem) {
+  .footer-group a {
+    min-height: 2.25rem;
+  }
 }
 
 .footer-group a:hover {

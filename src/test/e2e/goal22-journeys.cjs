@@ -59,7 +59,8 @@ const headerRects = (page) => page.evaluate(() => {
   };
 });
 
-const MENU_COLLAPSES_BELOW = 1280;
+// Covers: UX-13 (Goal 23): the drawer is used only below 768 px.
+const MENU_COLLAPSES_BELOW = 768;
 
 async function openMenuIfCollapsed(page, width) {
   if (width >= MENU_COLLAPSES_BELOW) return;
@@ -112,7 +113,7 @@ async function switchLanguage(page, to) {
               await openMenuIfCollapsed(page, width);
               const after = await headerRects(page);
               const label = `${width}px ${hash} ${from}->${to}`;
-              if (before.items.length !== 3 || after.items.length !== 3) failures.push(`${label}: ${before.items.length}/${after.items.length} items`);
+              if (before.items.length !== 4 || after.items.length !== 4) failures.push(`${label}: ${before.items.length}/${after.items.length} items`);
               before.items.forEach((rect, i) => {
                 const moved = rect.map((v, k) => Math.abs(v - (after.items[i]?.[k] ?? Infinity)));
                 if (Math.max(...moved) > 0.5) failures.push(`${label} item ${i + 1}: ${rect.join(',')} -> ${after.items[i]?.join(',')}`);
@@ -132,12 +133,12 @@ async function switchLanguage(page, to) {
       const page = await openPage(browser, { lang: 'en' });
       const names = await page.evaluate(() => [...document.querySelectorAll('#navigation .nav-item, #topbar-login-btn')]
         .map((el) => el.innerText.trim()));
-      assert.deepEqual(names, ['Home', 'Laboratory', 'Assessments', 'Sign in']);
+      assert.deepEqual(names, ['Home', 'Laboratory', 'Assessments', 'Career', 'Sign in']);
       const hidden = await page.evaluate(() => [...document.querySelectorAll('.steady-label-alt')]
         .every((el) => el.getAttribute('aria-hidden') === 'true' && getComputedStyle(el).visibility === 'hidden'));
       assert.ok(hidden, 'every inactive label is aria-hidden and invisible');
       const snapshot = await page.locator('#site-header').ariaSnapshot();
-      for (const word of ['Início', 'Laboratório', 'Avaliações', 'Entrar']) assert.ok(!snapshot.includes(word), `${word} not exposed: ${snapshot}`);
+      for (const word of ['Início', 'Laboratório', 'Avaliações', 'Carreira', 'Entrar']) assert.ok(!snapshot.includes(word), `${word} not exposed: ${snapshot}`);
       await page.context().close();
     });
 

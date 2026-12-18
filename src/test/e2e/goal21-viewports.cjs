@@ -94,13 +94,15 @@ async function measure(page) {
           await page.waitForTimeout(1000); // the 780 ms track slide must have ended
           const m = await measure(page);
           check(label, m.scrollWidth <= m.innerWidth, `sideways scroll: scrollWidth ${m.scrollWidth} > innerWidth ${m.innerWidth}`);
-          check(label, m.headerHeight === 72, `header height ${m.headerHeight}px, expected 72`);
+          // Covers: UX-13 (Goal 23): from 768 to 1023 px the menu has its own row and the controls wrap below it.
+          const wrapped = viewport.scale === 1 && viewport.width >= 768 && viewport.width < 1024;
+          check(label, wrapped ? m.headerHeight > 72 && m.headerHeight <= 120 : m.headerHeight === 72, `header height ${m.headerHeight}px, expected ${wrapped ? '73-120' : 72}`);
           // The header container and the page content share one left edge (the home hero and the footer too).
           if (m.home) check(label, m.h1Left === null || Math.abs(m.h1Left - m.brandLeft) <= 1, `h1 left ${m.h1Left} vs brand ${m.brandLeft}`);
           else check(label, Math.abs(m.mainContentLeft - m.brandLeft) <= 1, `main content left ${m.mainContentLeft} vs brand ${m.brandLeft}`);
           check(label, m.footerLeft === null || Math.abs(m.footerLeft - m.brandLeft) <= 1, `footer left ${m.footerLeft} vs brand ${m.brandLeft}`);
-          // The full menu starts at 80rem (1280 px); below it the menu button shows.
-          const wide = viewport.width >= 1280 && viewport.scale === 1;
+          // Goal 23 (UX-13): the full menu starts at 48rem (768 px); below it the menu button shows.
+          const wide = viewport.width >= 768 && viewport.scale === 1;
           check(label, wide ? m.menuButton === 'none' : m.menuButton !== 'none', `menu button display ${m.menuButton} at ${viewport.width}px`);
           if (SCREENSHOT_WIDTHS.has(viewport.width) && viewport.scale === 1 && locale === 'pt-BR' || (viewport.name === 'zoom200' && locale === 'pt-BR')) {
             await page.screenshot({ fullPage: true, path: resolve(outDir, `goal21-${name}-${viewport.name}.png`) });
