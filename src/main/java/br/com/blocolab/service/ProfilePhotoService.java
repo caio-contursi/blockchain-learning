@@ -33,8 +33,11 @@ public class ProfilePhotoService {
         if (data.length >= 3 && (data[0] & 0xFF) == 0xFF && (data[1] & 0xFF) == 0xD8 && (data[2] & 0xFF) == 0xFF) {
             return Optional.of("image/jpeg");
         }
-        if (data.length >= 12 && data[0] == 'R' && data[1] == 'I' && data[2] == 'F' && data[3] == 'F'
-                && data[8] == 'W' && data[9] == 'E' && data[10] == 'B' && data[11] == 'P') {
+        // RIFF....WEBP followed by a VP8 , VP8L or VP8X chunk; a bare 12-byte header is not an image.
+        if (data.length >= 16 && data[0] == 'R' && data[1] == 'I' && data[2] == 'F' && data[3] == 'F'
+                && data[8] == 'W' && data[9] == 'E' && data[10] == 'B' && data[11] == 'P'
+                && data[12] == 'V' && data[13] == 'P' && data[14] == '8'
+                && (data[15] == ' ' || data[15] == 'L' || data[15] == 'X')) {
             return Optional.of("image/webp");
         }
         return Optional.empty();

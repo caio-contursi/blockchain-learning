@@ -151,11 +151,16 @@ function png(width, height, [r, g, b]) {
     assert.equal(await error.textContent(), 'Use a PNG, JPEG or WebP image.');
     await input.setInputFiles({ name: 'big.png', mimeType: 'image/png', buffer: Buffer.concat([png(8, 8, [0, 0, 0]), Buffer.alloc(1024 * 1024)]) });
     assert.equal(await error.textContent(), 'The photo is too large. Use a file up to 1 MB.');
+    // Covers: ACC-14 (Goal 23 review): the error is tied to the file input.
+    assert.equal(await input.getAttribute('aria-invalid'), 'true', 'input marked invalid');
+    assert.match(await input.getAttribute('aria-describedby'), /\bphoto-error\b/, 'input described by the error');
     const direct = await api('/api/account/photo', { method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'image/png' }, body: Buffer.alloc(1024 * 1024 + 10) });
     assert.equal(direct.status, 413, 'server refuses a large body');
 
     await input.setInputFiles({ name: 'me2.png', mimeType: 'image/png', buffer: png(48, 48, [30, 160, 120]) });
     await page.waitForFunction(() => document.querySelector('[data-photo-status]').textContent === 'Your photo was saved.');
+    assert.equal(await input.getAttribute('aria-invalid'), null, 'invalid mark cleared after a good photo');
+    assert.doesNotMatch(await input.getAttribute('aria-describedby'), /photo-error/, 'error link cleared');
     await page.locator('[data-photo-remove]').click();
     await page.waitForFunction(() => document.querySelector('[data-photo-status]').textContent === 'Your photo was removed.');
     assert.equal(await page.locator('[data-photo-image]').isHidden(), true);

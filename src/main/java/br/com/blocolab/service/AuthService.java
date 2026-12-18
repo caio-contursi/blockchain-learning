@@ -360,6 +360,8 @@ public class AuthService {
         if (!problems.isEmpty()) return new ProfileUpdate(null, new FieldError("nickname", problems));
 
         AppUserEntity user = lockAccountSession(userId, authorization);
+        // An omitted fullName keeps the stored one; only an explicit blank clears it (Goal 23 review).
+        if (fullName == null) name = Objects.requireNonNullElse(user.getFullName(), "");
         String nicknameLower = NicknamePolicy.normalize(nickname);
         if (!nicknameLower.equals(user.getNicknameLower()) && adminAccess.nicknames().contains(nicknameLower)) {
             return new ProfileUpdate(null, new FieldError("nickname", List.of("nickname.reserved")));

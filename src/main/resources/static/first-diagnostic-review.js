@@ -36,12 +36,12 @@ export function renderFirstDiagnosticReview(container) {
       return;
     }
     if (signal.aborted) return;
+    // The router focuses the loading heading; replacing it must not drop keyboard focus to the page body.
+    const hadFocus = container.contains(document.activeElement);
     const review = reviewOf(state);
-    if (!review) {
-      container.innerHTML = frame(`<p>${copy('unavailable')}</p>`);
-      return;
-    }
-    show(review, state.totalQuestions);
+    if (!review) container.innerHTML = frame(`<p>${copy('unavailable')}</p>`);
+    else show(review, state.totalQuestions);
+    if (hadFocus) focusHeading(container);
   }
 
   function show(review, total) {

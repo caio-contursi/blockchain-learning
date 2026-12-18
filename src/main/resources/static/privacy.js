@@ -87,7 +87,7 @@ export async function renderSettings(container, onDeleted, onProfileSaved) {
             </div>
             <p class="auth-hint" id="photo-hint">${account('photoHint').replace('{size}', PHOTO_LIMIT_LABEL)}</p>
             <p class="auth-hint" id="photo-privacy">${account('photoPrivacy')}</p>
-            <p class="auth-error" role="alert" data-photo-error></p>
+            <p class="auth-error" id="photo-error" role="alert" data-photo-error></p>
             <p class="auth-hint" role="status" data-photo-status></p>
           </div>
         </div>
@@ -240,15 +240,26 @@ function bindPhotoSettings(section) {
   const error = section.querySelector('[data-photo-error]');
   const status = section.querySelector('[data-photo-status]');
   const photoText = (key) => account(key).replace('{size}', PHOTO_LIMIT_LABEL);
-  let objectUrl = null;
+  const describedBy = input.getAttribute('aria-describedby');
+  // The error is tied to the file input so a screen reader hears it again on focus.
+  function setError(text) {
+    error.textContent = text;
+    input.setAttribute('aria-describedby', text ? `${describedBy} photo-error` : describedBy);
+    if (text) input.setAttribute('aria-invalid', 'true');
+    else input.removeAttribute('aria-invalid');
+  }
   initial.textContent = (getCurrentUser()?.nickname ?? '?').slice(0, 1).toUpperCase();
 
   function show(blob) {
-    if (objectUrl) URL.revokeObjectURL(objectUrl);
-    objectUrl = blob ? URL.createObjectURL(blob) : null;
     image.hidden = !blob;
-    if (blob) image.src = objectUrl;
-    else image.removeAttribute('src');
+    if (blob) {
+      // The decoded picture stays in the <img>; the blob: URL is released as soon as it is read.
+      const url = URL.createObjectURL(blob);
+      const release = () => URL.revokeObjectURL(url);
+      image.addEventListener('load', release, { once: true });
+      image.addEventListener('error', release, { once: true });
+      image.src = url;
+    } else image.removeAttribute('src');
     initial.hidden = Boolean(blob);
     none.hidden = Boolean(blob);
     remove.hidden = !blob;
@@ -275,11 +286,11 @@ function bindPhotoSettings(section) {
     const file = input.files?.[0];
     input.value = '';
     if (!file) return;
-    error.textContent = '';
+    setError('');
     status.textContent = '';
     const problem = photoProblem(file);
     if (problem) {
-      error.textContent = photoText(problem);
+      setError(photoText(problem));
       return;
     }
     busy(true);
@@ -295,14 +306,14 @@ function bindPhotoSettings(section) {
     } catch (failure) {
       if (!section.isConnected) return;
       status.textContent = '';
-      error.textContent = photoText(failure.key ?? 'photoError');
+      setError(photoText(failure.key ?? 'photoError'));
     } finally {
       busy(false);
     }
   });
 
   remove.addEventListener('click', async () => {
-    error.textContent = '';
+    setError('');
     busy(true);
     try {
       const response = await apiFetch('/api/account/photo', { method: 'DELETE' });
@@ -312,7 +323,7 @@ function bindPhotoSettings(section) {
       status.textContent = account('photoRemoved');
       input.focus();
     } catch {
-      if (section.isConnected) error.textContent = account('photoRemoveError');
+      if (section.isConnected) setError(account('photoRemoveError'));
     } finally {
       busy(false);
     }

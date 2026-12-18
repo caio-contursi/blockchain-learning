@@ -140,6 +140,8 @@ async function openPage(browser, { width = 1211, height = 849, hash = '#inicio',
       await settle(page);
       assert.equal(await page.locator('#main h1').textContent(), 'Review your answers');
       assert.equal(await page.locator('.diagnostic-review-item').count(), 12);
+      // Covers: ASM-08 (Goal 23 review): keyboard focus lands on the loaded heading, not the page body.
+      assert.equal(await page.evaluate(() => document.activeElement?.id), 'first-diagnostic-title', 'focus on the review heading');
       assert.match(await page.locator('.diagnostic-review-score').textContent(), /^\d+ of 12 correct$/);
       const first = page.locator('.diagnostic-review-item').first();
       assert.match(await first.locator('.diagnostic-answer-position').textContent(), /Question 1 of 12/);

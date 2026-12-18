@@ -14,12 +14,14 @@ A guest is a visitor who is not signed in. The browser route decides what a gues
 | Home (`#inicio`) | Opens | Opens | Goal 12 |
 | Profile quiz (`#comecar`) | Opens and completes it | Opens | ACC-01, Goal 4 |
 | First diagnostic (`#primeiro-diagnostico`, and the old `#diagnostico-inicial`) | Opens the Home page section. Starting needs sign-in | Runs it on Home | Goal 14 |
+| Answer review (`#diagnostico-revisao`) | Sent to `#entrar`, then back | Only the owner of a completed first diagnostic; otherwise "not available" | ASM-08, Goal 23 |
 | Adaptive diagnostic (`#diagnostico-adaptativo`) | Sent to `#entrar`, then back | Needs the first diagnostic done | Goal 12, Goal 14, Goal 21 |
 | Lab (`#laboratorio`, the six `#lab-*` workshops and the old `#hash`, `#block`, `#chain`) | Opens and uses every simulator | Opens, with or without the first diagnostic | Goal 19, ACC-03, Operator #1121 |
 | Lesson 1 (`#aula-1`) | Opens and does every step | Opens, with or without the first diagnostic | Goal 19, ACC-02, Operator #1121 |
 | Assessments (`#avaliacoes`) | Sent to `#entrar`, then back | Needs the first diagnostic done | Goal 12, Goal 14, ASM-01, Goal 21 |
+| Career (`#carreira`) | Opens (an empty page for now) | Opens | UX-16, Goal 23 |
 | Privacy, sign-in (`#entrar`), password reset | Opens | Opens | Goal 12, Goal 21 |
-| Settings (`#configuracoes`) | Sent to `#entrar`, then back | Opens | Goal 3, Goal 21 |
+| Profile (`#configuracoes`, opened from the header nickname) | Sent to `#entrar`, then back | Opens | Goal 3, Goal 21, ACC-14 |
 | Admin panel (`#painel`) | Sent to `#entrar`, then back | Only Admins and Devs; a User sees a restricted-access page, and the API returns `403` | Goal 12, Goal 20, Goal 21 |
 | Swagger UI (`http://localhost:8088/swagger-ui`) | Opens on this computer only; protected calls need a token | Same | Goal 20, API-01 |
 
@@ -50,7 +52,7 @@ Server side, `/api/auth/**`, the simulator API `/api/rea/**` and a few public en
 ## Lab and class unlocks
 
 - **First diagnostic gate:** Assessments, the adaptive diagnostic, class completion, class tests and Lab mission credit stay locked until the learner has a completed `FIRST_DIAGNOSTIC` run. The alert links to Home. Those APIs answer `403` with `FIRST_DIAGNOSTIC_REQUIRED` (Goal 14). The Lab, Lesson 1 and saved progress are open before it (Goal 19, Operator #1121).
-- **Classes:** there are seven classes with a shared step template (Goal 15). Finishing a class is saved and suggests the next class (Goal 15).
+- **Classes:** there are seven classes (Goal 15). Since Goal 22 they have no step panel; one Finish bar follows the simulator. Finishing a class is saved and suggests the next class (Goal 15, Goal 22).
 - **Class tests:** finishing a class unlocks its 15-question adaptive test. The test can pause and resume. The results link to the exact class steps (Goal 16).
 - **Recommended workshop:** the diagnostic report recommends a workshop, shown on Home and in the Lab (Goal 6).
 

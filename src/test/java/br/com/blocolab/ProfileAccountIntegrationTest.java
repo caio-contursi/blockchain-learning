@@ -130,6 +130,9 @@ class ProfileAccountIntegrationTest {
         mvc.perform(put("/api/account/photo").header("Authorization", owner).contentType(MediaType.IMAGE_PNG).content(tooLarge))
                 .andExpect(status().isPayloadTooLarge()).andExpect(jsonPath("$.rules[0]").value("photo.tooLarge"));
 
+        mvc.perform(put("/api/account/photo").header("Authorization", owner).contentType("image/webp")
+                        .content(Arrays.copyOf(WEBP, 12)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.rules[0]").value("photo.type"));
         mvc.perform(put("/api/account/photo").header("Authorization", owner).contentType("image/webp").content(WEBP))
                 .andExpect(status().isNoContent());
         mvc.perform(get("/api/account/photo").header("Authorization", owner))
@@ -174,6 +177,22 @@ class ProfileAccountIntegrationTest {
                         .content(json.writeValueAsString(Map.of("nickname", nickname, "password", PASSWORD))))
                 .andExpect(status().isAccepted());
         return "Bearer " + login(nickname, PASSWORD).path("token").asText();
+    }
+
+    // Covers: ACC-14
+    @Test
+    void acc14ProfileUpdateWithoutFullNameKeepsTheStoredName() throws Exception {
+        String nickname = "nome_" + suffix();
+        String token = registerAndLogin(nickname);
+        mvc.perform(patch("/api/account/profile").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("fullName", "Ana Souza", "nickname", nickname))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.fullName").value("Ana Souza"));
+        mvc.perform(patch("/api/account/profile").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("nickname", nickname))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.fullName").value("Ana Souza"));
+        mvc.perform(patch("/api/account/profile").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("fullName", " ", "nickname", nickname))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.fullName").doesNotExist());
     }
 
     private JsonNode login(String nickname, String password) throws Exception {
