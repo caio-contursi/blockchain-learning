@@ -33,6 +33,8 @@ async function openPage(browser, { width = 1280, height = 900, reducedMotion = '
   page.on('pageerror', (error) => page.errors.push(error.message));
   if (process.env.STATIC_ROOT) await serveWorktree(page, process.env.STATIC_ROOT);
   await page.addInitScript(([language, value]) => {
+    // The page itself, without the hero's background videos: their fades are not page changes (Goal 24).
+    window.inPage = (el) => Boolean(el?.closest?.('#main') && !el.closest('.hero-bg'));
     if (sessionStorage.getItem('g22-seeded')) return;
     sessionStorage.setItem('g22-seeded', '1');
     localStorage.setItem('blocolab.language', language);
@@ -59,7 +61,8 @@ const headerRects = (page) => page.evaluate(() => {
   };
 });
 
-const MENU_COLLAPSES_BELOW = 1280;
+// Covers: UX-13 (Goal 23): the drawer is used only below 768 px.
+const MENU_COLLAPSES_BELOW = 768;
 
 async function openMenuIfCollapsed(page, width) {
   if (width >= MENU_COLLAPSES_BELOW) return;
@@ -112,7 +115,7 @@ async function switchLanguage(page, to) {
               await openMenuIfCollapsed(page, width);
               const after = await headerRects(page);
               const label = `${width}px ${hash} ${from}->${to}`;
-              if (before.items.length !== 3 || after.items.length !== 3) failures.push(`${label}: ${before.items.length}/${after.items.length} items`);
+              if (before.items.length !== 4 || after.items.length !== 4) failures.push(`${label}: ${before.items.length}/${after.items.length} items`);
               before.items.forEach((rect, i) => {
                 const moved = rect.map((v, k) => Math.abs(v - (after.items[i]?.[k] ?? Infinity)));
                 if (Math.max(...moved) > 0.5) failures.push(`${label} item ${i + 1}: ${rect.join(',')} -> ${after.items[i]?.join(',')}`);
@@ -132,12 +135,12 @@ async function switchLanguage(page, to) {
       const page = await openPage(browser, { lang: 'en' });
       const names = await page.evaluate(() => [...document.querySelectorAll('#navigation .nav-item, #topbar-login-btn')]
         .map((el) => el.innerText.trim()));
-      assert.deepEqual(names, ['Home', 'Laboratory', 'Assessments', 'Sign in']);
+      assert.deepEqual(names, ['Home', 'Laboratory', 'Assessments', 'Career', 'Sign in']);
       const hidden = await page.evaluate(() => [...document.querySelectorAll('.steady-label-alt')]
         .every((el) => el.getAttribute('aria-hidden') === 'true' && getComputedStyle(el).visibility === 'hidden'));
       assert.ok(hidden, 'every inactive label is aria-hidden and invisible');
       const snapshot = await page.locator('#site-header').ariaSnapshot();
-      for (const word of ['Início', 'Laboratório', 'Avaliações', 'Entrar']) assert.ok(!snapshot.includes(word), `${word} not exposed: ${snapshot}`);
+      for (const word of ['Início', 'Laboratório', 'Avaliações', 'Carreira', 'Entrar']) assert.ok(!snapshot.includes(word), `${word} not exposed: ${snapshot}`);
       await page.context().close();
     });
 
@@ -174,7 +177,7 @@ async function switchLanguage(page, to) {
         ghost: ghost ? x(ghost) : null,
         ghostHidden: ghost ? ghost.inert && ghost.getAttribute('aria-hidden') === 'true' : null,
         incoming: ghost ? x(document.querySelector('#main').firstElementChild) : null,
-        animations: document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.target?.closest?.('#main')).length,
+        animations: document.getAnimations().filter((a) => a.playState === 'running' && inPage(a.effect?.target)).length,
         sideways: document.scrollingElement.scrollWidth > innerWidth,
         headerMoving: document.querySelector('#site-header').getAnimations({ subtree: true }).some((a) => a.playState === 'running' && /transform/.test(JSON.stringify(a.effect.getKeyframes()))),
       };
@@ -191,7 +194,7 @@ async function switchLanguage(page, to) {
       .filter((h) => !h.closest('[inert]') && h.checkVisibility()).length);
     // Waits for a frame inside the slide (the first frame can come a little after the click), then reads the state.
     const midSlide = async (page) => {
-      await page.waitForFunction(() => document.getAnimations().some((a) => a.effect?.target?.closest?.('#main')
+      await page.waitForFunction(() => document.getAnimations().some((a) => inPage(a.effect?.target)
         && a.playState === 'running' && a.currentTime > 40 && a.currentTime < 400), null, { timeout: 5000, polling: 'raf' });
       return slideState(page);
     };

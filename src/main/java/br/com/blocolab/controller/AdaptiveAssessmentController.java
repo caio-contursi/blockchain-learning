@@ -11,6 +11,7 @@ import br.com.blocolab.service.AdaptiveAiAssessmentService.SubmitItemResponse;
 import br.com.blocolab.service.FirstDiagnosticService;
 import br.com.blocolab.service.FirstDiagnosticAccess;
 import br.com.blocolab.service.FirstDiagnosticService.Answer;
+import br.com.blocolab.service.FirstDiagnosticService.DiagnosticReview;
 import br.com.blocolab.service.FirstDiagnosticService.DiagnosticState;
 import jakarta.validation.Valid;
 import org.springframework.http.CacheControl;
@@ -59,6 +60,14 @@ public class AdaptiveAssessmentController {
         return diagnosticResponse(firstDiagnostic.current(user.getLearnerSessionId(), locale));
     }
 
+    /** The learner's own answer key, 404 until their run is completed. */
+    @GetMapping("/first-diagnostic/review")
+    public ResponseEntity<DiagnosticReview> reviewFirstDiagnostic(
+            @RequestAttribute("authenticatedUser") AppUserEntity user, Locale locale
+    ) {
+        return diagnosticResponse(firstDiagnostic.review(user.getLearnerSessionId(), locale));
+    }
+
     @PostMapping("/first-diagnostic/answer")
     public ResponseEntity<DiagnosticState> answerFirstDiagnostic(
             @RequestAttribute("authenticatedUser") AppUserEntity user, @Valid @RequestBody Answer answer, Locale locale
@@ -100,7 +109,7 @@ public class AdaptiveAssessmentController {
         return assessmentService.submitAssessmentItem(accounts.lockLearningSession(sessionId), runId, request);
     }
 
-    private ResponseEntity<DiagnosticState> diagnosticResponse(DiagnosticState state) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(state);
+    private <T> ResponseEntity<T> diagnosticResponse(T body) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
     }
 }

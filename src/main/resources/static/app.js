@@ -1,6 +1,7 @@
 import { icon } from './icons.js';
 import { initExplanations } from './explain.js';
-import { afterLoginHash, classCompletionGate, requiresFirstDiagnostic, resolveRoute, resolveSection } from './routes.js';
+import { afterLoginHash, classCompletionGate, REVIEW_ROUTE, requiresFirstDiagnostic, resolveRoute, resolveSection } from './routes.js';
+import { renderFirstDiagnosticReview } from './first-diagnostic-review.js';
 import { accessDecision, safeReturnRoute, sessionVersion, signInHash } from './session.js';
 import {
   apiFetch,
@@ -37,7 +38,7 @@ import {
 import { countLearningEvent } from './analytics.js';
 import { renderKnowledgeDiagnostic, resetDiagnosticAttempt } from './diagnostic.js';
 import { loadFirstDiagnostic } from './first-diagnostic.js';
-import { renderHome } from './home.js';
+import { renderFooter, renderHome } from './home.js';
 import { CLASS_ROUTES, labClassId, loadFinishedClasses, renderLabClass } from './lab-class.js';
 import { renderLessonWorkshop } from './lab-lesson.js';
 import { jumpToElement } from './anchors.js';
@@ -230,7 +231,7 @@ function finishAccountDeletion() {
   void render(true);
 }
 
-const PRIVATE_ROUTES = ['diagnostico-adaptativo', 'avaliacoes', 'configuracoes', 'painel'];
+const PRIVATE_ROUTES = ['diagnostico-adaptativo', 'avaliacoes', 'configuracoes', 'painel', REVIEW_ROUTE];
 
 /** Drops everything private the moment the session changes or is being checked again (UX-10). */
 function clearPrivateView() {
@@ -399,20 +400,32 @@ async function completeMissionCallback(missionId) {
 }
 
 function renderTopbarAuth() {
+  const user = isAuthenticated() ? getCurrentUser() : null;
+  // Goal 23: rebuild only when the account, nickname or language changes, so a focused header button keeps focus.
+  const key = `${user?.id ?? 'guest'}:${user?.nickname ?? ''}:${document.documentElement.lang}`;
+  if (topbarAuth.dataset.key === key && topbarAuth.firstElementChild) {
+    const link = topbarAuth.querySelector('#account-name');
+    if (link && currentRouteId() === 'configuracoes') link.setAttribute('aria-current', 'page');
+    else link?.removeAttribute('aria-current');
+    return;
+  }
+  topbarAuth.dataset.key = key;
   if (!isAuthenticated()) {
     topbarAuth.innerHTML = `<button class="lab-button" type="button" id="topbar-login-btn">${steadyLabel('signIn')}</button>`;
     topbarAuth.querySelector('#topbar-login-btn').addEventListener('click', () => openSignIn());
     return;
   }
 
-  const user = getCurrentUser();
-
   topbarAuth.innerHTML = `
-    <span class="user-chip" id="account-name"></span>
-    <a class="button button-secondary" href="#configuracoes">${steadyLabel('settings')}</a>
+    <a class="user-chip" id="account-name" href="#configuracoes"></a>
     <button class="lab-button lab-button-quiet" type="button" id="topbar-logout-btn">${icon('logout')} ${steadyLabel('logout')}</button>
   `;
-  topbarAuth.querySelector('#account-name').textContent = user.nickname;
+  // Goal 23 (ACC-14): one nickname button opens the profile; its name starts with the nickname shown (WCAG 2.5.3).
+  const profileLink = topbarAuth.querySelector('#account-name');
+  profileLink.textContent = user.nickname;
+  profileLink.setAttribute('aria-label', `${user.nickname}: ${message('accountSettings.pageTitle')}`);
+  profileLink.title = message('accountSettings.openProfile', { nickname: user.nickname });
+  if (currentRouteId() === 'configuracoes') profileLink.setAttribute('aria-current', 'page');
 
   topbarAuth.querySelector('#topbar-logout-btn').addEventListener('click', async () => {
     const to = await logoutSession(); // clears the local session before the request (UX-10)
@@ -473,11 +486,12 @@ function updateChrome() {
     'aula-1': 'lesson',
     'diagnostico-inicial': 'knowledgeDiagnostic',
     'primeiro-diagnostico': 'firstDiagnostic.title',
+    [REVIEW_ROUTE]: 'firstDiagnostic.reviewScreen.title',
     avaliacoes: 'assessments',
     entrar: 'signIn',
     'redefinir-senha': 'auth.resetTitle',
     privacidade: 'privacy',
-    configuracoes: 'settings',
+    configuracoes: 'accountSettings.pageTitle',
     painel: 'adminProgress.title',
   };
   const section = SECTION_MENUS.find((menu) => menu.id === activeSection);
@@ -668,14 +682,24 @@ function landOnHomeSection(route) {
 async function switchTrackPanel(route, slide = null) {
   const janela = main.querySelector(':scope > .janela');
   const vista = trackViewFor(route);
+  const version = renderVersion;
   previousRoute = route;
   updateChrome();
   if (janela.dataset.vista !== vista) {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     await activatePanel(janela, vista, { slide: slide ? animateTrack : slideTrack });
+    // UX-15: a newer navigation started during the slide; it owns the page state now.
+    if (version !== renderVersion) return;
   }
+  showHomeOnlySections(route);
   if (vista === 'inicio') landOnHomeSection(route);
   updateLaboratoryProgress();
+}
+
+/** Goal 23 (UX-15): "How it works" belongs to the Home landing view only, not to #diagnostico, its aliases or the Lab panel. */
+function showHomeOnlySections(route) {
+  const steps = main.querySelector('#como-funciona');
+  if (steps) steps.hidden = route !== 'inicio';
 }
 
 async function render(focusMain = false) {
@@ -794,6 +818,10 @@ async function renderRoute(focusMain, nav, slide = null) {
         }
       },
     });
+    showHomeOnlySections(requestedRoute);
+  } else if (requestedRoute === 'carreira') {
+    // Goal 23 (UX-16): an empty Career page between the shared header and footer, named for screen readers.
+    main.innerHTML = `<section class="career-page" aria-labelledby="career-title"><h1 class="sr-only" id="career-title">${message('menuCareer')}</h1></section>`;
   } else if (requestedRoute === 'comecar') {
     renderOnboardingQuiz(main, () => { location.hash = '#inicio'; });
   } else if (requestedRoute === 'aula-1') {
@@ -826,6 +854,9 @@ async function renderRoute(focusMain, nav, slide = null) {
       main.querySelector('#new-password')?.dispatchEvent(new Event('input', { bubbles: true }));
     });
     if (version !== renderVersion) return;
+  } else if (requestedRoute === REVIEW_ROUTE) {
+    // Goal 23 (ASM-08): the owner's answer key, apart from the results. Signed-out visitors never reach it (session.js).
+    cleanupFirstDiagnostic = renderFirstDiagnosticReview(main);
   } else if (requestedRoute === 'diagnostico-inicial') {
     renderKnowledgeDiagnostic(main);
   } else if (requestedRoute === 'avaliacoes' || requestedRoute === 'diagnostico-adaptativo') {
@@ -956,7 +987,7 @@ window.addEventListener('progress-sync', (event) => {
   if (ready) updateLaboratoryProgress();
 });
 
-initMotion({ overlayRoutes: ['avaliacoes', 'diagnostico-adaptativo', 'configuracoes', 'painel', 'privacidade'] });
+initMotion({ overlayRoutes: ['avaliacoes', 'diagnostico-adaptativo', 'configuracoes', 'painel', 'privacidade', REVIEW_ROUTE] });
 
 (async function init() {
   const githubReturn = location.hash === '#github-sign-in';
@@ -977,6 +1008,7 @@ initMotion({ overlayRoutes: ['avaliacoes', 'diagnostico-adaptativo', 'configurac
     return;
   }
   preferences.innerHTML = renderPreferences();
+  renderFooter(); // UX-14: the translated footer on every first load, not only on Home.
   let githubSession;
   if (githubReturn) {
     try {

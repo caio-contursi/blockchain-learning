@@ -209,7 +209,7 @@
     "rateLimited": "Muitas requisições ao simulador em um minuto. Aguarde um pouco e tente de novo."
   },
   "firstDiagnostic": {
-    "howItWorks": "A IA escolhe cada próxima pergunta com base nas suas respostas. São 40 perguntas, e você pode pausar e continuar depois.",
+    "howItWorks": "A IA escolhe cada próxima pergunta com base nas suas respostas. São 12 perguntas, e você pode pausar e continuar depois.",
     "why": "O diagnóstico descobre seu nível atual para o Laboratório começar no ponto certo.",
     "loginToStart": "Entrar para começar",
     "report": {
@@ -275,10 +275,25 @@
         "COINBASE_EDIT_HARMLESS_MYTH": "Editar uma recompensa anterior pode mudar o saldo disponível em transferências posteriores."
       }
     },
+    "reviewScreen": {
+      "title": "Revise suas respostas",
+      "intro": "Veja cada pergunta, a sua resposta e a resposta correta. Só você pode abrir esta página.",
+      "score": "{correct} de {total} corretas",
+      "yourAnswer": "Sua resposta",
+      "correctAnswer": "Resposta correta",
+      "correct": "Correta",
+      "incorrect": "Incorreta",
+      "explanation": "Explicação",
+      "practiceTip": "Dica de prática",
+      "backToResults": "Voltar aos resultados",
+      "loading": "Carregando sua revisão…",
+      "loadError": "Não foi possível carregar sua revisão. Tente novamente.",
+      "unavailable": "Esta revisão não está disponível. Conclua seu diagnóstico e abra a revisão pelos resultados."
+    },
     "title": "Primeiro diagnóstico",
     "welcome": "Boas-vindas ao seu primeiro diagnóstico",
-    "overview": "São 40 perguntas e cerca de 15 minutos. Você pode pausar a qualquer momento e continuar de onde parou.",
-    "consent": "O BlockLab guarda suas respostas, o tempo de resposta, as trocas de alternativa e seu grau de confiança para estimar seu nível e melhorar as perguntas. A IA opcional recebe apenas dados anonimizados. As estatísticas agregadas das perguntas permanecem após a exclusão da conta porque não identificam você.",
+    "overview": "São 12 perguntas e cerca de 5 minutos. Você pode pausar a qualquer momento e continuar de onde parou.",
+    "consent": "O BlockLab guarda suas respostas, o tempo de resposta e as trocas de alternativa para estimar seu nível e melhorar as perguntas. A IA opcional recebe apenas dados anonimizados. As estatísticas agregadas das perguntas permanecem após a exclusão da conta porque não identificam você.",
     "start": "Iniciar diagnóstico",
     "later": "Agora não",
     "resume": "Continuar diagnóstico",
@@ -474,6 +489,7 @@
   },
   "menuHome": "Início",
   "menuAssessments": "Avaliações",
+  "menuCareer": "Carreira",
   "menuDiagnostic": "Diagnóstico",
   "menuLaboratory": "Laboratório",
   "diagnosticIntro": "Descubra seu ponto de partida nos seis temas dos simuladores.",
@@ -895,7 +911,8 @@
         "characters": "Use letras de A a Z, números, sublinhados ou hífens.",
         "reserved": "Esse apelido é reservado.",
         "taken": "Esse apelido já está em uso.",
-        "rateLimited": "Muitas consultas de apelido. Tente novamente em um minuto."
+        "rateLimited": "Muitas consultas de apelido. Tente novamente em um minuto.",
+        "adminLocked": "Este apelido de Admin está bloqueado. Você só pode trocar entre maiúsculas e minúsculas."
       },
       "password": {
         "minLength": "Use pelo menos 10 caracteres.",
@@ -1001,6 +1018,34 @@
   "settings": "Configurações da conta",
   "settingsSignIn": "Entre para gerenciar as configurações da sua conta.",
   "accountSettings": {
+    "pageTitle": "Seu perfil",
+    "pageIntro": "Altere como você aparece no BlockLab e como entra.",
+    "openProfile": "Abrir seu perfil, {nickname}",
+    "nicknameHint": "Aparece no cabeçalho. Você também pode usá-lo para entrar.",
+    "email": "E-mail (opcional)",
+    "emailHint": "Serve para recuperar sua senha. Você pode deixar em branco.",
+    "emailRemoved": "Seu e-mail foi removido.",
+    "emailTitle": "E-mail",
+    "saveEmail": "Salvar e-mail",
+    "emailSaved": "Seu e-mail foi salvo.",
+    "emailDisabled": "O e-mail não está disponível nesta cópia do BlockLab. Você continua entrando com seu apelido.",
+    "emailUnavailable": "Não foi possível usar esse e-mail. Tente outro.",
+    "profileSaveError": "Não foi possível salvar seu perfil. Tente novamente.",
+    "photoTitle": "Foto de perfil",
+    "photoAlt": "Sua foto de perfil",
+    "photoNone": "Você ainda não tem foto.",
+    "photoAdd": "Adicionar foto",
+    "photoReplace": "Trocar foto",
+    "photoRemove": "Remover foto",
+    "photoHint": "PNG, JPEG ou WebP, até {size}.",
+    "photoPrivacy": "Só você vê a sua foto. Você pode removê-la quando quiser.",
+    "photoUploading": "Enviando sua foto…",
+    "photoSaved": "Sua foto foi salva.",
+    "photoRemoved": "Sua foto foi removida.",
+    "photoType": "Use uma imagem PNG, JPEG ou WebP.",
+    "photoSize": "A foto é grande demais. Use um arquivo de até {size}.",
+    "photoError": "Não foi possível salvar sua foto. Tente novamente.",
+    "photoRemoveError": "Não foi possível remover sua foto. Tente novamente.",
     "profile": "Perfil",
     "saveProfile": "Salvar perfil",
     "profileSaved": "Seu perfil foi salvo.",
@@ -1024,7 +1069,6 @@
   "storageNotice": "Este site usa apenas armazenamento essencial do navegador, sem cookies de rastreamento.",
   "sampleData": "Use exemplos fictícios nos simuladores. Mantenha seus dados pessoais e financeiros em segurança.",
   "privacyContactTitle": "Contato de privacidade",
-  "imageCredits": "Créditos das imagens. As ilustrações da página inicial foram criadas para o BlockLab.",
   "homePage": {
       "lead": "Calcule hashes, minere blocos e quebre uma cadeia em seis simuladores práticos, depois confira o que aprendeu.",
       "exploreLab": "Explorar o Laboratório",
@@ -1054,15 +1098,6 @@
     "learningProgress": "{completed} de {total} atividades concluídas",
     "labs": "Explore os laboratórios",
     "demo": "Teste o hash de um texto",
-    "carousel": {
-      "description": "carrossel",
-      "slide": "slide",
-      "position": "{current} de {total}",
-      "controls": "Controles do carrossel de laboratórios",
-      "show": "Mostrar {name}",
-      "open": "Abrir {name}",
-      "status": "{name}, {position}"
-    },
     "cards": {
       "lesson": {
         "title": "Aula 1",
@@ -1088,7 +1123,6 @@
     "privacyTitle": "Privacidade",
     "menuTitle": "Menu principal",
     "moreTitle": "Mais",
-    "tagline": "Aulas práticas de blockchain em português e inglês.",
     "copyright": "© {year} BlockLab",
     "labCredit": "Laboratório baseado no Blockchain Demo, de Anders Brownworth (MIT)"
   },

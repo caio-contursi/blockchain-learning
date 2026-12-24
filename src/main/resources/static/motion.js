@@ -10,7 +10,7 @@ export const TIMINGS = Object.freeze({
   menuSlideMs: 500,
   menuSlideEasing: 'cubic-bezier(.22, 1, .36, 1)',
   anchorScrollMs: 700,
-  carouselIntervalMs: 5000,
+  /** Goal 24: the fade between two background videos of the Home hero. */
   carouselCrossfadeMs: 1200,
   overlayEnterMs: 220,
   overlayExitMs: 340,
@@ -281,7 +281,7 @@ export const slideTrack = createTrackSlider();
 // Menu slide (Goal 22 G2)
 
 /** The menu order. Going right in it, the new page comes in from the right and the old one leaves to the left. */
-export const MENU_ORDER = Object.freeze(['inicio', 'laboratorio', 'avaliacoes']);
+export const MENU_ORDER = Object.freeze(['inicio', 'laboratorio', 'avaliacoes', 'carreira']);
 
 /**
  * Direction of the slide between two menu sections: 'right', 'left', or null (instant). Null when either side is not
@@ -341,6 +341,22 @@ export function animateTrack(janela, toVista) {
   return animation.finished.then(settle, settle);
 }
 
+/** A copied video would be blank and download its file again, so the copy gets the frame on screen as a canvas. */
+function freezeVideos(source, copy) {
+  const videos = source.querySelectorAll('video');
+  copy.querySelectorAll('video').forEach((clone, index) => {
+    const video = videos[index];
+    clone.removeAttribute('src');
+    if (video.readyState < 2) { clone.remove(); return; } // no frame yet: the still below it shows
+    const canvas = source.ownerDocument.createElement('canvas');
+    canvas.className = clone.className;
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext('2d').drawImage(video, 0, 0);
+    clone.replaceWith(canvas);
+  });
+}
+
 /**
  * Before a menu page replaces `main`: a still copy of what is on screen, and where it sat. Ends any running slide first,
  * so the copy is the page as the learner sees it at rest.
@@ -350,7 +366,11 @@ export function capturePage(main) {
   finishPageSlide();
   const rect = main.getBoundingClientRect();
   const fragment = main.ownerDocument.createDocumentFragment();
-  for (const child of main.children) fragment.append(child.cloneNode(true));
+  for (const child of main.children) {
+    const copy = child.cloneNode(true);
+    freezeVideos(child, copy);
+    fragment.append(copy);
+  }
   return { fragment, left: rect.left, width: rect.width, padding: getComputedStyle(main).padding };
 }
 

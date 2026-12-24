@@ -147,7 +147,8 @@ const box = (locator) => locator.boundingBox();
     });
 
     for (const lang of ['pt-BR', 'en']) {
-      await journey('UX-01', `${lang}: signed-in header on one row at 1024/1280/1440; nickname centred; settings button as tall as the chip`, async () => {
+      await journey('UX-01', `${lang}: signed-in header on one row at 1024/1280/1440; nickname centred; the nickname is the profile link`, async () => {
+        // Covers: ACC-14 (Goal 23): the separate settings button is gone; the nickname chip opens #configuracoes.
         const value = await account();
         for (const width of [1024, 1280, 1440]) {
           const page = await openPage(browser, { width, lang, token: value });
@@ -162,9 +163,9 @@ const box = (locator) => locator.boundingBox();
             await page.waitForSelector('#account-name', { state: 'visible' });
           }
           const chip = await box(page.locator('#account-name'));
-          const settings = await box(page.locator('#topbar-auth a[href="#configuracoes"]'));
           const mid = (b) => b.y + b.height / 2;
-          assert.ok(Math.abs(mid(settings) - mid(chip)) < 3, `${width}px settings button level with the chip`);
+          assert.equal(await page.locator('#topbar-auth a[href="#configuracoes"]').count(), 1, `${width}px one profile link`);
+          assert.equal(await page.locator('#account-name').getAttribute('href'), '#configuracoes', `${width}px the chip is the profile link`);
           if (!collapsed) {
             const brand = await box(page.locator('.brand'));
             const logout = await box(page.locator('#topbar-logout-btn'));
@@ -173,15 +174,18 @@ const box = (locator) => locator.boundingBox();
               assert.ok(Math.abs(mid(b) - mid(chip)) < 6, `${width}px ${name} on the chip's row`);
             }
           }
-          assert.ok(Math.abs(settings.height - chip.height) <= 1, `${width}px settings ${settings.height} vs chip ${chip.height}`);
-          assert.ok(settings.height >= 24 && settings.width >= 24, 'WCAG 2.5.8');
-          const centred = await page.locator('#account-name').evaluate((el) => {
+          assert.ok(chip.height >= 24 && chip.width >= 24, 'WCAG 2.5.8');
+          const centred = await page.locator('#account-name').evaluate((el, name) => {
+            // A long nickname is cut with an ellipsis; the full name stays in the accessible name and the tooltip.
+            if (el.scrollWidth > el.clientWidth + 1) {
+              return getComputedStyle(el).textOverflow === 'ellipsis' && el.getAttribute('aria-label').startsWith(name) && el.title.includes(name);
+            }
             const range = document.createRange();
             range.selectNodeContents(el);
             const text = range.getBoundingClientRect();
             const outer = el.getBoundingClientRect();
             return Math.abs((text.left - outer.left) - (outer.right - text.right)) <= 2 && Math.abs((text.top - outer.top) - (outer.bottom - text.bottom)) <= 2;
-          });
+          }, nickname);
           assert.ok(centred, `${width}px nickname centred in the chip`);
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll');
           if (width === 1280) await page.screenshot({ path: path.join(shots, `goal22-header-signed-in-${lang}-1280.png`), clip: { x: 0, y: 0, width, height: 90 } });
@@ -194,7 +198,7 @@ const box = (locator) => locator.boundingBox();
   // ---------------------------------------------------------------- B. Home hero
   if (wants('B')) {
     for (const lang of ['pt-BR', 'en']) {
-      await journey('UX-01', `${lang}: the hero shows the six images as a background with no controls, a still title and readable text at 320-1280 px`, async () => {
+      await journey('UX-01', `${lang}: the hero shows a still and two video players as a background with no controls, a still title and readable text at 320-1280 px`, async () => {
         for (const width of [320, 375, 1280]) {
           const page = await openPage(browser, { width, lang });
           const info = await page.evaluate(() => {
@@ -203,7 +207,7 @@ const box = (locator) => locator.boundingBox();
             const title = document.querySelector('#home-title');
             const r = (el) => el.getBoundingClientRect();
             return {
-              slides: layer?.querySelectorAll('img').length,
+              slides: layer && [layer.querySelectorAll('img').length, layer.querySelectorAll('video').length],
               controls: document.querySelectorAll('[class*="hero-carousel"]').length,
               layerCovers: layer && r(layer).width >= r(hero).width - 1 && r(layer).height >= r(hero).height - 1,
               behind: layer && Number(getComputedStyle(layer).zIndex || 0) <= Number(getComputedStyle(title).zIndex || 0),
@@ -213,7 +217,7 @@ const box = (locator) => locator.boundingBox();
               scroll: document.documentElement.scrollWidth <= innerWidth,
             };
           });
-          assert.equal(info.slides, 6);
+          assert.deepEqual(info.slides, [1, 2]);
           assert.equal(info.controls, 0, 'no caption, arrows, pause or dots');
           assert.ok(info.layerCovers, `${width}: background fills the hero`);
           assert.equal(info.titleAnimation, 'none', 'title not animated');
@@ -225,19 +229,7 @@ const box = (locator) => locator.boundingBox();
       });
     }
 
-    await journey('UX-01', 'hero captured over each of the six images, light and dark, for the contrast review (ratios in the P2 report)', async () => {
-      for (const theme of ['light', 'dark']) {
-        const page = await openPage(browser, { width: 1280 });
-        if (theme === 'dark') await page.locator('#theme-toggle').click();
-        for (let i = 0; i < 6; i++) {
-          await page.evaluate((n) => document.querySelectorAll('.hero-bg-slide').forEach((img, k) => img.classList.toggle('is-active', k === n)), i);
-          await page.waitForTimeout(1300);
-          const shot = await page.locator('.home-hero').screenshot();
-          fs.writeFileSync(path.join(shots, `goal22-contrast-${theme}-${i}.png`), shot);
-        }
-        await page.context().close();
-      }
-    });
+    // Goal 24: goal24-hero-videos.cjs measures the text contrast on each of the five videos, in both themes.
   }
 
   // ---------------------------------------------------------------- C. Class pages
@@ -380,7 +372,7 @@ const box = (locator) => locator.boundingBox();
   // ---------------------------------------------------------------- F. Footer
   if (wants('F')) {
     for (const lang of ['pt-BR', 'en']) {
-      await journey('LAB-03', `${lang}: footer has logo+tagline, three single-column lists, and a divider row with the copyright and the Brownworth MIT credit`, async () => {
+      await journey('LAB-03', `${lang}: footer has the logo (no tagline, UX-14), three single-column lists, and a divider row with the copyright and the Brownworth MIT credit`, async () => {
         for (const [width, hash] of [[1280, '#inicio'], [640, '#inicio'], [375, '#aula-1'], [320, '#inicio']]) {
           const page = await openPage(browser, { width, hash, lang });
           const footer = page.locator('#site-footer');
@@ -413,13 +405,15 @@ const box = (locator) => locator.boundingBox();
             };
           });
           assert.equal(info.first, 'footer-about', `${width}: logo column first`);
-          assert.ok(info.tagline?.length > 10, 'tagline');
+          assert.equal(info.tagline, undefined, 'UX-14: no tagline');
           assert.equal(info.groups.length, 3);
           for (const group of info.groups) {
             assert.ok(group.labelled, 'h2 + aria-labelledby');
             assert.equal(group.lists, 1, 'one list');
             assert.equal(group.xs.length, 1, `${width}: one vertical column of links`);
-            assert.ok(group.minHeight >= 44, `${width}: 44 px link targets (${group.minHeight})`);
+            // Covers: UX-14 (Goal 23): 44 px on phones, the compact 36 px list from 768 px up.
+            const target = width < 768 ? 44 : 36;
+            assert.ok(group.minHeight >= target, `${width}: ${target} px link targets (${group.minHeight})`);
             assert.ok(new Set(group.gaps).size <= 1, `${width}: even spacing ${group.gaps}`);
           }
           assert.match(info.bottom, /© 2026 BlockLab/);

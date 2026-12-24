@@ -8,8 +8,14 @@ const copy = (key, values) => message(`firstDiagnostic.${key}`, values);
 
 export async function loadFirstDiagnostic(signal) {
   const response = await request('/current', { signal });
-  if (response.status === 404) return { status: 'not_started', answeredCount: 0, totalQuestions: 40 };
+  if (response.status === 404) return { status: 'not_started', answeredCount: 0, totalQuestions: 12 };
   return readState(response);
+}
+
+/** The answer key of the learner's completed run, or null when there is none to show. */
+export async function loadFirstDiagnosticReview(signal) {
+  const response = await request('/review', { signal });
+  return response.status === 404 ? null : readState(response);
 }
 
 function request(path, { body, ...options } = {}) {

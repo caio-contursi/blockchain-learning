@@ -174,104 +174,6 @@
   min-height: 44px;
 }
 
-.home-carousel-window {
-  margin-top: 1rem;
-  touch-action: pan-y pinch-zoom;
-}
-
-.home-lab-slide {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  background: var(--surface);
-}
-
-.home-lab-slide[hidden] {
-  display: none;
-}
-
-.home-lab-slide img {
-  width: 100%;
-  height: 100%;
-  aspect-ratio: 8 / 5;
-  object-fit: cover;
-  background: #21163d;
-}
-
-.home-lab-copy {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: flex-start;
-  gap: .7rem;
-  padding: clamp(20px, 3.5vw, 52px);
-}
-
-.home-lab-copy h3 {
-  font-size: clamp(1.55rem, 3.2vw, 2.85rem);
-  line-height: 1.05;
-  letter-spacing: -.035em;
-}
-
-.home-lab-copy p {
-  color: var(--muted);
-}
-
-.home-lab-copy .home-lab-position {
-  color: var(--accent-ink);
-  font-size: .85rem;
-  font-weight: 650;
-}
-
-.home-lab-copy a {
-  margin-top: .45rem;
-}
-
-.home-carousel-toolbar {
-  display: flex;
-  justify-content: center;
-  margin-top: .65rem;
-}
-
-.home-carousel-dots {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.home-carousel-dot {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  min-height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-}
-
-.home-carousel-dot::before {
-  width: 10px;
-  height: 10px;
-  border: 2px solid var(--control-border);
-  border-radius: 50%;
-  content: "";
-}
-
-.home-carousel-dot[aria-current]::before {
-  border-color: var(--accent-ink);
-  background: var(--accent-ink);
-}
-
-@media (max-width: 340px) {
-  .home-carousel-dots {
-    flex-wrap: wrap;
-    justify-content: center;
-  }
-}
-
 @media (max-width: 700px) {
   .home-hero {
     align-items: start;
@@ -285,15 +187,6 @@
 
   .home-hero-content {
     padding-block: 36px 145px;
-  }
-
-  .home-lab-slide {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .home-lab-copy {
-    justify-content: flex-start;
-    min-height: 200px;
   }
 
   .home-continue-card {
@@ -337,7 +230,8 @@
   line-height: 1.55;
 }
 
-/* Goal 22 B2: the six images are the hero background, under the ::after overlay (z-index -1). */
+/* Goal 24: a still and two video elements are the hero background, under the ::after overlay (z-index -1).
+   The video on top (.is-front) fades in over the last frame of the one before it. */
 .hero-bg {
   position: absolute;
   inset: 0;
@@ -359,6 +253,10 @@
 
 .hero-bg-slide.is-active {
   opacity: 1;
+}
+
+.hero-bg-slide.is-front {
+  z-index: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -411,7 +309,12 @@
 /* Narrow hero (below 64rem): the copy spans the full width, so the overlay is even; actions fill a phone's width. */
 @media (width < 64rem) {
   .home-hero::after {
-    background: linear-gradient(180deg, #17132ce6 0%, #17132cd6 100%);
+    background: linear-gradient(180deg, #17132ccc 0%, #17132cb3 100%);
+  }
+
+  /* The subject of every video is on its right side. */
+  .hero-bg-slide {
+    object-position: 78% center;
   }
 
   .home-hero-content {

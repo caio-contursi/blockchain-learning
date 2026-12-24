@@ -1,12 +1,11 @@
 import { icon } from './icons.js';
-import { learningPathId, message } from './onboarding.js';
+import { message } from './onboarding.js';
 import { installAnchorJumps } from './anchors.js';
-import { CLASS_ROUTES, labClassId } from './lab-class.js';
 import { renderFirstDiagnostic } from './first-diagnostic.js';
-import { readLastActivity, readProgress } from './progress.js';
+import { readProgress } from './progress.js';
 import { homeActions } from './home-actions.js';
 import { DESTINATIONS } from './navigation.js';
-import { HERO_SLIDES, mountHeroBackground } from './hero-carousel.js';
+import { HERO_VIDEOS, mountHeroBackground } from './hero-carousel.js';
 
 installAnchorJumps();
 
@@ -14,14 +13,8 @@ export function renderHome(container, labRoutes, firstDiagnostic, finishedClasse
   renderFooter();
   const progress = readProgress();
   const signedIn = Boolean(diagnosticOptions.signedIn);
-  const actions = homeActions({
-    signedIn,
-    onboarding: progress.onboarding,
-    resume: getResume(progress, labRoutes, finishedClasses),
-    recommendation: workshopRecommendation(firstDiagnostic?.recommendedConceptId, labRoutes),
-  });
-  const { resume } = actions;
-  let { recommendation } = actions;
+  // Goal 23 (BIZ-02): no Continue card; Home offers only Take or Retake the profile quiz.
+  const actions = homeActions({ signedIn, onboarding: progress.onboarding });
   container.innerHTML = `
     <section class="home-hero apresentacao container" aria-labelledby="home-title">
       <div class="home-hero-content">
@@ -42,7 +35,6 @@ export function renderHome(container, labRoutes, firstDiagnostic, finishedClasse
         <h2 class="home-section-title" id="home-diagnostic-title">${icon('clipboard', 'home-section-icon')} ${message('homePage.diagnostic')}</h2>
         <div id="home-diagnostic-body"></div>
       </section>
-      ${section('continue', 'play')}
       <section id="como-funciona" class="home-steps" aria-labelledby="como-funciona-title">
         <h2 class="home-section-title" id="como-funciona-title">${icon('layers', 'home-section-icon')} ${message('homePage.howItWorks')}</h2>
         <ol class="etapas">
@@ -59,37 +51,16 @@ export function renderHome(container, labRoutes, firstDiagnostic, finishedClasse
   const onState = diagnosticOptions.onState ?? (() => {});
   const stopDiagnostic = renderFirstDiagnostic(container.querySelector('#home-diagnostic-body'), {
     signedIn,
-    onState: (state) => {
-      onState(state);
-      // A learner who finishes the diagnostic on Home gets the recommended workshop right away.
-      const finished = homeActions({
-        signedIn,
-        onboarding: null,
-        resume,
-        recommendation: workshopRecommendation(state.report?.recommendedConceptId, labRoutes),
-      }).recommendation;
-      if (finished && !recommendation) {
-        recommendation = finished;
-        renderContinue(container.querySelector('#home-continue'), resume, recommendation);
-      }
-    },
+    onState,
   });
-  if (resume || recommendation) renderContinue(container.querySelector('#home-continue'), resume, recommendation);
-  const stopCarousel = mountHeroBackground(container.querySelector('.home-hero'), HERO_SLIDES);
+  const stopHeroVideos = mountHeroBackground(container.querySelector('.home-hero'), HERO_VIDEOS);
   return () => {
     stopDiagnostic();
-    stopCarousel?.();
+    stopHeroVideos();
   };
 }
 
-function workshopRecommendation(conceptId, labRoutes) {
-  const route = `lab-${conceptId}`;
-  return conceptId && labRoutes.includes(route)
-    ? { route, title: message('labNames')[labRoutes.indexOf(route)] }
-    : null;
-}
-
-/** Goal 22 (F): logo and tagline, three single-column link lists, then a divider row with the copyright and the Lab credit. */
+/** Goal 23 (UX-14): logo and three single-column link lists on the page grid, then a divider row with the copyright and the Lab credit. */
 export function footerMarkup() {
   const list = (links) => `<ul class="footer-links" role="list">${links.map(([href, text, id]) =>
     `<li><a${id ? ` id="${id}"` : ''} href="${href}">${text}</a></li>`).join('')}</ul>`;
@@ -97,7 +68,6 @@ export function footerMarkup() {
     <div class="container rodape">
       <div class="footer-about">
         <p class="footer-logo"><span class="brand-mark" aria-hidden="true">${icon('layers')}</span><span>Block<span class="brand-lab">Lab</span></span></p>
-        <p class="footer-tagline">${message('footer.tagline')}</p>
       </div>
       <nav class="footer-group" aria-labelledby="footer-menu-title">
         <h2 id="footer-menu-title">${message('footer.menuTitle')}</h2>
@@ -119,7 +89,7 @@ export function footerMarkup() {
   `;
 }
 
-function renderFooter() {
+export function renderFooter() {
   const footer = document.querySelector('#site-footer');
   if (!footer) return;
   footer.innerHTML = footerMarkup();
@@ -127,77 +97,3 @@ function renderFooter() {
 
 const footerLanguageObserver = new MutationObserver(renderFooter);
 footerLanguageObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
-
-function section(name, iconName) {
-  return `
-    <section id="home-${name}" aria-labelledby="home-${name}-title" hidden>
-      <h2 class="home-section-title" id="home-${name}-title">
-        ${icon(iconName, 'home-section-icon')} ${message('homePage.' + name)}
-      </h2>
-      <div id="home-${name}-body"></div>
-    </section>
-  `;
-}
-
-function getResume(progress, labRoutes, finishedClasses) {
-  const { onboarding, lessons } = progress;
-  const activities = ['lesson-1', ...labRoutes];
-  const visited = activities.filter(id => lessons[id] === 'started' || lessons[id] === 'complete');
-  if (finishedClasses?.length) {
-    const latest = CLASS_ROUTES.findIndex(route => labClassId(route) === finishedClasses[0]);
-    const ordered = [...CLASS_ROUTES.slice(latest + 1), ...CLASS_ROUTES.slice(0, latest + 1)];
-    const route = ordered.find(candidate => !finishedClasses.includes(labClassId(candidate)));
-    if (!route) return null;
-    const path = learningPathId(onboarding);
-    return {
-      route,
-      activityTitle: route === 'aula-1' ? message('lesson') : message('labNames')[labRoutes.indexOf(route)],
-      pathTitle: path ? message('paths.' + path)[0] : message('home'),
-      statusKey: 'homePage.nextActivity',
-      completed: finishedClasses.length,
-      total: CLASS_ROUTES.length,
-    };
-  }
-  if (!visited.length) return null;
-  const recent = readLastActivity();
-  const hasRecentVisit = visited.includes(recent);
-  const activity = hasRecentVisit ? recent : visited.find(id => lessons[id] === 'started') ?? visited[0] ?? 'lesson-1';
-  const path = learningPathId(onboarding);
-  return {
-    route: activity === 'lesson-1' ? 'aula-1' : activity,
-    activityTitle: activity === 'lesson-1' ? message('lesson') : message('labNames')[labRoutes.indexOf(activity)],
-    pathTitle: path ? message('paths.' + path)[0] : message('home'),
-    statusKey: hasRecentVisit ? 'homePage.lastActivity' : 'homePage.nextActivity',
-    completed: finishedClasses?.length ?? visited.filter(id => lessons[id] === 'complete').length,
-    total: activities.length,
-  };
-}
-
-function renderContinue(section, resume, recommendation) {
-  const sameWorkshop = recommendation && resume?.route === recommendation.route;
-  section.querySelector('#home-continue-body').innerHTML = `
-    ${resume ? `<div class="home-continue-card">
-      <div>
-        <h3 id="path-title">${resume.pathTitle}</h3>
-        <p class="home-continue-activity">${message(resume.statusKey, { name: resume.activityTitle })}</p>
-        ${sameWorkshop ? `<p class="home-continue-activity">${message('firstDiagnostic.report.recommendationBadge')}</p>` : ''}
-        <label for="home-learning-progress">${message(resume.progressKey ?? 'homePage.learningProgress', resume)}</label>
-        <progress id="home-learning-progress" max="${resume.total}" value="${resume.completed}"></progress>
-      </div>
-      <a class="button button-primary" href="#${resume.route}">
-        ${message(resume.actionKey ?? 'homePage.resume')} ${icon('separator')}
-      </a>
-    </div>` : ''}
-    ${recommendation && !sameWorkshop ? `
-      <div class="home-continue-card home-recommended-workshop">
-        <div>
-          <h3>${recommendation.title}</h3>
-          <p class="home-continue-activity">${message('firstDiagnostic.report.recommendationBadge')}</p>
-        </div>
-        <a class="button button-primary" href="#${recommendation.route}">
-          ${message('firstDiagnostic.report.openLab', { lab: recommendation.title })} ${icon('separator')}
-        </a>
-      </div>` : ''}
-  `;
-  section.hidden = false;
-}
