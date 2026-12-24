@@ -35,9 +35,11 @@ Measured on screenshots with the text hidden: the worst pixel behind each line, 
 8.35 is the purple label on the white quiz button, so the white text is above it at those widths.
 
 ## Tests
+Run on this branch after merging the Goal 23 fixes (`eb18f1d`).
+
 | Check | Result |
 | --- | --- |
-| `mvn -B -ntp test` | 100/100 |
+| `mvn -B -ntp test` | 103/103 |
 | `node --test 'src/test/javascript/*.test.mjs'` | 96/96 |
 | `node scripts/req-coverage.mjs` | passed |
 | `goal24-hero-videos.cjs` (new) | 20/20 playback, 6/6 contrast |
@@ -45,6 +47,8 @@ Measured on screenshots with the text hidden: the worst pixel behind each line, 
 | `goal22-cleanup.cjs` | 21/21 |
 | `goal22-journeys.cjs` | 9/9 |
 | `goal23-journeys.cjs` | 14/14 |
+| `goal23-profile.cjs` | 11/11 |
+| `goal23-diagnostic.cjs` | 5 passed, 1 skipped (needs Docker) |
 | `a11y-smoke.cjs` | passed |
 
 The six menu-slide checks fail on the player of `36f0f6e`, and the three that leave during the fade also fail with only the first fix. In one run on a busy computer two of them failed on a fixed 900 ms wait; they now wait for the pause itself, up to 3 s. The pause came within 0.5 s of the click with the browser slowed 12 times.

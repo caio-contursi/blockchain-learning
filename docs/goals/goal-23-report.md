@@ -38,7 +38,7 @@ No migration, login, JWT or security-config change. Runs started before Goal 23 
 | `mvn -B -ntp test` | 103/103, three of them new |
 | `node --test 'src/test/javascript/*.test.mjs'` | 83/83 |
 | `node scripts/req-coverage.mjs` | passed |
-| `goal23-diagnostic.cjs` | 5 of 6 checked and passed. The sixth, an older 40-question report in the browser, needs Docker and was **skipped**; `BlocoLabIntegrationTest` covers such a run through the API. The script then lost its connection while deleting its test accounts. |
+| `goal23-diagnostic.cjs` | 5 of 6 checked and passed. The sixth, an older 40-question report in the browser, needs Docker and was **skipped**; `BlocoLabIntegrationTest` covers such a run through the API. The script used to hang there and lose its connection while deleting its test accounts; the Docker call now has a time limit and the check is reported as skipped. |
 | `goal23-journeys.cjs` | 14/14 |
 | `goal23-profile.cjs` | 11/11 |
 

@@ -18,9 +18,9 @@ const results = [];
 
 async function journey(id, name, fn) {
   try {
-    await fn();
-    results.push({ id, name, status: 'passed' });
-    console.log(`PASS ${id} ${name}`);
+    const skipped = await fn(); // a journey returns the reason when it cannot run
+    results.push({ id, name, status: skipped ? 'skipped' : 'passed' });
+    console.log(skipped ? `SKIP ${id} ${name} (${skipped})` : `PASS ${id} ${name}`);
   } catch (error) {
     results.push({ id, name, status: 'failed', error: error.message });
     console.log(`FAIL ${id} ${name}\n  ${error.message.split('\n').join('\n  ')}`);
@@ -200,10 +200,9 @@ async function openPage(browser, { width = 1211, height = 849, hash = '#inicio',
     assert.equal(state.status, 'completed');
     try {
       execFileSync('docker', ['exec', 'blocolab-postgres', 'psql', '-U', 'blocolab', '-d', 'blocolab', '-c',
-        `update assessment_runs set total_questions = 40, candidate_pool_json = null where id = '${state.runId}'`]);
+        `update assessment_runs set total_questions = 40, candidate_pool_json = null where id = '${state.runId}'`], { timeout: 10_000 }); // with its engine down, docker never answers
     } catch {
-      console.log('  (docker not available: skipped)');
-      return;
+      return 'skipped: docker not available';
     }
     const page = await openPage(browser, { hash: '#diagnostico-revisao', token: legacy.token });
     await page.waitForSelector('.diagnostic-review-item');
@@ -222,7 +221,7 @@ async function openPage(browser, { width = 1211, height = 849, hash = '#inicio',
   }
   await browser.close();
   const failed = results.filter((r) => r.status === 'failed');
-  console.log(`\n${results.length - failed.length}/${results.length} journeys passed`);
+  console.log(`\n${results.filter((r) => r.status === 'passed').length}/${results.length} journeys passed, ${results.filter((r) => r.status === 'skipped').length} skipped`);
   fs.writeFileSync(path.join(shots, 'goal23-diagnostic-results.json'), JSON.stringify(results, null, 2));
   process.exitCode = failed.length ? 1 : 0;
 })();
