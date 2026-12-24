@@ -12,6 +12,12 @@ export async function loadFirstDiagnostic(signal) {
   return readState(response);
 }
 
+/** The answer key of the learner's completed run, or null when there is none to show. */
+export async function loadFirstDiagnosticReview(signal) {
+  const response = await request('/review', { signal });
+  return response.status === 404 ? null : readState(response);
+}
+
 function request(path, { body, ...options } = {}) {
   const headers = { 'Accept-Language': document.documentElement.lang };
   if (body) headers['Content-Type'] = 'application/json';

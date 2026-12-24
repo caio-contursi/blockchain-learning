@@ -1,4 +1,4 @@
-import { loadFirstDiagnostic } from './first-diagnostic.js';
+import { loadFirstDiagnosticReview } from './first-diagnostic.js';
 import { message } from './onboarding.js';
 
 // Goal 23 (ASM-08): the answer key lives on its own protected screen, opened from the results with "Review your answers".
@@ -6,9 +6,9 @@ export { REVIEW_ROUTE } from './routes.js';
 const RESULTS_HASH = '#primeiro-diagnostico';
 const copy = (key, values) => message(`firstDiagnostic.reviewScreen.${key}`, values);
 
-/** Only a completed run of the signed-in owner carries `review`; anything else shows "not available". */
-export function reviewOf(state) {
-  return state?.status === 'completed' && Array.isArray(state.review) && state.review.length ? state.review : null;
+/** The server sends a review only to the owner of a completed run; anything else shows "not available". */
+export function reviewOf(body) {
+  return Array.isArray(body?.review) && body.review.length ? body.review : null;
 }
 
 export function correctCount(review) {
@@ -21,9 +21,9 @@ export function renderFirstDiagnosticReview(container) {
 
   async function load() {
     container.innerHTML = frame(`<p role="status">${copy('loading')}</p>`);
-    let state;
+    let body;
     try {
-      state = await loadFirstDiagnostic(signal);
+      body = await loadFirstDiagnosticReview(signal);
     } catch {
       if (signal.aborted) return;
       container.innerHTML = frame(`
@@ -38,9 +38,9 @@ export function renderFirstDiagnosticReview(container) {
     if (signal.aborted) return;
     // The router focuses the loading heading; replacing it must not drop keyboard focus to the page body.
     const hadFocus = container.contains(document.activeElement);
-    const review = reviewOf(state);
+    const review = reviewOf(body);
     if (!review) container.innerHTML = frame(`<p>${copy('unavailable')}</p>`);
-    else show(review, state.totalQuestions);
+    else show(review, body.totalQuestions);
     if (hadFocus) focusHeading(container);
   }
 

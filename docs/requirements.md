@@ -22,7 +22,7 @@ This file lists what BlockLab must do, with one ID per requirement. Goals, tasks
 | ACC-10 | Sign in with email and password | Must | Test | Sign in with an email address | Partly met | Off by default (`BLOCKLAB_EMAIL_LOGIN_ENABLED`) |
 | ACC-11 | A Dev account has the same rights as an Admin, stored with the account; a Dev cannot create Devs or reset an Admin's password | Must | Test | Dev token: 200 on the class report and on a User password reset, 403 on create-Dev and on an Admin reset; `/api/auth/me` shows `DEV` | Met | Goal 20 |
 | ACC-12 | Only an Admin creates Dev accounts | Must | Test | `POST /api/admin/devs`: Admin 201, User or Dev 403, no token 401, weak password or taken nickname 400 | Met | Goal 20 |
-| ACC-14 | One nickname button in the header opens the learner's profile, where the owner changes nickname, optional email, password and photo | Must | Test | Change each field, sign in again, check the header; try another account's data and a bad photo | Not met | Goal 23 |
+| ACC-14 | One nickname button in the header opens the learner's profile, where the owner changes nickname, optional email, password and photo | Must | Test | Change each field, sign in again, check the header; try another account's data and a bad photo | Met | Goal 23 |
 | LAB-01 | Six workstations: SHA-256 hash, block and PoW mining, 5-block chain, peers A, B and C, tokens, coinbase and balances | Must | Manual | Open each workstation | Met | Works, but behind sign-in. Goal 5 |
 | LAB-02 | 18 practical tests across the workstations | Must | Manual | Count the practical tests in the Lab | Not checked | The repo has 7 classes with adaptive tests |
 | LAB-03 | Credit and MIT license notice for Anders Brownworth's Blockchain Demo | Must | Manual | README and `docs/CREDITS.md` carry the credit and the license notice | Met | Goal 19, verbatim MIT notice in `docs/CREDITS.md` |
@@ -32,8 +32,8 @@ This file lists what BlockLab must do, with one ID per requirement. Goals, tasks
 | ASM-04 | Assessments use answer time, answer changes and confidence | Must | Test | Unit test with each signal | Not checked | The signals reach BKT guess and slip; no test proves the effect |
 | ASM-05 | Progression from Level 1 to Level 5 | Must | Test | The report shows a level from 1 to 5 per topic | Met | Goal 6 |
 | ASM-06 | Every protected API checks that the first diagnostic is done | Must | Test | Call the old `/api/sessions/{sid}/` endpoints before the diagnostic and get `403` | Not met | Open since Goal 14 |
-| ASM-07 | A new first diagnostic serves exactly 12 distinct questions, picked adaptively from a stable pool of 40 candidates that covers the six topics, and completes once on answer 12 | Must | Test | Start a new run: counter, progress, API, scoring and report all say 12; no question 13; older runs keep their totals | Not met | Goal 23 |
-| ASM-08 | Questions, results and answer review are readable: a gap above Confirm answer, compact results headings with coordinated colours, and the answer key on a separate screen only for the owner of a completed run | Should | Test | Open Review from a finished report; try early access, another account and signed out | Not met | Goal 23 |
+| ASM-07 | A new first diagnostic serves exactly 12 distinct questions, picked adaptively from a stable pool of 40 candidates that covers the six topics, and completes once on answer 12 | Must | Test | Start a new run: counter, progress, API, scoring and report all say 12; no question 13; older runs keep their totals | Met | Goal 23 |
+| ASM-08 | Questions, results and answer review are readable: a gap above Confirm answer, compact results headings with coordinated colours, and the answer key on a separate screen only for the owner of a completed run | Should | Test | Open Review from a finished report; try early access, another account and signed out | Met | Goal 23 |
 | PLT-01 | Java 21, Spring Boot 3.4, PostgreSQL 16 | Must | Manual | `pom.xml` and `docker-compose.yml` | Met | Spring Boot 3.4.3 |
 | PLT-02 | `docker compose up` starts the whole app | Must | Manual | Fresh clone, then run it | Met | Rechecked by following the README in Goal 17 |
 | PLT-03 | Secrets live only in `.env` and are listed without values in `.env.example` | Must | Manual | Read `.env.example` | Partly met | The local database password has a default value |
@@ -57,10 +57,10 @@ This file lists what BlockLab must do, with one ID per requirement. Goals, tasks
 | UX-09 | Session restore tells network failure (retry), 403 (session kept, restricted) and 401 (back to sign-in) apart | Must | Test | Simulate each during session restore | Met | Goal 21 (T09): `goal21-journeys.cjs`; `session.test.mjs` |
 | UX-10 | After sign-out, Back shows no private content, and late responses from an older session version are ignored | Must | Test | Sign out, Back; switch account with a pending request | Met | Goal 21 (T10): `goal21-journeys.cjs`; `session.test.mjs` |
 | UX-12 | The Home hero plays five credited background videos in order | Should | Test | Watch Home from the first video until it starts again, break one file, and read the credits | Partly met | Goal 24: the videos play and are tested; the credits wait for the Operator (#2742) |
-| UX-13 | The full menu shows on one row from 768 px up; a drawer is used only below 768 px | Should | Test | 767, 768, 1024, 1211 x 849 and 1440 px, both languages, signed in and out | Not met | Goal 23 |
-| UX-14 | The footer is compact, aligned to the page grid, without the tagline and without link underlines | Should | Manual | Look at the footer in both themes and languages at 375 and 1280 px | Not met | Goal 23 |
-| UX-15 | "How it works" shows once, only on the Home landing view | Should | Test | Every other route and diagnostic state, direct load, refresh, Back and Forward | Not met | Goal 23 |
-| UX-16 | Career / Carreira is a public, empty page after Assessments in the menus | Should | Test | Menu, drawer and footer link; direct load, refresh, Back and Forward; menu slide order | Not met | Goal 23 |
+| UX-13 | The full menu shows on one row from 768 px up; a drawer is used only below 768 px | Should | Test | 767, 768, 1024, 1211 x 849 and 1440 px, both languages, signed in and out | Met | Goal 23 |
+| UX-14 | The footer is compact, aligned to the page grid, without the tagline and without link underlines | Should | Manual | Look at the footer in both themes and languages at 375 and 1280 px | Met | Goal 23 |
+| UX-15 | "How it works" shows once, only on the Home landing view | Should | Test | Every other route and diagnostic state, direct load, refresh, Back and Forward | Met | Goal 23 |
+| UX-16 | Career / Carreira is a public, empty page after Assessments in the menus | Should | Test | Menu, drawer and footer link; direct load, refresh, Back and Forward; menu slide order | Met | Goal 23 |
 
 ## Backlog
 

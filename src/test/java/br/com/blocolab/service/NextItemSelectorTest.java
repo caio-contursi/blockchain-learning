@@ -89,6 +89,49 @@ class NextItemSelectorTest {
         assertThat(NextItemSelector.Rules.forRun(12)).isEqualTo(NextItemSelector.Rules.SHORT);
     }
 
+    // Covers: ASM-07
+    @Test
+    void asm07FlaggedItemsNeverTakeARunOutsideItsPool() {
+        for (int seed = 0; seed < 12; seed++) {
+            var random = new Random(seed);
+            var pool = NextItemSelector.buildPool(bank(), random);
+            var ids = pool.stream().map(AdaptiveQuestionEntity::getId).toList();
+            Map<String, Integer> counts = new HashMap<>();
+            Set<String> used = new HashSet<>();
+            Profile prior = AbilityEstimator.estimateProfile(List.of());
+            for (int position = 0; position < NextItemSelector.QUESTION_COUNT; position++) {
+                if (position == 1) {
+                    // Hash loses every item and block keeps one active item; the other topics stay as they were.
+                    pool.stream().filter(item -> item.getConceptId().equals("hash"))
+                            .forEach(item -> ReflectionTestUtils.setField(item, "status", "FLAGGED"));
+                    pool.stream().filter(item -> item.getConceptId().equals("block") && !used.contains(item.getId())).skip(1)
+                            .forEach(item -> ReflectionTestUtils.setField(item, "status", "RETIRED"));
+                    ReflectionTestUtils.setField(pool.stream().filter(item -> item.getConceptId().equals("chain")
+                            && !used.contains(item.getId())).findFirst().orElseThrow(), "status", "FLAGGED");
+                }
+                var pick = NextItemSelector.selectFromPool(NextItemSelector.Rules.SHORT, pool, counts, used, prior, random)
+                        .orElseThrow().defaultPick();
+                assertThat(ids).contains(pick.getId());
+                assertThat(used.add(pick.getId())).isTrue();
+                if (!Set.of("hash", "block").contains(pick.getConceptId())) {
+                    assertThat(pick.getStatus()).as("enough active items: the flagged one stays out").isEqualTo("ACTIVE");
+                }
+                counts.merge(pick.getConceptId(), 1, Integer::sum);
+            }
+            assertThat(counts).hasSize(6).allSatisfy((topic, count) -> assertThat(count).isEqualTo(2));
+        }
+    }
+
+    // Covers: ASM-07
+    @Test
+    void asm07ARunNeverStartsWithFewerThanFortyCandidates() {
+        var small = bank().stream().filter(item -> item.getDifficultyLevel() <= 3 && !item.getId().endsWith("-3")
+                && !item.getId().endsWith("-2")).toList();
+        assertThat(small).hasSize(36);
+        assertThatThrownBy(() -> NextItemSelector.buildPool(small, new Random(0)))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("pool of 40");
+    }
+
     @Test
     void highestUncertaintyWinsAndItemsAreRankedNearAbility() {
         List<AdaptiveQuestionEntity> bank = bank();

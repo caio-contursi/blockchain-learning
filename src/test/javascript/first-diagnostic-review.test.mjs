@@ -20,9 +20,8 @@ test('ASM-08 the answer review is its own route under Home and signed-out visito
 
 test('ASM-08 the review shows only for a completed run that carries answers', () => {
   const review = [answer(0, 0), answer(1, 0), answer(1, 1)];
-  assert.equal(reviewOf({ status: 'completed', review }), review);
-  assert.equal(reviewOf({ status: 'in_progress', review }), null);
-  assert.equal(reviewOf({ status: 'not_started' }), null);
+  assert.equal(reviewOf({ totalQuestions: 12, review }), review);
+  assert.equal(reviewOf({ totalQuestions: 12, review: [] }), null);
   assert.equal(reviewOf({ status: 'completed' }), null);
   assert.equal(reviewOf(null), null);
   assert.equal(correctCount(review), 2);

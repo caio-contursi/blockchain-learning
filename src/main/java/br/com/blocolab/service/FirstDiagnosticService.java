@@ -92,6 +92,25 @@ public class FirstDiagnosticService {
         return resumedState(run, locale);
     }
 
+    /** The answer key. It exists only once the run is completed, and no other response carries it (ASM-08). */
+    public DiagnosticReview review(UUID sessionId, Locale locale) {
+        accounts.lockLearningSession(sessionId);
+        AssessmentRunEntity run = requireRun(sessionId);
+        if (awaitsCompletion(run)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "A revisão abre ao concluir o primeiro diagnóstico.");
+        }
+        var byQuestion = telemetry.findByRunIdOrderByIdAsc(run.getId()).stream()
+                .collect(Collectors.toMap(AssessmentItemTelemetryEntity::getQuestionId, Function.identity()));
+        List<ReviewedAnswer> review = assessments.readQuestionsJson(run.getQuestionsJson()).stream().map(item -> {
+            var answer = byQuestion.get(item.id());
+            boolean english = usesEnglish(item, locale);
+            return new ReviewedAnswer(displayQuestion(item, locale), answer.getSelectedOption(), item.correctIndex(),
+                    english ? item.english().explanation() : item.explanation(),
+                    english ? item.english().remediationTip() : item.remediationTip());
+        }).toList();
+        return new DiagnosticReview(run.getId(), run.getTotalQuestions(), review);
+    }
+
     public DiagnosticState answer(UUID sessionId, Answer request, Locale locale) {
         long startedAt = System.nanoTime();
         accounts.lockLearningSession(sessionId);
@@ -135,8 +154,8 @@ public class FirstDiagnosticService {
                 decision = cached.orElseThrow();
                 source = "prefetched";
             } else {
-                var selection = select(rules(run), pool(run), questions, AbilityEstimator.estimateProfile(prior),
-                        bank.findByStatusAndClassTestFalse("ACTIVE"));
+                Set<String> pool = pool(run);
+                var selection = select(rules(run), pool, questions, AbilityEstimator.estimateProfile(prior), candidates(pool));
                 next = assessments.fromEntity(selection.defaultPick());
                 decision = AiItemAdvisor.statisticalPick(selection, cached.isPresent() ? "item_inactive" : "prefetch_unavailable");
                 source = "synchronous";
@@ -155,9 +174,10 @@ public class FirstDiagnosticService {
     private AssessmentRunEntity newRun(UUID sessionId) {
         assessments.ensureSessionAndMasteryInitialized(sessionId);
         List<AdaptiveQuestionEntity> active = bank.findByStatusAndClassTestFalse("ACTIVE");
-        Set<String> pool = NextItemSelector.buildPool(active, ThreadLocalRandom.current()).stream()
+        List<AdaptiveQuestionEntity> pooled = NextItemSelector.buildPool(active, ThreadLocalRandom.current());
+        Set<String> pool = pooled.stream()
                 .map(AdaptiveQuestionEntity::getId).collect(Collectors.toCollection(java.util.LinkedHashSet::new));
-        var selection = select(NextItemSelector.Rules.SHORT, pool, List.of(), AbilityEstimator.estimateProfile(List.of()), active);
+        var selection = select(NextItemSelector.Rules.SHORT, pool, List.of(), AbilityEstimator.estimateProfile(List.of()), pooled);
         GeneratedQuestionItem first = assessments.fromEntity(selection.defaultPick());
         var run = new AssessmentRunEntity();
         run.setId(UUID.randomUUID());
@@ -202,36 +222,33 @@ public class FirstDiagnosticService {
         prefetch.schedule(run.getId(), current.id(), () -> {
             List<AssessmentItemTelemetryEntity> answers = history.get();
             return new ForecastInput(observations(served, answers),
-                    answers.stream().map(AnswerSignal::from).toList(), bank.findByStatusAndClassTestFalse("ACTIVE"));
+                    answers.stream().map(AnswerSignal::from).toList(), candidates(pool));
         }, (input, correct) -> {
             var evidence = new ArrayList<>(input.observations());
             evidence.add(AssessmentAbilityHistory.observation(current, correct));
             var profile = AbilityEstimator.estimateProfile(evidence);
-            return advisor.advise(select(rules, pool, served, profile, input.activeItems()), profile, input.signals());
+            return advisor.advise(select(rules, pool, served, profile, input.candidates()), profile, input.signals());
         });
     }
 
     private record ForecastInput(List<AbilityEstimator.Observation> observations, List<AnswerSignal> signals,
-                                 List<AdaptiveQuestionEntity> activeItems) {}
+                                 List<AdaptiveQuestionEntity> candidates) {}
 
-    /**
-     * Picks the next item under the run's own rules. A run with a stored pool draws only from it; if
-     * retired items leave the pool short, the pick falls back to the whole active bank.
-     */
+    /** The items the run may draw from: its stored pool, or the active bank for a run started before Goal 23. */
+    private List<AdaptiveQuestionEntity> candidates(Set<String> pool) {
+        return pool == null ? bank.findByStatusAndClassTestFalse("ACTIVE") : bank.findAllById(pool);
+    }
+
+    /** Picks the next item under the run's own rules. A run with a stored pool never draws outside it (ASM-07). */
     private NextItemSelector.Selection select(NextItemSelector.Rules rules, Set<String> pool,
                                              List<GeneratedQuestionItem> served, AbilityEstimator.Profile ability,
-                                             List<AdaptiveQuestionEntity> activeItems) {
+                                             List<AdaptiveQuestionEntity> candidates) {
         var counts = served.stream().collect(Collectors.toMap(GeneratedQuestionItem::conceptId, item -> 1, Integer::sum));
         var used = served.stream().map(GeneratedQuestionItem::id).collect(Collectors.toSet());
-        if (pool != null) {
-            var pooled = activeItems.stream().filter(item -> pool.contains(item.getId())).toList();
-            try {
-                return NextItemSelector.select(rules, pooled, counts, used, ability, ThreadLocalRandom.current()).orElseThrow();
-            } catch (IllegalStateException exception) {
-                LOGGER.warn("first_diagnostic_pool_short fallback=bank reason={}", exception.getMessage());
-            }
-        }
-        return NextItemSelector.select(rules, activeItems, counts, used, ability, ThreadLocalRandom.current()).orElseThrow();
+        var random = ThreadLocalRandom.current();
+        return (pool == null
+                ? NextItemSelector.select(rules, candidates, counts, used, ability, random)
+                : NextItemSelector.selectFromPool(rules, candidates, counts, used, ability, random)).orElseThrow();
     }
 
     private static NextItemSelector.Rules rules(AssessmentRunEntity run) {
@@ -316,20 +333,11 @@ public class FirstDiagnosticService {
     private DiagnosticState state(AssessmentRunEntity run, List<GeneratedQuestionItem> questions, Locale locale) {
         if (awaitsCompletion(run)) {
             return new DiagnosticState(run.getId(), "in_progress", run.getAnsweredCount(), run.getTotalQuestions(),
-                    displayQuestion(questions.getLast(), locale), null, null);
+                    displayQuestion(questions.getLast(), locale), null);
         }
         List<AssessmentItemTelemetryEntity> answers = telemetry.findByRunIdOrderByIdAsc(run.getId());
-        var byQuestion = answers.stream()
-                .collect(Collectors.toMap(AssessmentItemTelemetryEntity::getQuestionId, Function.identity()));
-        List<ReviewedAnswer> review = questions.stream().map(item -> {
-            var answer = byQuestion.get(item.id());
-            boolean english = usesEnglish(item, locale);
-            return new ReviewedAnswer(displayQuestion(item, locale), answer.getSelectedOption(), item.correctIndex(),
-                    english ? item.english().explanation() : item.explanation(),
-                    english ? item.english().remediationTip() : item.remediationTip());
-        }).toList();
         return new DiagnosticState(run.getId(), "completed", run.getAnsweredCount(), run.getTotalQuestions(),
-                null, review, report(run, questions, answers));
+                null, report(run, questions, answers));
     }
 
     private Question displayQuestion(GeneratedQuestionItem item, Locale locale) {
@@ -355,7 +363,9 @@ public class FirstDiagnosticService {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record DiagnosticState(UUID runId, String status, int answeredCount, int totalQuestions,
-                                  Question question, List<ReviewedAnswer> review, FirstDiagnosticReport report) {}
+                                  Question question, FirstDiagnosticReport report) {}
+
+    public record DiagnosticReview(UUID runId, int totalQuestions, List<ReviewedAnswer> review) {}
 
     public record Question(String id, String conceptId, int difficultyLevel, String prompt, List<String> options) {}
 

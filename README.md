@@ -599,9 +599,10 @@ Os endpoints usam o token de sessão da conta. Envie `Accept-Language: pt-BR` ou
 | --- | --- | --- |
 | `POST` | `/api/assessments/first-diagnostic` | Cria ou retoma o primeiro diagnóstico. Uma execução concluída retorna o relatório salvo. |
 | `GET` | `/api/assessments/first-diagnostic/current` | Retorna a pergunta atual ou o relatório. Responde `404` antes de iniciar. |
+| `GET` | `/api/assessments/first-diagnostic/review` | Retorna o gabarito e as explicações da execução concluída. Responde `404` antes da conclusão. Nenhuma outra resposta traz o gabarito. |
 | `POST` | `/api/assessments/first-diagnostic/answer` | Recebe `questionId`, `selectedOption` de 0 a 3, `responseTimeMs`, `optionSwitches` e `confidence` (`LOW`, `MEDIUM` ou `HIGH`). Retorna a próxima pergunta ou o relatório. Uma resposta repetida ou fora da ordem recebe `409`. |
 
-O estado `in_progress` inclui somente a pergunta atual. `completed` inclui o relatório e a revisão das 40 respostas. As respostas, os tempos, as trocas e a confiança são usados para estimar a habilidade e melhorar o banco. A exclusão da conta apaga as respostas e as decisões de seleção ligadas à sua sessão. As estatísticas já agregadas por questão permanecem.
+O estado `in_progress` inclui somente a pergunta atual. `completed` inclui o relatório, sem o gabarito, que só vem de `/review`. As respostas, os tempos, as trocas e a confiança são usados para estimar a habilidade e melhorar o banco. A exclusão da conta apaga as respostas e as decisões de seleção ligadas à sua sessão. As estatísticas já agregadas por questão permanecem.
 
 O orientador Gemini é opcional. Defina `GEMINI_API_KEY` e, se desejar, `GEMINI_MODEL` no ambiente da aplicação. O orientador usa estimativas por tópico, sinais anonimizados das respostas mais recentes e uma lista de até cinco candidatas. O seletor estatístico escolhe a pergunta se a IA estiver desativada, atrasada ou devolver uma opção fora da lista. O resumo final usa pontuação e níveis gerais, com um texto local quando o provedor fica indisponível. Consulte os critérios de autoria e a calibração noturna no [guia de questões](docs/question-guide.md).
 
