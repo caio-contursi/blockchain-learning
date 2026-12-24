@@ -1,0 +1,49 @@
+# Goal 23 report: navigation, profiles and the first diagnostic
+
+- **Branch:** `goal/23-blocklab-experience`
+- **Brief:** [goal-23-approved-brief.md](goal-23-approved-brief.md); plan in [goal-23-blocklab-experience.md](goal-23-blocklab-experience.md)
+- **G4:** blocked at `eb1db67` on ASM-07 and ASM-08 (#184, #1543). Both are fixed here and wait for the Lead Developer's second check.
+- **Build on :8080:** **blocked.** Docker Desktop does not start on this PC (Windows is running without its hypervisor), so the container still has to be rebuilt.
+
+## The 14 comments
+
+| Comment | Requirement | Result | What the learner sees |
+| --- | --- | --- | --- |
+| 1 | UX-12 | replaced | The six photographs were dropped. The Operator asked for five videos instead, in Goal 24. |
+| 2 | UX-13 | pass | The full menu shows from 768 px, on one row at 1024, 1211 and 1440 px. |
+| 3 | UX-14 | pass | The footer has no tagline. |
+| 4 | UX-14 | pass | The footer is compact and aligned to the page grid. |
+| 5 | UX-14 | pass | Footer links have no underline and keep a focus ring. |
+| 6 | ASM-07 | fixed, waits for the second check | 12 questions, two per topic, always from the run's own 40 candidates. |
+| 7 | ASM-08 | pass | 20 px above Confirm answer on every question. |
+| 8 | UX-15 | pass | "How it works" shows once, on Home only. |
+| 9 | ASM-08 | pass | Compact results headings, one shade per section. |
+| 10 | ACC-14 | pass | The nickname opens the profile: nickname, email, password and photo. |
+| 11 | ASM-08 | fixed, waits for the second check | The answers open on their own screen. The answer key is sent only when that screen asks for it. |
+| 12 | BIZ-02 | pass | No Continue card in any account state. |
+| 13 | UX-15 | pass | "How it works" is gone from the other pages, on direct loads, Back and Forward too. |
+| 14 | UX-16 | pass | Career / Carreira after Assessments, with an empty page. |
+
+"Pass" is the Lead Developer's G4 result at `eb1db67` (#1544). The optional email is editable only while email sign-in is switched on (`BLOCKLAB_EMAIL_LOGIN_ENABLED`, off by default).
+
+## The two G4 fixes
+1. **ASM-07.** When flagged items left a run's pool short, the next question could come from the rest of the bank. Now a run never leaves its 40 candidates. An item flagged or retired after the run started is avoided while its topic has enough active ones, and used otherwise. A run does not start if the bank cannot supply 40 active candidates; with 120 items that needs more than 80 of them out of use.
+2. **ASM-08.** The last answer and the results already carried the answer key. It now comes only from the new `GET /api/assessments/first-diagnostic/review`, for the signed-in owner of a completed run; anyone else gets 401 or 404.
+
+No migration, login, JWT or security-config change. Runs started before Goal 23 keep their 40 questions.
+
+## Tests after the fixes
+| Check | Result |
+| --- | --- |
+| `mvn -B -ntp test` | 103/103, three of them new |
+| `node --test 'src/test/javascript/*.test.mjs'` | 83/83 |
+| `node scripts/req-coverage.mjs` | passed |
+| `goal23-diagnostic.cjs` | 5 of 6 checked and passed. The sixth, an older 40-question report in the browser, needs Docker and was **skipped**. The script then lost its connection while deleting its test accounts. |
+| `goal23-journeys.cjs` | 14/14 |
+| `goal23-profile.cjs` | 11/11 |
+
+The browser checks ran on this code started from Maven on port 8090 with the in-memory test database. The older suites last passed at `eb1db67`, and again on `goal/24-hero-videos`, which has the same page code apart from the review loader.
+
+## Still open
+- The Lead Developer's second check, then the requirement statuses (ACC-14, ASM-07, ASM-08, UX-13 to UX-16).
+- The container rebuild with its build time, and the skipped check.

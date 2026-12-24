@@ -18,6 +18,7 @@ import br.com.blocolab.service.AdaptiveAiAssessmentService.SubmitItemResponse;
 import br.com.blocolab.service.AuthService.AuthResponse;
 import br.com.blocolab.service.BlockchainService;
 import br.com.blocolab.service.FirstDiagnosticService.Answer;
+import br.com.blocolab.service.FirstDiagnosticService.DiagnosticReview;
 import br.com.blocolab.service.FirstDiagnosticService.DiagnosticState;
 import br.com.blocolab.service.FirstDiagnosticReport;
 import br.com.blocolab.service.ItemRecalibrationJob;
@@ -74,7 +75,9 @@ import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItems;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.after;
 import static org.mockito.Mockito.clearInvocations;
@@ -708,6 +711,32 @@ class BlocoLabIntegrationTest {
         mockMvc.perform(get(base + "/current")).andExpect(status().isUnauthorized());
     }
 
+    // Covers: ASM-07 (the nightly recalibration can flag items while a run is open)
+    @Test
+    void asm07RunStaysInItsPoolWhenItsItemsAreFlaggedMidRun() throws Exception {
+        String base = "/api/assessments/first-diagnostic";
+        AuthResponse owner = registerAndConfirm("flagged-pool-" + UUID.randomUUID() + "@example.test");
+        DiagnosticState state = diagnosticState(mockMvc.perform(post(base).header(HttpHeaders.AUTHORIZATION, bearer(owner))));
+        List<String> pool = json.readValue(jdbc.queryForObject(
+                "select candidate_pool_json from assessment_runs where id = ?", String.class, state.runId()),
+                new com.fasterxml.jackson.core.type.TypeReference<List<String>>() {});
+        try {
+            for (String id : pool) jdbc.update("update adaptive_questions set status = 'FLAGGED' where id = ?", id);
+            var seen = new HashSet<String>();
+            while (state.question() != null) {
+                assertThat(pool).contains(state.question().id());
+                assertThat(seen.add(state.question().id())).isTrue();
+                state = diagnosticState(mockMvc.perform(post(base + "/answer").header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(new Answer(state.question().id(), 0, 5000L, 0, null)))));
+            }
+            assertThat(seen).hasSize(12);
+            assertThat(state.status()).isEqualTo("completed");
+        } finally {
+            for (String id : pool) jdbc.update("update adaptive_questions set status = 'ACTIVE' where id = ?", id);
+        }
+    }
+
     // Covers: ASM-07, ASM-08 (12 questions from a stored 40-item pool; answer key only once completed)
     @Test
     void shouldResumeAndCompleteTheFirstDiagnosticThroughAuthenticatedApi() throws Exception {
@@ -744,7 +773,6 @@ class BlocoLabIntegrationTest {
             assertThat(state.status()).isEqualTo("in_progress");
             assertThat(state.answeredCount()).isEqualTo(index);
             assertThat(state.totalQuestions()).isEqualTo(12);
-            assertThat(state.review()).isNull();
             assertThat(seen.add(item.id())).isTrue();
             assertThat(pool).contains(item.id());
             counts.merge(item.conceptId(), 1, Integer::sum);
@@ -755,10 +783,14 @@ class BlocoLabIntegrationTest {
             var response = mockMvc.perform(post(base + "/answer").locale(Locale.ENGLISH)
                     .header(HttpHeaders.AUTHORIZATION, bearer(login)).contentType(MediaType.APPLICATION_JSON)
                     .content(lastRequest));
+            // No answer, the last one included, brings the answer key.
+            response.andExpect(content().string(not(containsString("correctIndex"))))
+                    .andExpect(content().string(not(containsString("explanation"))))
+                    .andExpect(jsonPath("$.review").doesNotExist());
             if (index < 11) {
-                response.andExpect(jsonPath("$.question.correctIndex").doesNotExist())
-                        .andExpect(jsonPath("$.question.explanation").doesNotExist())
-                        .andExpect(jsonPath("$.review").doesNotExist())
+                mockMvc.perform(get(base + "/review").header(HttpHeaders.AUTHORIZATION, bearer(login)))
+                        .andExpect(status().isNotFound());
+                response
                         .andExpect(jsonPath("$.report").doesNotExist());
             }
             state = diagnosticState(response);
@@ -811,7 +843,22 @@ class BlocoLabIntegrationTest {
         var storedReport = jdbc.queryForObject("select per_topic_results_json from assessment_runs where id = ?",
                 String.class, runId);
         assertThat(json.readValue(storedReport, FirstDiagnosticReport.class)).isEqualTo(state.report());
-        assertThat(state.review()).hasSize(12).allSatisfy(item -> {
+        for (var summary : List.of(get(base + "/current"), post(base))) {
+            mockMvc.perform(summary.header(HttpHeaders.AUTHORIZATION, bearer(login))).andExpect(status().isOk())
+                    .andExpect(content().string(not(containsString("correctIndex"))))
+                    .andExpect(jsonPath("$.review").doesNotExist());
+        }
+        mockMvc.perform(get(base + "/review")).andExpect(status().isUnauthorized());
+        AuthResponse stranger = registerAndConfirm("review-stranger-" + UUID.randomUUID() + "@example.test");
+        mockMvc.perform(get(base + "/review").header(HttpHeaders.AUTHORIZATION, bearer(stranger)))
+                .andExpect(status().isNotFound());
+        DiagnosticReview review = json.readValue(mockMvc.perform(get(base + "/review").locale(Locale.ENGLISH)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(login)))
+                .andExpect(status().isOk()).andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8), DiagnosticReview.class);
+        assertThat(review.runId()).isEqualTo(runId);
+        assertThat(review.totalQuestions()).isEqualTo(12);
+        assertThat(review.review()).hasSize(12).allSatisfy(item -> {
             assertThat(item.correctIndex()).isBetween(0, 3);
             assertThat(item.explanation()).isNotBlank();
         });
@@ -826,12 +873,12 @@ class BlocoLabIntegrationTest {
                 Integer.class, runId)).isEqualTo(12);
         assertThat(jdbc.queryForList("select chosen_id from ai_item_decisions where run_id = ? order by position",
                 String.class, runId)).containsExactlyElementsOf(
-                        state.review().stream().map(item -> item.question().id()).toList());
+                        review.review().stream().map(item -> item.question().id()).toList());
         assertThat(jdbc.queryForObject("select sum(correct_count) from learner_concept_mastery where session_id = ?",
                 Integer.class, session)).isEqualTo(6);
 
         itemRecalibration.recalibrate();
-        String firstItem = state.review().getFirst().question().id();
+        String firstItem = review.review().getFirst().question().id();
         long retained = jdbc.queryForObject("select responses from item_statistics where question_id = ?", Long.class, firstItem);
         assertThat(retained).isPositive();
         mockMvc.perform(delete("/api/account").header(HttpHeaders.AUTHORIZATION, bearer(login)))

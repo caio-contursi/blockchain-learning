@@ -115,6 +115,9 @@ async function openPage(browser, { width = 1211, height = 849, hash = '#inicio',
       assert.ok(owner, 'needs the owner from the first journey');
       const page = await openPage(browser, { hash: '#primeiro-diagnostico', token: owner.token, theme });
       await page.waitForSelector('.diagnostic-report');
+      const summary = await (await api('/api/assessments/first-diagnostic/current', { headers: { Authorization: `Bearer ${owner.token}` } })).text();
+      assert.match(summary, /"status":"completed"/);
+      assert.doesNotMatch(summary, /correctIndex|"review"/, 'the results payload has no answer key either');
       const look = await page.evaluate(() => {
         const report = document.querySelector('.diagnostic-report');
         const size = (el) => parseFloat(getComputedStyle(el).fontSize);
