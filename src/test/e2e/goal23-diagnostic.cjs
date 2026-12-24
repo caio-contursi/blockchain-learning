@@ -3,6 +3,7 @@
 // Usage: node goal23-diagnostic.cjs [baseUrl]   (default http://localhost:8080; the backend must be the Goal 23 build)
 // STATIC_ROOT=<repo root> serves that tree's front end over the running backend (see serve-worktree.cjs).
 // The older-report journey changes one run with `docker exec blocolab-postgres psql` (skipped if docker is missing).
+// Without Docker, set PSQL to a psql program and PGHOST, PGPORT, PGUSER and PGDATABASE to the app's database.
 // Screenshots go to src/test/e2e/target/e2e/goal23-diagnostic-*.png.
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -199,7 +200,8 @@ async function openPage(browser, { width = 1211, height = 849, hash = '#inicio',
     const state = await finishByApi(legacy.token);
     assert.equal(state.status, 'completed');
     try {
-      execFileSync('docker', ['exec', 'blocolab-postgres', 'psql', '-U', 'blocolab', '-d', 'blocolab', '-c',
+      const [command, ...prefix] = process.env.PSQL ? [process.env.PSQL] : ['docker', 'exec', 'blocolab-postgres', 'psql', '-U', 'blocolab', '-d', 'blocolab'];
+      execFileSync(command, [...prefix, '-c',
         `update assessment_runs set total_questions = 40, candidate_pool_json = null where id = '${state.runId}'`], { timeout: 10_000 }); // with its engine down, docker never answers
     } catch {
       return 'skipped: docker not available';

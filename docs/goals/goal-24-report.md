@@ -2,7 +2,7 @@
 
 - **Branch:** `goal/24-hero-videos` (from `goal/23-blocklab-experience` at `eb1db67`)
 - **Brief:** [goal-24-hero-videos.md](goal-24-hero-videos.md), G2 approved by the Reviewer (#2745)
-- **G4:** blocked at `36f0f6e` on two UX-05 bugs (#2752); approved at `a1d8a5c` after the fixes (#2757). The credits and the container rebuild stay open.
+- **G4:** blocked at `36f0f6e` on two UX-05 bugs (#2752); approved at `a1d8a5c` after the fixes (#2757). The container rebuild stays open.
 - **Build on :8080:** **blocked.** Docker Desktop does not start on this PC: Windows is running without its hypervisor (`HCS_E_HYPERV_NOT_INSTALLED`). The browser checks ran on the same code started from Maven on `:8080`, with the in-memory test database (`mvn spring-boot:test-run`). The container still has to be rebuilt.
 
 Status per item: **done** = as the brief says; **changed** = done, with a difference explained; **blocked** = waits for someone.
@@ -21,7 +21,7 @@ Status per item: **done** = as the brief says; **changed** = done, with a differ
 | 9. Cleanup | done | Videos stopped, `src` removed, listeners and observer gone. |
 | Styles | done | Lighter overlay and `object-position: 78% center` below 64rem. |
 | Clean up | done | Removed the image carousel code, `TIMINGS.carouselIntervalMs`, the six `images/home/*.webp` with their credits rows, and the unused Goal 4 carousel styles and strings. Their SVG sources in `docs/assets/home/` and the unused `images/home/hero.svg` stay. |
-| Credits | **blocked** | The Operator has to say where the videos came from (#2742). Until then `docs/CREDITS.md` has no row for them, `imageCredits` still describes the old illustrations in both languages, and UX-12 is Partly met. |
+| Credits | changed | The videos were made with Google Flow and need no credits, says the Operator (#2742). `docs/CREDITS.md` has no row for them, and the outdated `imageCredits` line about the old illustrations is gone from the privacy page and both languages. |
 | `:8080` rebuild | **blocked** | See above. |
 
 **Also changed:** a menu slide away from Home copies the page. A copied video would be blank and download again, so `capturePage` in `motion.js` puts the frame on screen into the copy.

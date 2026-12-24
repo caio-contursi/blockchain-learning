@@ -36,7 +36,7 @@
 - **P3 (UX-05, UX-06, UX-12):** `requirements.md`, `DECISIONS.md`, `CREDITS.md`, i18n credits, all test commands, the `:8080` rebuild with its build time, `goal-24-report.md`.
 - **G4 (Reviewer):** verify on `:8080`.
 
-UX-12 is marked Met only when the credits are in, because the requirement says "credited".
+UX-12 was to be Met only once the credits were in. The Operator then said the videos, made with Google Flow, need no credits (#2742).
 
 ## Tests
 Names start with the requirement ID: order 1 to 5 and back to 1; hold on hover; no hold when the `h1` has focus; pause on the Laboratory page, when scrolled away and on a hidden tab, then resume; reduced motion requests no `.mp4`; a broken file is skipped.
