@@ -146,15 +146,16 @@ const state = (page) => page.evaluate(() => ({
     await page.context().close();
   });
 
-  // Goal 22 changed UX-05/UX-06: no carousel controls; the six images are the hero's decorative background.
-  const activeSlide = (page) => page.evaluate(() => [...document.querySelectorAll('.hero-bg-slide')].findIndex((img) => img.classList.contains('is-active')));
+  // Goal 24 changed UX-05/UX-06: five background videos in the hero. goal24-hero-videos.cjs covers them in full.
+  const heroVideo = (page) => page.evaluate(() => document.querySelector('.hero-bg video.is-front')?.src.split('/').pop() ?? 'still');
+  const waitForHeroVideo = (page, name) => page.waitForFunction((file) =>
+    document.querySelector('.hero-bg video.is-front')?.src.endsWith(file), name, { timeout: 9000 });
 
-  await journey('UX-05', 'reduced motion: instant panel switch, one still hero image that never rotates', async () => {
+  await journey('UX-05', 'reduced motion: instant panel switch, one still hero image and no video', async () => {
     const page = await openPage(browser, { reducedMotion: 'reduce' });
     assert.equal(await page.locator('.hero-bg-slide').count(), 1, 'one still image');
-    assert.equal(await activeSlide(page), 0);
-    await page.waitForTimeout(5600);
-    assert.equal(await activeSlide(page), 0, 'never rotates');
+    await page.waitForTimeout(4500);
+    assert.equal(await heroVideo(page), 'still', 'never plays');
     await page.locator('.home-hero-action').click();
     await page.waitForFunction(() => document.querySelector('.janela').dataset.vista === 'explorar');
     const transform = await page.evaluate(() => getComputedStyle(document.querySelector('.trilho')).transitionDuration);
@@ -164,32 +165,31 @@ const state = (page) => page.evaluate(() => ({
     await page.context().close();
   });
 
-  await journey('UX-05', 'the hero background holds on hover and on focus inside the hero, and rotates again after', async () => {
+  await journey('UX-05', 'the hero videos wait on hover and on a focused link in the hero, and go on after', async () => {
     const page = await openPage(browser);
-    assert.equal(await page.locator('.hero-bg-slide').count(), 6);
     await page.locator('#home-title').hover();
-    const held = await activeSlide(page);
+    await waitForHeroVideo(page, 'hero-1-blocks.mp4');
     await page.waitForTimeout(5600);
-    assert.equal(await activeSlide(page), held, 'hover holds');
+    assert.equal(await heroVideo(page), 'hero-1-blocks.mp4', 'hover holds');
     await page.mouse.move(5, 890);
-    await page.waitForFunction((from) => [...document.querySelectorAll('.hero-bg-slide')].findIndex((img) => img.classList.contains('is-active')) !== from, held, { timeout: 7000 });
+    await waitForHeroVideo(page, 'hero-2-mining.mp4');
     await page.locator('.home-hero-action').focus();
-    const focused = await activeSlide(page);
     await page.waitForTimeout(5600);
-    assert.equal(await activeSlide(page), focused, 'focus inside the hero holds');
+    assert.equal(await heroVideo(page), 'hero-2-mining.mp4', 'a focused link holds');
     assert.deepEqual(page.errors, []);
     await page.context().close();
   });
 
-  await journey('UX-06', 'the hero has no carousel controls and its images are decorative and out of the tab order', async () => {
+  await journey('UX-06', 'the hero has no controls and its still and videos are decorative and out of the tab order', async () => {
     const page = await openPage(browser);
-    assert.equal(await page.locator('[class*="hero-carousel"]').count(), 0, 'no caption, buttons or dots');
+    assert.equal(await page.locator('[class*="hero-carousel"], .hero-bg video[controls]').count(), 0, 'no caption, buttons or dots');
     const layer = await page.locator('.hero-bg').evaluate((el) => ({
       hidden: el.getAttribute('aria-hidden'),
       alts: [...el.querySelectorAll('img')].map((img) => img.getAttribute('alt')),
+      videos: el.querySelectorAll('video').length,
       focusable: el.querySelectorAll('a, button, [tabindex]').length,
     }));
-    assert.deepEqual(layer, { hidden: 'true', alts: ['', '', '', '', '', ''], focusable: 0 });
+    assert.deepEqual(layer, { hidden: 'true', alts: [''], videos: 2, focusable: 0 });
     await page.locator('.skip-link').focus();
     for (let i = 0; i < 25; i++) {
       await page.keyboard.press('Tab');

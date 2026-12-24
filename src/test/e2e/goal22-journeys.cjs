@@ -33,6 +33,8 @@ async function openPage(browser, { width = 1280, height = 900, reducedMotion = '
   page.on('pageerror', (error) => page.errors.push(error.message));
   if (process.env.STATIC_ROOT) await serveWorktree(page, process.env.STATIC_ROOT);
   await page.addInitScript(([language, value]) => {
+    // The page itself, without the hero's background videos: their fades are not page changes (Goal 24).
+    window.inPage = (el) => Boolean(el?.closest?.('#main') && !el.closest('.hero-bg'));
     if (sessionStorage.getItem('g22-seeded')) return;
     sessionStorage.setItem('g22-seeded', '1');
     localStorage.setItem('blocolab.language', language);
@@ -175,7 +177,7 @@ async function switchLanguage(page, to) {
         ghost: ghost ? x(ghost) : null,
         ghostHidden: ghost ? ghost.inert && ghost.getAttribute('aria-hidden') === 'true' : null,
         incoming: ghost ? x(document.querySelector('#main').firstElementChild) : null,
-        animations: document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.target?.closest?.('#main')).length,
+        animations: document.getAnimations().filter((a) => a.playState === 'running' && inPage(a.effect?.target)).length,
         sideways: document.scrollingElement.scrollWidth > innerWidth,
         headerMoving: document.querySelector('#site-header').getAnimations({ subtree: true }).some((a) => a.playState === 'running' && /transform/.test(JSON.stringify(a.effect.getKeyframes()))),
       };
@@ -192,7 +194,7 @@ async function switchLanguage(page, to) {
       .filter((h) => !h.closest('[inert]') && h.checkVisibility()).length);
     // Waits for a frame inside the slide (the first frame can come a little after the click), then reads the state.
     const midSlide = async (page) => {
-      await page.waitForFunction(() => document.getAnimations().some((a) => a.effect?.target?.closest?.('#main')
+      await page.waitForFunction(() => document.getAnimations().some((a) => inPage(a.effect?.target)
         && a.playState === 'running' && a.currentTime > 40 && a.currentTime < 400), null, { timeout: 5000, polling: 'raf' });
       return slideState(page);
     };

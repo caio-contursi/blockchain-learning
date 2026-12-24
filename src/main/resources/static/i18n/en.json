@@ -1099,15 +1099,6 @@
     "learningProgress": "{completed} of {total} activities completed",
     "labs": "Explore the labs",
     "demo": "Try hashing some text",
-    "carousel": {
-      "description": "carousel",
-      "slide": "slide",
-      "position": "{current} of {total}",
-      "controls": "Lab carousel controls",
-      "show": "Show {name}",
-      "open": "Open {name}",
-      "status": "{name}, {position}"
-    },
     "cards": {
       "lesson": {
         "title": "Lesson 1",

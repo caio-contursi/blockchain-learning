@@ -198,7 +198,7 @@ const box = (locator) => locator.boundingBox();
   // ---------------------------------------------------------------- B. Home hero
   if (wants('B')) {
     for (const lang of ['pt-BR', 'en']) {
-      await journey('UX-01', `${lang}: the hero shows the six images as a background with no controls, a still title and readable text at 320-1280 px`, async () => {
+      await journey('UX-01', `${lang}: the hero shows a still and two video players as a background with no controls, a still title and readable text at 320-1280 px`, async () => {
         for (const width of [320, 375, 1280]) {
           const page = await openPage(browser, { width, lang });
           const info = await page.evaluate(() => {
@@ -207,7 +207,7 @@ const box = (locator) => locator.boundingBox();
             const title = document.querySelector('#home-title');
             const r = (el) => el.getBoundingClientRect();
             return {
-              slides: layer?.querySelectorAll('img').length,
+              slides: layer && [layer.querySelectorAll('img').length, layer.querySelectorAll('video').length],
               controls: document.querySelectorAll('[class*="hero-carousel"]').length,
               layerCovers: layer && r(layer).width >= r(hero).width - 1 && r(layer).height >= r(hero).height - 1,
               behind: layer && Number(getComputedStyle(layer).zIndex || 0) <= Number(getComputedStyle(title).zIndex || 0),
@@ -217,7 +217,7 @@ const box = (locator) => locator.boundingBox();
               scroll: document.documentElement.scrollWidth <= innerWidth,
             };
           });
-          assert.equal(info.slides, 6);
+          assert.deepEqual(info.slides, [1, 2]);
           assert.equal(info.controls, 0, 'no caption, arrows, pause or dots');
           assert.ok(info.layerCovers, `${width}: background fills the hero`);
           assert.equal(info.titleAnimation, 'none', 'title not animated');
@@ -229,19 +229,7 @@ const box = (locator) => locator.boundingBox();
       });
     }
 
-    await journey('UX-01', 'hero captured over each of the six images, light and dark, for the contrast review (ratios in the P2 report)', async () => {
-      for (const theme of ['light', 'dark']) {
-        const page = await openPage(browser, { width: 1280 });
-        if (theme === 'dark') await page.locator('#theme-toggle').click();
-        for (let i = 0; i < 6; i++) {
-          await page.evaluate((n) => document.querySelectorAll('.hero-bg-slide').forEach((img, k) => img.classList.toggle('is-active', k === n)), i);
-          await page.waitForTimeout(1300);
-          const shot = await page.locator('.home-hero').screenshot();
-          fs.writeFileSync(path.join(shots, `goal22-contrast-${theme}-${i}.png`), shot);
-        }
-        await page.context().close();
-      }
-    });
+    // Goal 24: goal24-hero-videos.cjs measures the text contrast on each of the five videos, in both themes.
   }
 
   // ---------------------------------------------------------------- C. Class pages

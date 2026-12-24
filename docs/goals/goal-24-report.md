@@ -1,0 +1,52 @@
+# Goal 24 report: background videos on the Home hero
+
+- **Branch:** `goal/24-hero-videos` (from `goal/23-blocklab-experience` at `eb1db67`)
+- **Brief:** [goal-24-hero-videos.md](goal-24-hero-videos.md), G2 approved by the Reviewer (#2745)
+- **Build on :8080:** **blocked.** Docker Desktop does not start on this PC: Windows is running without its hypervisor (`HCS_E_HYPERV_NOT_INSTALLED`). The browser checks ran on the same code started from Maven on `:8080`, with the in-memory test database (`mvn spring-boot:test-run`). The container still has to be rebuilt.
+
+Status per item: **done** = as the brief says; **changed** = done, with a difference explained; **blocked** = waits for someone.
+
+| Item | Status | What changed |
+| --- | --- | --- |
+| Setup | done | Branch, brief, the ten files committed, photo task #178 cancelled. The Goal 23 photo row is `Superseded by 24`; the Goal 24 row amends the Goal 22 hero row. |
+| 1. Order | done | `HERO_VIDEOS` in `hero-carousel.js`; plays 1 to 5, then 1. |
+| 2. Two players | changed | The next video fades in on top of the last frame, which stays fully visible until the fade ends, so the picture never dims halfway. The file after it loads only then. |
+| 3. Silent | done | `muted` and `playsInline` are properties set before `play()`; no controls, picture-in-picture or `autoplay` attribute. |
+| 4. Still and failures | changed | The still of video 1 stays under the videos instead of being hidden, so any failure shows it. A refused `play()`, a broken file and five broken files are tested. |
+| 5. Hold | changed | As asked. A tap on a touch screen does not count as a hover, because no "leave" event follows it. |
+| 6. Pause | done | Hidden tab, scrolled away, Laboratory page. No video downloads before the hero is first seen, for example on a direct link to the Laboratory. |
+| 7. Reduced motion, data saver | done | Only the still, no video element and no `.mp4` request. |
+| 8. Decorative | done | `aria-hidden="true"`, `alt=""`, nothing takes focus. |
+| 9. Cleanup | done | Videos stopped, `src` removed, listeners and observer gone. |
+| Styles | done | Lighter overlay and `object-position: 78% center` below 64rem. |
+| Clean up | done | Removed the image carousel code, `TIMINGS.carouselIntervalMs`, the six `images/home/*.webp` with their credits rows, and the unused Goal 4 carousel styles and strings. Their SVG sources in `docs/assets/home/` and the unused `images/home/hero.svg` stay. |
+| Credits | **blocked** | The Operator has to say where the videos came from (#2742). Until then `docs/CREDITS.md` has no row for them, `imageCredits` still describes the old illustrations in both languages, and UX-12 is Partly met. |
+| `:8080` rebuild | **blocked** | See above. |
+
+**Also changed:** a menu slide away from Home copies the page. A copied video would be blank and download again, so `capturePage` in `motion.js` puts the frame on screen into the copy.
+
+## Contrast of the hero text
+Measured on screenshots with the text hidden: the worst pixel behind each line, on every video at four moments, in both themes. The minimum is 4.5:1.
+
+| Width | 320 | 375 | 768 | 1023 | 1211 | 1440 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Lowest ratio | 7.95 | 8.04 | 7.88 | 8.35 | 8.35 | 8.35 |
+
+8.35 is the purple label on the white quiz button, so the white text is above it at those widths.
+
+## Tests
+| Check | Result |
+| --- | --- |
+| `mvn -B -ntp test` | 100/100 |
+| `node --test 'src/test/javascript/*.test.mjs'` | 93/93 |
+| `node scripts/req-coverage.mjs` | passed |
+| `goal24-hero-videos.cjs` (new) | 14/14 playback, 6/6 contrast |
+| `goal21-journeys.cjs` | 12/12 |
+| `goal22-cleanup.cjs` | 21/21 |
+| `goal22-journeys.cjs` | 9/9 |
+| `goal23-journeys.cjs` | 14/14 |
+| `a11y-smoke.cjs` | passed |
+
+The hidden tab is simulated in the browser check, and iPhone low-power mode is simulated by refusing `play()`; neither was tried on a real phone. `goal22-journeys.cjs` now ignores the hero background when it looks for page animations.
+
+**Screenshots:** `src/test/e2e/target/e2e/goal24-hero-<video>-<width>.png` at 375, 768, 1211 and 1440 px, and `goal24-hero-reduced-motion-375.png` and `-1440.png`.

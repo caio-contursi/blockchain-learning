@@ -26,7 +26,7 @@ const VIEWPORTS = [
   // 200% zoom of a 1280 px window: a 640 px viewport at device scale factor 2.
   { name: 'zoom200', width: 640, height: 450, scale: 2 },
 ];
-const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.json': 'application/json', '.html': 'text/html' };
+const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.json': 'application/json', '.html': 'text/html', '.mp4': 'video/mp4' };
 
 async function serveWorktree(context) {
   await context.route('**/*', async (route) => {

@@ -17,7 +17,6 @@ function indicator(overrides = {}) {
 }
 
 test('UX-04 the TIMINGS match the brief', () => {
-  assert.equal(TIMINGS.carouselIntervalMs, 5000);
   assert.equal(TIMINGS.carouselCrossfadeMs, 1200);
   assert.deepEqual([TIMINGS.overlayEnterMs, TIMINGS.overlaySpinMsPerTurn, TIMINGS.overlayExitMs], [220, 850, 340]);
   assert.equal(TIMINGS.routeMinimumMs, 0);

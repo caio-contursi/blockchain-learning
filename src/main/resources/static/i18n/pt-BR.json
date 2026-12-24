@@ -1099,15 +1099,6 @@
     "learningProgress": "{completed} de {total} atividades concluídas",
     "labs": "Explore os laboratórios",
     "demo": "Teste o hash de um texto",
-    "carousel": {
-      "description": "carrossel",
-      "slide": "slide",
-      "position": "{current} de {total}",
-      "controls": "Controles do carrossel de laboratórios",
-      "show": "Mostrar {name}",
-      "open": "Abrir {name}",
-      "status": "{name}, {position}"
-    },
     "cards": {
       "lesson": {
         "title": "Aula 1",

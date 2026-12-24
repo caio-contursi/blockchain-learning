@@ -5,7 +5,7 @@ import { renderFirstDiagnostic } from './first-diagnostic.js';
 import { readProgress } from './progress.js';
 import { homeActions } from './home-actions.js';
 import { DESTINATIONS } from './navigation.js';
-import { HERO_SLIDES, mountHeroBackground } from './hero-carousel.js';
+import { HERO_VIDEOS, mountHeroBackground } from './hero-carousel.js';
 
 installAnchorJumps();
 
@@ -53,10 +53,10 @@ export function renderHome(container, labRoutes, firstDiagnostic, finishedClasse
     signedIn,
     onState,
   });
-  const stopCarousel = mountHeroBackground(container.querySelector('.home-hero'), HERO_SLIDES);
+  const stopHeroVideos = mountHeroBackground(container.querySelector('.home-hero'), HERO_VIDEOS);
   return () => {
     stopDiagnostic();
-    stopCarousel?.();
+    stopHeroVideos();
   };
 }
 

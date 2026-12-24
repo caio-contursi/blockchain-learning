@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 
 const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.html': 'text/html',
-  '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png' };
+  '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.mp4': 'video/mp4' };
 
 async function serveWorktree(page, root) {
   const staticDir = path.join(root, 'src/main/resources/static');
