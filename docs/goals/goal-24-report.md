@@ -2,6 +2,7 @@
 
 - **Branch:** `goal/24-hero-videos` (from `goal/23-blocklab-experience` at `eb1db67`)
 - **Brief:** [goal-24-hero-videos.md](goal-24-hero-videos.md), G2 approved by the Reviewer (#2745)
+- **G4:** blocked at `36f0f6e` on two UX-05 bugs (#2752); approved at `a1d8a5c` after the fixes (#2757). The credits and the container rebuild stay open.
 - **Build on :8080:** **blocked.** Docker Desktop does not start on this PC: Windows is running without its hypervisor (`HCS_E_HYPERV_NOT_INSTALLED`). The browser checks ran on the same code started from Maven on `:8080`, with the in-memory test database (`mvn spring-boot:test-run`). The container still has to be rebuilt.
 
 Status per item: **done** = as the brief says; **changed** = done, with a difference explained; **blocked** = waits for someone.
