@@ -166,6 +166,37 @@ test('UX-05 the videos pause at once on the Laboratory page or when scrolled awa
   assert.equal(name(), 'hero-1', 'the same video goes on');
 });
 
+test('UX-05 a sliver of a pixel left at the edge after a menu slide counts as out of view', () => {
+  const { see, front } = setup();
+  const playing = front();
+  see(0.00003); // the last ratio Chrome reports at the end of the slide
+  assert.equal(playing.paused, true);
+  see(0.01);
+  assert.equal(playing.paused, false);
+});
+
+test('UX-05 leaving during a fade downloads nothing until the hero is seen again', () => {
+  const { see, fade, files, name, next } = setup();
+  see(0);
+  fade(); // the fade ends unseen
+  assert.deepEqual(files(), ['hero-1']);
+  see(1);
+  assert.deepEqual(files(), ['hero-1', 'hero-2'], 'the next file loads on return');
+  assert.equal(name(), 'hero-1');
+  assert.equal(next(), 'hero-2');
+});
+
+test('UX-05 a file that fails while paused is replaced only when the hero is seen again', () => {
+  const { see, fade, files, videos, next } = setup();
+  fade();
+  see(0);
+  videos[1].dispatch('error'); // hero-2
+  assert.deepEqual(files(), ['hero-1', 'hero-2']);
+  see(1);
+  assert.deepEqual(files(), ['hero-1', 'hero-2', 'hero-3']);
+  assert.equal(next(), 'hero-3');
+});
+
 test('UX-05 the videos pause at once on a hidden tab and resume when it shows again', () => {
   const { doc, see, front } = setup();
   const playing = front();

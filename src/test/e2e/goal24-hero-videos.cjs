@@ -121,6 +121,41 @@ const playJourneys = (browser) => [
     await page.context().close();
   })),
 
+  // The hero link switches at once; the menu slides the page, which can leave a sliver of the hero at the edge.
+  ...[1280, 1211, 375].flatMap((width) => [0, 1500].map((delay) => journey('UX-05', `${width}px: a menu slide to the Laboratory ${delay ? 'after' : 'during'} the first fade pauses the videos and downloads nothing more`, async () => {
+    const page = await openPage(browser, { width });
+    if (delay) {
+      await waitFor(page, NAMES[0]);
+      await page.waitForTimeout(delay);
+      if (await page.locator('#menu-toggle').isVisible()) await page.locator('#menu-toggle').click();
+      await page.locator('#navigation a[href="#laboratorio"]').click();
+    } else {
+      // Clicked inside the page as soon as the video shows: the slide (500 ms) has to end before the fade (1200 ms).
+      await page.evaluate(() => new Promise((resolve) => {
+        const click = () => {
+          if (!document.querySelector('.hero-bg video.is-front')) return requestAnimationFrame(click);
+          const toggle = document.querySelector('#menu-toggle');
+          if (toggle.offsetParent) toggle.click();
+          document.querySelector('#navigation a[href="#laboratorio"]').click();
+          return resolve();
+        };
+        click();
+      }));
+    }
+    await page.waitForFunction(() => document.querySelector('.janela')?.dataset.vista === 'explorar');
+    await page.waitForFunction(() => [...document.querySelectorAll('.hero-bg video')].every((video) => video.paused), null, { timeout: 3000 });
+    const before = page.videos.length;
+    const stopped = await hero(page);
+    await page.waitForTimeout(4500);
+    assert.deepEqual(await hero(page), stopped, 'the video stands still');
+    assert.equal(page.videos.length, before, 'nothing downloads unseen');
+    await page.evaluate(() => { location.hash = '#inicio'; });
+    await page.mouse.move(2, 898);
+    await waitFor(page, NAMES[1]);
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  }))),
+
   journey('UX-05', 'a direct link to the Laboratory downloads no video', async () => {
     const page = await openPage(browser, { hash: '#laboratorio', width: 1211 });
     await page.waitForTimeout(2000);

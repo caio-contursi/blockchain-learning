@@ -25,7 +25,7 @@
 
 **Styles (`home.css`):** `object-fit: cover` and the desktop overlay stay. Below 64rem: `object-position: 78% center` and `linear-gradient(180deg, #17132ccc 0%, #17132cb3 100%)`. White text keeps at least 4.5:1 on every video in both themes.
 
-**Two known traps:** returning to Home focuses the `h1` inside the hero, so only links and buttons may hold. On the Laboratory page the Home panel touches the window's left edge, so visibility is `intersectionRatio > 0` with thresholds `[0, 0.01]`, not `isIntersecting`.
+**Two known traps:** returning to Home focuses the `h1` inside the hero, so only links and buttons may hold. On the Laboratory page the Home panel touches the window's left edge, so visibility is `intersectionRatio > 0` with thresholds `[0, 0.01]`, not `isIntersecting`. (Changed after G4 to `>= 0.01`: a menu slide can stop at a ratio of 0.00003, see the report.)
 
 **Clean up:** the image carousel code, `TIMINGS.carouselIntervalMs` and the six `images/home/*.webp` with their credits rows, if unused. The source of the videos is a question for the Operator; it does not block the rest. `docs/CREDITS.md` and `imageCredits` (en, pt-BR) follow the answer.
 

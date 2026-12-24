@@ -14,7 +14,7 @@ Status per item: **done** = as the brief says; **changed** = done, with a differ
 | 3. Silent | done | `muted` and `playsInline` are properties set before `play()`; no controls, picture-in-picture or `autoplay` attribute. |
 | 4. Still and failures | changed | The still of video 1 stays under the videos instead of being hidden, so any failure shows it. A refused `play()`, a broken file and five broken files are tested. |
 | 5. Hold | changed | As asked. A tap on a touch screen does not count as a hover, because no "leave" event follows it. |
-| 6. Pause | done | Hidden tab, scrolled away, Laboratory page. No video downloads before the hero is first seen, for example on a direct link to the Laboratory. |
+| 6. Pause | changed | Hidden tab, scrolled away, Laboratory page. The hero counts as seen from 1% up (`intersectionRatio >= 0.01`) instead of the brief's `> 0`, because a menu slide can stop at a ratio of 0.00003 and the videos kept playing unseen. Nothing new downloads while paused. Both were found by the Reviewer in G4 on `36f0f6e`. No video downloads before the hero is first seen, for example on a direct link to the Laboratory. |
 | 7. Reduced motion, data saver | done | Only the still, no video element and no `.mp4` request. |
 | 8. Decorative | done | `aria-hidden="true"`, `alt=""`, nothing takes focus. |
 | 9. Cleanup | done | Videos stopped, `src` removed, listeners and observer gone. |
@@ -38,14 +38,16 @@ Measured on screenshots with the text hidden: the worst pixel behind each line, 
 | Check | Result |
 | --- | --- |
 | `mvn -B -ntp test` | 100/100 |
-| `node --test 'src/test/javascript/*.test.mjs'` | 93/93 |
+| `node --test 'src/test/javascript/*.test.mjs'` | 96/96 |
 | `node scripts/req-coverage.mjs` | passed |
-| `goal24-hero-videos.cjs` (new) | 14/14 playback, 6/6 contrast |
+| `goal24-hero-videos.cjs` (new) | 20/20 playback, 6/6 contrast |
 | `goal21-journeys.cjs` | 12/12 |
 | `goal22-cleanup.cjs` | 21/21 |
 | `goal22-journeys.cjs` | 9/9 |
 | `goal23-journeys.cjs` | 14/14 |
 | `a11y-smoke.cjs` | passed |
+
+The six menu-slide checks fail on the player of `36f0f6e`, and the three that leave during the fade also fail with only the first fix. In one run on a busy computer two of them failed on a fixed 900 ms wait; they now wait for the pause itself, up to 3 s. The pause came within 0.5 s of the click with the browser slowed 12 times.
 
 The hidden tab is simulated in the browser check, and iPhone low-power mode is simulated by refusing `play()`; neither was tried on a real phone. `goal22-journeys.cjs` now ignores the hero background when it looks for page animations.
 

@@ -5,6 +5,9 @@ import { TIMINGS, prefersReducedMotion } from './motion.js';
 export const HERO_VIDEOS = ['hero-1-blocks', 'hero-2-mining', 'hero-3-network', 'hero-4-key', 'hero-5-contract']
   .map((name) => ({ id: name, src: `videos/home/${name}.mp4`, still: `videos/home/${name}.webp` }));
 
+/** The hero counts as seen from 1% up. After a menu slide it can rest at the window's edge with a ratio of 0.00003. */
+const MIN_VISIBLE_RATIO = 0.01;
+
 /** Only a focused link or button holds the videos: coming back to Home focuses the h1, which is inside the hero. */
 const isControl = (node) => Boolean(node?.closest?.('a[href], button'));
 
@@ -52,7 +55,7 @@ export function mountHeroBackground(hero, videos, {
     element.disableRemotePlayback = true;
     element.preload = 'auto';
     layer.append(element);
-    return { element, index: null };
+    return { element, index: null, queuedAfter: null };
   });
   const broken = new Set();
   const waits = new Set();
@@ -64,9 +67,12 @@ export function mountHeroBackground(hero, videos, {
 
   const other = (player) => players[player === players[0] ? 1 : 0];
 
-  /** Loads the next working video after `after` into `player`. With none left, the player stays empty. */
+  /** Loads the next working video after `after` into `player`. With none left, the player stays empty. While something
+   *  pauses the show nothing downloads: the request waits for run(). */
   const load = (player, after) => {
     player.index = null;
+    player.queuedAfter = pauses.size > 0 ? after : null;
+    if (player.queuedAfter !== null) return;
     for (let step = 1; step <= videos.length; step += 1) {
       const index = (after + step) % videos.length;
       if (broken.has(index)) continue;
@@ -79,6 +85,7 @@ export function mountHeroBackground(hero, videos, {
   /** Moves the show forward as far as the holds allow. Safe to call at any time. */
   const run = () => {
     if (pauses.size > 0) return;
+    for (const player of players) if (player.queuedAfter !== null) load(player, player.queuedAfter);
     if (finished) {
       const next = other(turn);
       if (waits.size > 0 || next.index === null) return;
@@ -161,8 +168,11 @@ export function mountHeroBackground(hero, videos, {
   if (doc.hidden) pauses.add('hidden');
   if (Observer) {
     pauses.add('out of view'); // until the observer reports the first position
-    // On the Laboratory page this panel only touches the window's edge. isIntersecting is true there; the ratio is 0.
-    observer = new Observer((entries) => pause('out of view', !(entries.at(-1).intersectionRatio > 0)), { threshold: [0, 0.01] });
+    // On the Laboratory page this panel only touches the window's edge. isIntersecting is true there, so use the ratio.
+    observer = new Observer(
+      (entries) => pause('out of view', !(entries.at(-1).intersectionRatio >= MIN_VISIBLE_RATIO)),
+      { threshold: [0, MIN_VISIBLE_RATIO] },
+    );
     observer.observe(hero);
   } else run();
 
