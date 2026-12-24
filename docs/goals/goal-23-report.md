@@ -2,7 +2,7 @@
 
 - **Branch:** `goal/23-blocklab-experience`
 - **Brief:** [goal-23-approved-brief.md](goal-23-approved-brief.md); plan in [goal-23-blocklab-experience.md](goal-23-blocklab-experience.md)
-- **G4:** blocked at `eb1db67` on ASM-07 and ASM-08 (#184, #1543). Both are fixed here and wait for the Lead Developer's second check.
+- **G4:** blocked at `eb1db67` on ASM-07 and ASM-08 (#184, #1543). Both were fixed in `8b29f73` and approved by the Lead Developer in the second check (#365).
 - **Build on :8080:** **blocked.** Docker Desktop does not start on this PC (Windows is running without its hypervisor), so the container still has to be rebuilt.
 
 ## The 14 comments
@@ -14,12 +14,12 @@
 | 3 | UX-14 | pass | The footer has no tagline. |
 | 4 | UX-14 | pass | The footer is compact and aligned to the page grid. |
 | 5 | UX-14 | pass | Footer links have no underline and keep a focus ring. |
-| 6 | ASM-07 | fixed, waits for the second check | 12 questions, two per topic, always from the run's own 40 candidates. |
+| 6 | ASM-07 | pass after the fix | 12 questions, two per topic, always from the run's own 40 candidates. |
 | 7 | ASM-08 | pass | 20 px above Confirm answer on every question. |
 | 8 | UX-15 | pass | "How it works" shows once, on Home only. |
 | 9 | ASM-08 | pass | Compact results headings, one shade per section. |
 | 10 | ACC-14 | pass | The nickname opens the profile: nickname, email, password and photo. |
-| 11 | ASM-08 | fixed, waits for the second check | The answers open on their own screen. The answer key is sent only when that screen asks for it. |
+| 11 | ASM-08 | pass after the fix | The answers open on their own screen. The answer key is sent only when that screen asks for it. |
 | 12 | BIZ-02 | pass | No Continue card in any account state. |
 | 13 | UX-15 | pass | "How it works" is gone from the other pages, on direct loads, Back and Forward too. |
 | 14 | UX-16 | pass | Career / Carreira after Assessments, with an empty page. |
@@ -38,12 +38,11 @@ No migration, login, JWT or security-config change. Runs started before Goal 23 
 | `mvn -B -ntp test` | 103/103, three of them new |
 | `node --test 'src/test/javascript/*.test.mjs'` | 83/83 |
 | `node scripts/req-coverage.mjs` | passed |
-| `goal23-diagnostic.cjs` | 5 of 6 checked and passed. The sixth, an older 40-question report in the browser, needs Docker and was **skipped**. The script then lost its connection while deleting its test accounts. |
+| `goal23-diagnostic.cjs` | 5 of 6 checked and passed. The sixth, an older 40-question report in the browser, needs Docker and was **skipped**; `BlocoLabIntegrationTest` covers such a run through the API. The script then lost its connection while deleting its test accounts. |
 | `goal23-journeys.cjs` | 14/14 |
 | `goal23-profile.cjs` | 11/11 |
 
 The browser checks ran on this code started from Maven on port 8090 with the in-memory test database. The older suites last passed at `eb1db67`, and again on `goal/24-hero-videos`, which has the same page code apart from the review loader.
 
 ## Still open
-- The Lead Developer's second check, then the requirement statuses (ACC-14, ASM-07, ASM-08, UX-13 to UX-16).
 - The container rebuild with its build time, and the skipped check.
