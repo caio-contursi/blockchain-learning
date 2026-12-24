@@ -2,7 +2,7 @@
 
 - **Branch:** `goal/24-hero-videos` (from `goal/23-blocklab-experience` at `eb1db67`)
 - **Brief:** [goal-24-hero-videos.md](goal-24-hero-videos.md), G2 approved by the Reviewer (#2745)
-- **G4:** blocked at `36f0f6e` on two UX-05 bugs (#2752); approved at `a1d8a5c` after the fixes (#2757). The changes after it (`857fb8d` and the close-out commit) were checked by the Lead only.
+- **G4:** blocked at `36f0f6e` on two UX-05 bugs (#2752); approved at `a1d8a5c` after the fixes (#2761). The later changes, up to `88ca75e`, were approved in a close-out check (#368).
 - **Build on :8080:** done without Docker. The Operator turned the Windows hypervisor off on purpose and asked for another method (#2759), so Docker is not used. `857fb8d` was packaged as the jar the Dockerfile also builds (2026-12-24 17:25:15 BRT) and runs on `:8080` against a new, empty PostgreSQL 16.11, where all 21 migrations applied. The container itself was not rebuilt: the image and Compose were not tested, and neither was the data in the old Docker volume.
 
 Status per item: **done** = as the brief says; **changed** = done, with a difference explained; **blocked** = waits for someone.

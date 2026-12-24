@@ -42,7 +42,7 @@ No migration, login, JWT or security-config change. Runs started before Goal 23 
 | `goal23-journeys.cjs` | 14/14 |
 | `goal23-profile.cjs` | 11/11 |
 
-The browser checks ran on this code started from Maven on port 8090 with the in-memory test database. The older suites last passed at `eb1db67`, and again on `goal/24-hero-videos`, which has the same page code apart from the review loader.
+Apart from the diagnostic row, this table is the run made after the fixes, on this code started from Maven on port 8090 with the in-memory test database. The three Goal 23 browser suites passed again on 2026-12-24 on the packaged build with PostgreSQL 16. The older suites last passed at `eb1db67`, and again on `goal/24-hero-videos`, which has the same page code apart from the review loader.
 
 ## Still open
 - The Docker image and Compose were not tested with this code, because Docker is off on this PC.
