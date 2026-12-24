@@ -2,8 +2,8 @@
 
 - **Branch:** `goal/24-hero-videos` (from `goal/23-blocklab-experience` at `eb1db67`)
 - **Brief:** [goal-24-hero-videos.md](goal-24-hero-videos.md), G2 approved by the Reviewer (#2745)
-- **G4:** blocked at `36f0f6e` on two UX-05 bugs (#2752); approved at `a1d8a5c` after the fixes (#2757). The container rebuild stays open.
-- **Build on :8080:** **blocked.** Docker Desktop does not start on this PC: Windows is running without its hypervisor (`HCS_E_HYPERV_NOT_INSTALLED`). The browser checks ran on the same code started from Maven on `:8080`, with the in-memory test database (`mvn spring-boot:test-run`). The container still has to be rebuilt.
+- **G4:** blocked at `36f0f6e` on two UX-05 bugs (#2752); approved at `a1d8a5c` after the fixes (#2757). The changes after it (`857fb8d` and the close-out commit) were checked by the Lead only.
+- **Build on :8080:** done without Docker. The Operator turned the Windows hypervisor off on purpose and asked for another method (#2759), so Docker is not used. `857fb8d` was packaged as the jar the Dockerfile also builds (2026-12-24 17:25:15 BRT) and runs on `:8080` against a new, empty PostgreSQL 16.11, where all 21 migrations applied. The container itself was not rebuilt: the image and Compose were not tested, and neither was the data in the old Docker volume.
 
 Status per item: **done** = as the brief says; **changed** = done, with a difference explained; **blocked** = waits for someone.
 
@@ -22,7 +22,7 @@ Status per item: **done** = as the brief says; **changed** = done, with a differ
 | Styles | done | Lighter overlay and `object-position: 78% center` below 64rem. |
 | Clean up | done | Removed the image carousel code, `TIMINGS.carouselIntervalMs`, the six `images/home/*.webp` with their credits rows, and the unused Goal 4 carousel styles and strings. Their SVG sources in `docs/assets/home/` and the unused `images/home/hero.svg` stay. |
 | Credits | changed | The videos were made with Google Flow and need no credits, says the Operator (#2742). `docs/CREDITS.md` has no row for them, and the outdated `imageCredits` line about the old illustrations is gone from the privacy page and both languages. |
-| `:8080` rebuild | **blocked** | See above. |
+| `:8080` rebuild | changed | A packaged build on PostgreSQL 16 instead of the container. See above. |
 
 **Also changed:** a menu slide away from Home copies the page. A copied video would be blank and download again, so `capturePage` in `motion.js` puts the frame on screen into the copy.
 
@@ -36,7 +36,7 @@ Measured on screenshots with the text hidden: the worst pixel behind each line, 
 8.35 is the purple label on the white quiz button, so the white text is above it at those widths.
 
 ## Tests
-Run on this branch after merging the Goal 23 fixes (`eb18f1d`).
+Run again on 2026-12-24 for the close-out. The browser checks ran on the packaged build with PostgreSQL 16.
 
 | Check | Result |
 | --- | --- |
@@ -49,10 +49,12 @@ Run on this branch after merging the Goal 23 fixes (`eb18f1d`).
 | `goal22-journeys.cjs` | 9/9 |
 | `goal23-journeys.cjs` | 14/14 |
 | `goal23-profile.cjs` | 11/11 |
-| `goal23-diagnostic.cjs` | 5 passed, 1 skipped (needs Docker) |
+| `goal23-diagnostic.cjs` | 6/6, with the older 40-question report that used to be skipped |
 | `a11y-smoke.cjs` | passed |
 
 The six menu-slide checks fail on the player of `36f0f6e`, and the three that leave during the fade also fail with only the first fix. In one run on a busy computer two of them failed on a fixed 900 ms wait; they now wait for the pause itself, up to 3 s. The pause came within 0.5 s of the click with the browser slowed 12 times.
+
+In the close-out the 1211 px Laboratory check failed once (19/20) on the same kind of fixed 900 ms wait, seconds after the app had started and with two other suites running. The failure did not come back: in 296 more switches under load, or with a slow server, every video had paused. The cause is therefore not proven; a stalled browser is the likely one. That check now waits for the pause itself too, up to 3 s, and passed 20/20 in the same mix.
 
 The hidden tab is simulated in the browser check, and iPhone low-power mode is simulated by refusing `play()`; neither was tried on a real phone. `goal22-journeys.cjs` now ignores the hero background when it looks for page animations.
 

@@ -105,11 +105,11 @@ const playJourneys = (browser) => [
     // The hero link, clicked with the mouse: the pointer and the focus are both in the hero when it goes away.
     await page.locator('.home-hero-action').click();
     await page.waitForFunction(() => document.querySelector('.janela')?.dataset.vista === 'explorar');
-    await page.waitForTimeout(900);
-    assert.equal(await allPaused(page), true, 'nothing plays unseen');
+    // Waits for the pause itself: on a busy computer it can come later than a fixed wait allows.
+    await page.waitForFunction(() => [...document.querySelectorAll('.hero-bg video')].every((video) => video.paused), null, { timeout: 3000 });
     const requested = page.videos.length;
     await page.waitForTimeout(4500);
-    assert.equal(await allPaused(page), true);
+    assert.equal(await allPaused(page), true, 'nothing plays unseen');
     assert.equal(page.videos.length, requested, 'nothing downloads unseen');
     await page.evaluate(() => { location.hash = '#inicio'; });
     await page.waitForFunction(() => document.activeElement?.id === 'home-title');

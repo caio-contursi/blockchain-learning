@@ -3,7 +3,7 @@
 - **Branch:** `goal/23-blocklab-experience`
 - **Brief:** [goal-23-approved-brief.md](goal-23-approved-brief.md); plan in [goal-23-blocklab-experience.md](goal-23-blocklab-experience.md)
 - **G4:** blocked at `eb1db67` on ASM-07 and ASM-08 (#184, #1543). Both were fixed in `8b29f73` and approved by the Lead Developer in the second check (#365).
-- **Build on :8080:** **blocked.** Docker Desktop does not start on this PC (Windows is running without its hypervisor), so the container still has to be rebuilt.
+- **Build on :8080:** done without Docker, on `goal/24-hero-videos`, which contains this branch. The Operator turned the Windows hypervisor off on purpose and asked for another method (#2759), so Docker is not used. `857fb8d` was packaged as the jar the Dockerfile also builds (2026-12-24 17:25:15 BRT) and runs on `:8080` against a new, empty PostgreSQL 16.11, where all 21 migrations applied. The container itself was not rebuilt: the image and Compose were not tested, and neither was the data in the old Docker volume.
 
 ## The 14 comments
 
@@ -38,11 +38,11 @@ No migration, login, JWT or security-config change. Runs started before Goal 23 
 | `mvn -B -ntp test` | 103/103, three of them new |
 | `node --test 'src/test/javascript/*.test.mjs'` | 83/83 |
 | `node scripts/req-coverage.mjs` | passed |
-| `goal23-diagnostic.cjs` | 5 of 6 checked and passed. The sixth, an older 40-question report in the browser, needs Docker and was **skipped**; `BlocoLabIntegrationTest` covers such a run through the API. The script used to hang there and lose its connection while deleting its test accounts; the Docker call now has a time limit and the check is reported as skipped. |
+| `goal23-diagnostic.cjs` | 6/6 on 2026-12-24 with PostgreSQL 16. The sixth check, an older 40-question report in the browser, was skipped before because it needed Docker; it can now use a local `psql` (`PSQL`). |
 | `goal23-journeys.cjs` | 14/14 |
 | `goal23-profile.cjs` | 11/11 |
 
 The browser checks ran on this code started from Maven on port 8090 with the in-memory test database. The older suites last passed at `eb1db67`, and again on `goal/24-hero-videos`, which has the same page code apart from the review loader.
 
 ## Still open
-- The container rebuild with its build time, and the skipped check.
+- The Docker image and Compose were not tested with this code, because Docker is off on this PC.
